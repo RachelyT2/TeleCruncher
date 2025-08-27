@@ -1,0 +1,84 @@
+{
+    "device_id": {
+        "type": "string",
+        "length": 8,
+        "description": "Unique device identifier"
+    },
+    "timestamp": {
+        "type": "time",
+        "bits": 64,
+        "description": "Event timestamp"
+    },
+    "temperature": {
+        "type": "float",
+        "min": -40.0,
+        "max": 85.0,
+        "precision_bits": 16,
+        "description": "Temperature reading in Celsius"
+    },
+    "humidity": {
+        "type": "float",
+        "min": 0.0,
+        "max": 100.0,
+        "precision_bits": 8,
+        "description": "Humidity percentage"
+    },
+    "status": {
+        "type": "enum",
+        "values": ["active", "idle", "error", "maintenance"],
+        "description": "Device status"
+    },
+    "error_code": {
+        "type": "int",
+        "bits": 16,
+        "description": "Error code if applicable"
+    },
+    "battery_level": {
+        "type": "int",
+        "bits": 8,
+        "description": "Battery level 0-100"
+    },
+    "is_charging": {
+        "type": "bool",
+        "description": "Whether device is charging"
+    },
+    "signal_strength": {
+        "type": "int",
+        "bits": 8,
+        "description": "Signal strength 0-100"
+    },
+    "location_lat": {
+        "type": "float",
+        "min": -90.0,
+        "max": 90.0,
+        "precision_bits": 24,
+        "description": "Latitude"
+    },
+    "location_lon": {
+        "type": "float",
+        "min": -180.0,
+        "max": 180.0,
+        "precision_bits": 24,
+        "description": "Longitude"
+    },
+    "firmware_version": {
+        "type": "string",
+        "length": 10,
+        "description": "Firmware version string"
+    },
+    "message_count": {
+        "type": "int",
+        "bits": 32,
+        "description": "Total messages sent"
+    },
+    "uptime_seconds": {
+        "type": "int",
+        "bits": 32,
+        "description": "Device uptime in seconds"
+    },
+    "sensor_readings": {
+        "type": "int",
+        "bits": 16,
+        "description": "Number of sensor readings"
+    }
+  }

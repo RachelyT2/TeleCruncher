@@ -1,0 +1,3 @@
+{"device_id": "dev001", "temperature": 22.5, "humidity": 55.2, "status": "active"}
+{"device_id": "dev002", "temperature": 25.1, "humidity": 60.1, "status": "idle"}
+{"device_id": "dev003", "temperature": 30.2, "humidity": 45.6, "status": "error"}
