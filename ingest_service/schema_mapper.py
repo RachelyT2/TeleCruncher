@@ -38,7 +38,7 @@ class SchemaMapper:
             kind = SchemaMapper.classify_field(name, meta)
 
             if kind == "tag":
-                tags[name] = str(value)  # tags חייבים להיות string
+                tags[name] = str(value)  
             else:
                 fields[name] = value
 

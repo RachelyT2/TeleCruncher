@@ -23,9 +23,6 @@ import json
 
 class CodecWrapper:
     def __init__(self, file_path: str = None):
-        """
-        אתחל את המחלקה עם מיקום הקובץ.
-        """
         if file_path is None:
             file_path = os.path.join(os.path.dirname(__file__), "telemetry.txt")
 
@@ -42,21 +39,16 @@ class CodecWrapper:
             raise ValueError(f"No data found in telemetry file: {self.file_path}")
 
     def decode(self, payload: bytes = None) -> dict:
-        """
-        מחזיר שורה אקראית מהקובץ כ-dict.
-        """
+
         line = random.choice(self.lines)
 
         try:
-            # ננסה לפרסר JSON אם הקובץ בפורמט JSON
             data = json.loads(line)
         except json.JSONDecodeError:
-            # אם הקובץ בפורמט key=value, נמיר ידנית ל-dict
             data = {}
             for pair in line.split(","):
                 k, v = pair.split("=")
                 try:
-                    # ננסה להמיר מספרים ל-float או int
                     if "." in v:
                         v = float(v)
                     else:

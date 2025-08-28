@@ -30,18 +30,14 @@ class InfluxWriter:
             self.schema = json.load(f)
 
     def write(self, measurement: str, data: dict):
-        # מפצלים את הנתונים לפי הסכמה
         tags, fields = SchemaMapper.split_tags_and_fields(data, self.schema)
 
-        # בניית ה-Point
         point = Point(measurement)
         for k, v in tags.items():
             point = point.tag(k, v)
         for k, v in fields.items():
             point = point.field(k, v)
 
-        # כתיבה ל-InfluxDB
         self.write_api.write(bucket=self.bucket, org=self.org, record=point)
         
-        # לוג אחרי הכתיבה
         logger.info("✅ Successfully written to InfluxDB")
