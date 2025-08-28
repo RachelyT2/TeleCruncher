@@ -9,17 +9,17 @@ class SchemaMapper:
     def classify_field(name: str, meta: dict) -> str:
         dtype = meta.get("type")
 
-        # Always tag identifiers / version info
-        if "id" in name.lower() or "version" in name.lower():
-            return "tag"
+        # # Always tag identifiers / version info
+        # if "id" in name.lower() or "version" in name.lower():
+        #     return "tag"
 
-        # Small enums (categorical values) -> tag
-        if dtype == "enum" and len(meta.get("values", [])) <= 10:
-            return "tag"
+        # # Small enums (categorical values) -> tag
+        # if dtype == "enum" and len(meta.get("values", [])) <= 10:
+        #     return "tag"
 
-        # Booleans can work as tags
-        if dtype == "bool":
-            return "tag"
+        # # Booleans can work as tags
+        # if dtype == "bool":
+        #     return "tag"
 
         # Otherwise treat as field (numerical / time-based values)
         return "field"
