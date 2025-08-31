@@ -1,6 +1,8 @@
 import struct, string
 from typing import Any, Dict
 from .bitops import read_int, read_bytes
+import struct
+
 # Registry maps logical type name -> reader function
 
 def read_uint(buf: bytes, pos: str, bits: int) -> int:
@@ -20,19 +22,23 @@ def read_bytes_ascii(buf: bytes, pos: str, bits: int) -> str:
     # sanitize control chars
     return "".join(ch if ch in string.printable and ch not in "\r\n\t\x0b\x0c" else "?" for ch in s)
 
+
 def interpret_value_by_type(u64_value: int, type_name: str):
     tn = type_name.upper()
     if tn == "FLOAT32":
-        raw = (u64_value & 0xFFFFFFFF).to_bytes(4, "little")
-        return struct.unpack("<f", raw)[0]
+        raw = u64_value & 0xFFFFFFFF  # רק 32 ביטים תחתונים
+        return struct.unpack("<f", struct.pack("<I", raw))[0]
     if tn == "UINT64":
         return u64_value & 0xFFFFFFFFFFFFFFFF
     if tn == "INT64":
-        v = u64_value & 0xFFFFFFFFFFFFFFFF
-        return v - (1 << 64) if (v & (1 << 63)) else v
+        val = u64_value & 0xFFFFFFFFFFFFFFFF
+        if val & (1 << 63):
+            return val - (1 << 64)   # ממיר לשלם חתום
+        return val
     if tn == "BOOL":
-        return bool(u64_value & 1)
+        return u64_value != 0
     return u64_value
+
 
 def read_generic(buf: bytes, name: str, spec: Dict[str, Any], ctx: Dict[str, Any]) -> Any:
     t = spec["type"]
