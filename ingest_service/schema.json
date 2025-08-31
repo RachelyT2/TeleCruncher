@@ -1,84 +1,28 @@
 {
-    "device_id": {
-        "type": "string",
-        "length": 8,
-        "description": "Unique device identifier"
+    "schema_name": "gpu_telemetry_flat_v1",
+    "endianness": "little",
+    "total_bits": 384,
+    "validation": {
+      "crc32c": { "algorithm": "crc32c", "range_bits": "0-319", "field": "crc32c" }
     },
-    "timestamp": {
-        "type": "time",
-        "bits": 64,
-        "description": "Event timestamp"
-    },
-    "temperature": {
-        "type": "float",
-        "min": -40.0,
-        "max": 85.0,
-        "precision_bits": 16,
-        "description": "Temperature reading in Celsius"
-    },
-    "humidity": {
-        "type": "float",
-        "min": 0.0,
-        "max": 100.0,
-        "precision_bits": 8,
-        "description": "Humidity percentage"
-    },
-    "status": {
-        "type": "enum",
-        "values": ["active", "idle", "error", "maintenance"],
-        "description": "Device status"
-    },
-    "error_code": {
-        "type": "int",
-        "bits": 16,
-        "description": "Error code if applicable"
-    },
-    "battery_level": {
-        "type": "int",
-        "bits": 8,
-        "description": "Battery level 0-100"
-    },
-    "is_charging": {
-        "type": "bool",
-        "description": "Whether device is charging"
-    },
-    "signal_strength": {
-        "type": "int",
-        "bits": 8,
-        "description": "Signal strength 0-100"
-    },
-    "location_lat": {
-        "type": "float",
-        "min": -90.0,
-        "max": 90.0,
-        "precision_bits": 24,
-        "description": "Latitude"
-    },
-    "location_lon": {
-        "type": "float",
-        "min": -180.0,
-        "max": 180.0,
-        "precision_bits": 24,
-        "description": "Longitude"
-    },
-    "firmware_version": {
-        "type": "string",
-        "length": 10,
-        "description": "Firmware version string"
-    },
-    "message_count": {
-        "type": "int",
-        "bits": 32,
-        "description": "Total messages sent"
-    },
-    "uptime_seconds": {
-        "type": "int",
-        "bits": 32,
-        "description": "Device uptime in seconds"
-    },
-    "sensor_readings": {
-        "type": "int",
-        "bits": 16,
-        "description": "Number of sensor readings"
-    }
+    "schema_version": { "type": "uint8",   "bits": 8,  "pos": "0-7",   "desc": "Schema version" },
+    "device_id_ascii": { "type": "bytes",  "bits": 64, "pos": "8-71",  "desc": "8 ASCII chars device id" },
+    "gpu_index":       { "type": "uint8",   "bits": 8,  "pos": "72-79", "desc": "GPU index in host (0..N-1)" },
+    "seq_no":          { "type": "uint32",  "bits": 32, "pos": "80-111","desc": "Monotonic packet sequence" },
+    "timestamp_ns":    { "type": "uint64",  "bits": 64, "pos": "112-175", "desc": "Unix time nanoseconds" },
+    "scope":           { "type": "enum", "external_type": "ScopeEnum",   "bits": 8,  "pos": "176-183",
+                          "values": ["DEVICE", "BLOCK" ,"THREAD" ],
+                          "desc": "Measurement scope" },
+    "block_id":        { "type": "uint16",  "bits": 16, "pos": "184-199", "desc": "CTA/Block id (0xFFFF if N/A)" },
+    "thread_id":       { "type": "uint16",  "bits": 16, "pos": "200-215", "desc": "Thread/lane id (0xFFFF if N/A)" },
+    "metric_id":       { "type": "uint16",  "bits": 16, "pos": "216-231", "desc": "Catalog id of metric" },
+    "value_type":      { "type": "enum", "external_type": "ValueTypeEnum",   "bits": 8,  "pos": "232-239", 
+                          "values": ["FLOAT32", "UINT64", "INT64", "BOOL"],
+                          "desc": "How to interpret value_bits" },
+    "value_bits":      { "type": "uint64",  "bits": 64, "pos": "240-303",
+                         "desc": "Raw value payload; parse by value_type (LE)" },
+    "unit_code":       { "type": "uint8",   "bits": 8,  "pos": "304-311", "desc": "Unit (e.g., C,W,%,MHz) via catalog" },
+    "scale_1eN":       { "type": "int8",    "bits": 8,  "pos": "312-319", "desc": "Decimal scale 10^N (e.g., -3=milli)" },
+    "crc32c":          { "type": "uint32",  "bits": 32, "pos": "320-351",
+                         "desc": "CRC-32C over bits 0..319, stored little-endian" }
   }

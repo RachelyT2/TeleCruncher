@@ -5,13 +5,10 @@ import os
 from dotenv import load_dotenv
 from ingest_service.schema_mapper import SchemaMapper
 from influxdb_client.client.write_api import SYNCHRONOUS
+from utils.logging_config import setup_logging 
 
 load_dotenv()
-
-# הגדרת לוגים בסיסית
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
-logger = logging.getLogger(__name__)
-
+logger = setup_logging()
 
 class InfluxWriter:
     def __init__(self, schema_path: str = None):
@@ -33,11 +30,44 @@ class InfluxWriter:
         tags, fields = SchemaMapper.split_tags_and_fields(data, self.schema)
 
         point = Point(measurement)
-        for k, v in tags.items():
-            point = point.tag(k, v)
-        for k, v in fields.items():
-            point = point.field(k, v)
 
+        # add tags
+        for k, v in tags.items():
+            if v is not None:
+                point = point.tag(k, str(v))   
+
+        # add fields
+        for k, v in fields.items():
+            if v is None:
+                continue
+
+            if k == "value_bits":
+                # לשמור תמיד כמחרוזת
+                point = point.field(k, str(v))
+            elif k == "value_parsed":
+                # לוודא שתמיד יהיה float
+                if isinstance(v, bool):
+                    point = point.field(k, 1.0 if v else 0.0)
+                elif isinstance(v, int):
+                    point = point.field(k, float(v))
+                elif isinstance(v, float):
+                    point = point.field(k, v)
+                else:
+                        # fallback לשמור כמחרוזת (שיהיה עקבי)
+                        point = point.field(k, str(v))
+
+            elif isinstance(v, bool):
+                # בוליאנים להישאר בוליאן
+                point = point.field(k, v)
+            elif isinstance(v, int):
+                # להמיר ל-float כדי למנוע type conflict
+                point = point.field(k, float(v))
+            elif isinstance(v, float):
+                point = point.field(k, v)
+            else:
+                # כל דבר אחר כמחרוזת
+                point = point.field(k, str(v))
+        # כתיבה ל-InfluxDB
         self.write_api.write(bucket=self.bucket, org=self.org, record=point)
-        
+
         logger.info("✅ Successfully written to InfluxDB")

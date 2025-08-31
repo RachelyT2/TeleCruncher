@@ -11,8 +11,12 @@ import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
 
 
+RECORD_SIZE = 48
+
+
 def try_decode_line(line: bytes) -> bytes:
-    """נסה לפרש שורה: HEX → Base64 → גולמי"""
+    """Try to parse a line: HEX → Base64 → raw"""
+
     try:
         s = line.decode("utf-8", errors="strict").strip()
     except Exception:
@@ -39,11 +43,7 @@ def try_decode_line(line: bytes) -> bytes:
 
 
 async def send_binary_file(file_path: str, server: str = "localhost:50051"):
-    """שולח קובץ בינארי/טקסט שורה־שורה לשרת gRPC"""
-    if not os.path.exists(file_path):
-        print(f"❌ Error: file not found: {file_path}")
-        return
-
+    """שולח את כל השורות מהקובץ פעם אחת לשרת gRPC"""
     async with grpc.aio.insecure_channel(server) as channel:
         stub = pb2_grpc.TelemetryIngestStub(channel)
 
@@ -54,15 +54,22 @@ async def send_binary_file(file_path: str, server: str = "localhost:50051"):
                     line = line.rstrip(b"\r\n")
                     if not line:
                         continue
+
                     payload = try_decode_line(line)
+
+                    # בדיקה לפי גודל הרשומה
+                    if len(payload) != RECORD_SIZE:
+                        print(f"⚠️ [{os.path.basename(file_path)}] Skipping invalid line "
+                              f"(got {len(payload)} bytes, expected {RECORD_SIZE})")
+                        continue
+
                     sent += 1
-                    print(f"➡️ [{os.path.basename(file_path)}] Sending record #{sent} ({len(payload)} bytes)")
+                    print(f"➡️ [{os.path.basename(file_path)}] Sending #{sent} ({len(payload)} bytes)")
                     yield pb2.TelemetryChunk(payload=payload)
-                    await asyncio.sleep(0)
 
         try:
             response = await stub.IngestStream(request_iterator())
-            print(f"🎯 [{os.path.basename(file_path)}] Server responded: received_count={response.received_count}")
+            print(f"🎯 [{os.path.basename(file_path)}] Server ack: received_count={response.received_count}")
         except grpc.aio.AioRpcError as e:
             print(f"❌ [{os.path.basename(file_path)}] gRPC Error: {e.code()} - {e.details()}")
         except Exception as e:
@@ -82,7 +89,7 @@ if __name__ == "__main__":
         print("⚠️ No .bin files found in telemetry_samples directory")
         sys.exit(1)
 
-    print(f"🚀 Starting to send {len(files)} files in parallel with multiprocessing")
+    print(f"🚀 Sending {len(files)} files in parallel with multiprocessing")
 
     procs = []
     for f in files:
