@@ -5,11 +5,9 @@ import asyncio
 import binascii
 import base64
 from multiprocessing import Process
-
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
-
 
 RECORD_SIZE = 48
 
@@ -57,7 +55,6 @@ async def send_binary_file(file_path: str, server: str = "localhost:50051"):
 
                     payload = try_decode_line(line)
 
-                    # בדיקה לפי גודל הרשומה
                     if len(payload) != RECORD_SIZE:
                         print(f"⚠️ [{os.path.basename(file_path)}] Skipping invalid line "
                               f"(got {len(payload)} bytes, expected {RECORD_SIZE})")
@@ -77,7 +74,6 @@ async def send_binary_file(file_path: str, server: str = "localhost:50051"):
 
 
 def run_file_process(file_path: str):
-    """עטיפה להריץ בכל תהליך"""
     asyncio.run(send_binary_file(file_path))
 
 

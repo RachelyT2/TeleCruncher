@@ -2,19 +2,14 @@ import sys
 import os
 import asyncio
 import grpc
-
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
-
-# ✅ שימוש במחלקה החדשה
-from telemetry.codec import decode_packet  # הפונקציה החדשה שלך
+from telemetry.codec import decode_packet  
 from ingest_service.db_influx import InfluxWriter
 from utils.logging_config import setup_logging
 
 logger = setup_logging()
-
 
 class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
     def __init__(self, schema_path: str = None):
@@ -24,8 +19,9 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
 
     async def IngestStream(self, request_iterator, context):
         """
-        מקבל סטרים אסינכרוני של טלמטריה מהלקוח (payload == רשומה אחת).
+        Receives an asynchronous telemetry stream from the client (payload == one record).
         """
+
         received_count = 0
 
         try:
@@ -42,6 +38,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                     continue
 
                 record = result.data
+
                 # write to InfluxDB
                 try:
                     self.db.write("telemetry", record)
@@ -72,7 +69,6 @@ async def serve(schema_path: str = None):
 
 
 if __name__ == "__main__":
-    # אם רוצים להעביר path לסכמה, אפשר לשים כאן
     SCHEMA_PATH = "schemas/telemetry.schema.json"
     asyncio.run(serve(SCHEMA_PATH))
 

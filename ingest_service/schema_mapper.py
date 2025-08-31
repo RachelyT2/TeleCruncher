@@ -4,28 +4,33 @@ class SchemaMapper:
     Handles flat schema and converts values to consistent types.
     """
 
-    TAG_KEYS = {"device_id_ascii", "gpu_index", "scope"}  
+    TAG_KEYS = {"device_id_ascii", "gpu_index", "scope"}  # שדות שמוגדרים תמיד כטאגים
 
     @staticmethod
-    def classify_field(name: str, meta: dict) -> str:
+    def classify_field(name: str, meta) -> str:
         """
         Decide whether a field should be a 'tag' or 'field'.
         """
-        if name in SchemaMapper.TAG_KEYS:
-            return "tag"
+        # if name in SchemaMapper.TAG_KEYS:
+        #     return "tag"
 
-        dtype = meta.get("type", "").lower()
-        if dtype == "enum":
-            return "tag"
+        # if isinstance(meta, dict):
+        #     dtype = meta.get("type", "").lower()
+        #     if dtype == "enum":
+        #         return "tag"
 
+        # כל השאר numerical / raw values
         return "field"
 
     @staticmethod
     def split_tags_and_fields(data: dict, schema: dict):
         """
-        Given a flat data dict and schema dict, split into tags and fields.
-        Converts values to safe types for InfluxDB.
+        Split data into tags and fields for InfluxDB.
+        Converts values to safe types.
         """
+        if not isinstance(data, dict):
+            raise ValueError(f"Expected dict for data, got {type(data)}")
+
         tags = {}
         fields = {}
 
@@ -33,16 +38,18 @@ class SchemaMapper:
             if value is None:
                 continue
 
-            meta = schema.get(name, {})
+            meta = schema.get(name)
+            if meta is None or not isinstance(meta, dict):
+                meta = {}  # fallback
+
             kind = SchemaMapper.classify_field(name, meta)
 
             if kind == "tag":
-                # always string
                 tags[name] = str(value)
             else:
                 # numerical conversion for fields
                 if name == "value_bits":
-                    fields[name] = str(value)     
+                    fields[name] = str(value)
                 elif name == "value_parsed":
                     if isinstance(value, bool):
                         fields[name] = 1.0 if value else 0.0

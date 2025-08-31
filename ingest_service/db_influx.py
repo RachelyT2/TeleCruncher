@@ -1,5 +1,4 @@
 import json
-import logging
 from influxdb_client import InfluxDBClient, Point
 import os
 from dotenv import load_dotenv
@@ -26,7 +25,8 @@ class InfluxWriter:
         with open(schema_path, "r") as f:
             self.schema = json.load(f)
 
-    def write(self, measurement: str, data: dict):
+    def write(self, measurement: str, data):
+
         tags, fields = SchemaMapper.split_tags_and_fields(data, self.schema)
 
         point = Point(measurement)
@@ -34,18 +34,14 @@ class InfluxWriter:
         # add tags
         for k, v in tags.items():
             if v is not None:
-                point = point.tag(k, str(v))   
+                point = point.tag(k, str(v))
 
         # add fields
         for k, v in fields.items():
             if v is None:
                 continue
 
-            if k == "value_bits":
-                # לשמור תמיד כמחרוזת
-                point = point.field(k, str(v))
-            elif k == "value_parsed":
-                # לוודא שתמיד יהיה float
+            if k == "value":
                 if isinstance(v, bool):
                     point = point.field(k, 1.0 if v else 0.0)
                 elif isinstance(v, int):
@@ -53,21 +49,25 @@ class InfluxWriter:
                 elif isinstance(v, float):
                     point = point.field(k, v)
                 else:
-                        # fallback לשמור כמחרוזת (שיהיה עקבי)
-                        point = point.field(k, str(v))
-
+                    point = point.field(k, str(v))
+            elif k == "value_bits":
+                point = point.field(k, str(v))
+            elif k == "value_parsed":
+                if isinstance(v, bool):
+                    point = point.field(k, 1.0 if v else 0.0)
+                elif isinstance(v, int):
+                    point = point.field(k, float(v))
+                elif isinstance(v, float):
+                    point = point.field(k, v)
+                else:
+                    point = point.field(k, str(v))
             elif isinstance(v, bool):
-                # בוליאנים להישאר בוליאן
                 point = point.field(k, v)
             elif isinstance(v, int):
-                # להמיר ל-float כדי למנוע type conflict
                 point = point.field(k, float(v))
             elif isinstance(v, float):
                 point = point.field(k, v)
             else:
-                # כל דבר אחר כמחרוזת
                 point = point.field(k, str(v))
-        # כתיבה ל-InfluxDB
-        self.write_api.write(bucket=self.bucket, org=self.org, record=point)
 
-        logger.info("✅ Successfully written to InfluxDB")
+        self.write_api.write(bucket=self.bucket, org=self.org, record=point)
