@@ -1,0 +1,28 @@
+_POLY = 0x1EDC6F41
+
+try:
+    import google_crc32c
+
+    def crc32c(data: bytes, init: int = 0xFFFFFFFF) -> int:
+        return google_crc32c.value(data)
+
+except ImportError:
+    # fallback 
+    _POLY = 0x1EDC6F41
+
+    def _gen_table():
+        t = []
+        for i in range(256):
+            x = i
+            for _ in range(8):
+                x = (x >> 1) ^ _POLY if (x & 1) else (x >> 1)
+            t.append(x & 0xFFFFFFFF)
+        return tuple(t)
+
+    _TABLE = _gen_table()
+
+    def crc32c(data: bytes, init: int = 0xFFFFFFFF) -> int:
+        c = init
+        for b in data:
+            c = _TABLE[(c ^ b) & 0xFF] ^ (c >> 8)
+        return (~c) & 0xFFFFFFFF
