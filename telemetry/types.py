@@ -48,7 +48,6 @@ def read_enum(buf: bytes, pos: str, bits: int, values) -> Any:
 
 
 def read_bytes_ascii(buf: bytes, pos: str, bits: int) -> str:
-    """Read bytes and decode as sanitized ASCII string."""
     b = read_bytes(buf, pos, bits)
     s = b.decode("ascii", errors="replace")
     return "".join(ch if ch in string.printable and ch not in "\r\n\t\x0b\x0c" else "?" for ch in s)
@@ -100,6 +99,7 @@ def read_generic(buf: bytes, name: str, spec: Dict[str, Any], ctx: Dict[str, Any
         val = read_uint(buf, pos, bits)  # fallback
 
     return val
+
 
 
 def write_bytes_field(buf: bytearray, spec: Dict[str, Any], val: bytes | str):

@@ -34,6 +34,11 @@ def set_bits_le(buf: bytearray, start_bit: int, end_bit: int, value: int):
     bit_len = end_bit - start_bit + 1
     if bit_len <= 0:
         raise ValueError(f"Invalid bit range: start={start_bit}, end={end_bit}")
+
+    max_byte = end_bit // 8
+    if max_byte >= len(buf):
+        raise ValueError(f"Buffer too small for bit range {start_bit}-{end_bit}")
+
     v = value & ((1 << bit_len) - 1)
     for i in range(bit_len):
         b_idx = (start_bit + i) // 8

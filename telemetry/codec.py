@@ -41,6 +41,11 @@ class TelemetryCodec:
 
     def __init__(self, schema_path: Optional[str] = None):
         self.schema = get_schema(schema_path)
+
+        if str(self.schema.get("endianness", "")).lower() != "little":
+            raise ValueError("Only little-endian schemas are supported right now")
+
+
         self._lock = threading.Lock()
         with self._lock:
             self._sorted_fields: List[Tuple[str, Dict[str, Any]]] = self._iter_fields_sorted(self.schema)
@@ -74,16 +79,23 @@ class TelemetryCodec:
         val = schema.get("validation", {}).get("crc32c")
         if not val:
             return None
+
         rng = val["range_bits"]
         field = val["field"]
         s, e = parse_pos(rng)
+
+        if s != 0:
+            return f"CRC32C range must start at bit 0, got {rng}"
+
         crc_input = buf[: (e // 8) + 1]
         comp = crc32c(crc_input)
 
         field_spec = schema[field]
         pkt_crc = read_uint(buf, field_spec["pos"], field_spec["bits"])
+
         if comp != pkt_crc:
             return f"CRC32C mismatch: computed=0x{comp:08X}, packet=0x{pkt_crc:08X}"
+
         return None
 
     # ----- PUBLIC API -----
