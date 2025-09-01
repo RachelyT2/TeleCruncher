@@ -1,71 +1,60 @@
 class SchemaMapper:
     """
-    Classify fields dynamically into tags or fields for InfluxDB.
-    Handles flat schema and converts values to consistent types.
+    A helper class to classify fields into tags or fields for InfluxDB.
+    Handles schema-based classification and value normalization.
     """
 
-    TAG_KEYS = {"device_id_ascii", "gpu_index", "scope"}  # שדות שמוגדרים תמיד כטאגים
+    # Fields that should always be treated as tags
+    TAG_KEYS = {"device_id_ascii", "gpu_index", "scope"}
 
     @staticmethod
-    def classify_field(name: str, meta) -> str:
+    def classify_field(name: str, meta: dict) -> str:
         """
-        Decide whether a field should be a 'tag' or 'field'.
+        Determine whether a field should be a 'tag' or 'field'
+        based on schema metadata or predefined rules.
         """
-        # if name in SchemaMapper.TAG_KEYS:
-        #     return "tag"
-
-        # if isinstance(meta, dict):
-        #     dtype = meta.get("type", "").lower()
-        #     if dtype == "enum":
-        #         return "tag"
-
-        # כל השאר numerical / raw values
+        if name in SchemaMapper.TAG_KEYS:
+            return "tag"
+        if isinstance(meta, dict) and meta.get("type", "").lower() == "enum":
+            return "tag"
         return "field"
+
+    @staticmethod
+    def normalize_value(value):
+        """
+        Convert values into safe types for InfluxDB storage.
+        - Integers → float
+        - Floats → float
+        - Booleans → bool
+        - Others → string
+        """
+        if value is None:
+            return None
+        if isinstance(value, (int, float, bool)):
+            return float(value) if isinstance(value, int) else value
+        return str(value)
 
     @staticmethod
     def split_tags_and_fields(data: dict, schema: dict):
         """
-        Split data into tags and fields for InfluxDB.
-        Converts values to safe types.
+        Split the incoming data into tags and fields.
+        Tags are indexed for filtering, fields are for actual measurements.
         """
         if not isinstance(data, dict):
             raise ValueError(f"Expected dict for data, got {type(data)}")
 
-        tags = {}
-        fields = {}
+        tags, fields = {}, {}
 
         for name, value in data.items():
             if value is None:
                 continue
 
-            meta = schema.get(name)
-            if meta is None or not isinstance(meta, dict):
-                meta = {}  # fallback
-
+            meta = schema.get(name, {})
             kind = SchemaMapper.classify_field(name, meta)
 
             if kind == "tag":
                 tags[name] = str(value)
             else:
-                # numerical conversion for fields
-                if name == "value_bits":
-                    fields[name] = str(value)
-                elif name == "value_parsed":
-                    if isinstance(value, bool):
-                        fields[name] = 1.0 if value else 0.0
-                    elif isinstance(value, int):
-                        fields[name] = float(value)
-                    elif isinstance(value, float):
-                        fields[name] = value
-                    else:
-                        fields[name] = str(value)
-                elif isinstance(value, bool):
-                    fields[name] = value
-                elif isinstance(value, int):
-                    fields[name] = float(value)
-                elif isinstance(value, float):
-                    fields[name] = value
-                else:
-                    fields[name] = str(value)
+                fields[name] = SchemaMapper.normalize_value(value)
 
         return tags, fields
