@@ -1,7 +1,7 @@
 {
   "schema_name": "gpu_telemetry_flat_v1",
   "endianness": "little",
-  "total_bits": 384,
+  "total_bits": 352,
   "validation": {
     "crc32c": {
       "algorithm": "crc32c",
