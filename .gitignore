@@ -1,6 +1,8 @@
-.env
-*.pyc
 __pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
 
 # Ignore bin folders and binary files
 bin/
