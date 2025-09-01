@@ -2,7 +2,7 @@ import json, os
 from functools import lru_cache
 from typing import Dict, Any, Tuple, Optional
 
-DEFAULT_NAME = "schema.json"
+DEFAULT_NAME = "../schemas/telemetry.schema.json"
 
 def parse_pos(pos: str) -> Tuple[int, int]:
     """Parse 'start-end' string into integer tuple."""

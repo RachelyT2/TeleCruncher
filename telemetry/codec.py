@@ -87,7 +87,7 @@ class TelemetryCodec:
         return None
 
     # ----- PUBLIC API -----
-    def decode(self, buf: bytes) -> DecodeResult:
+    def decode_packet(self, buf: bytes) -> DecodeResult:
         """
         Decode buffer according to schema.
         Returns DecodeResult with decoded fields or error message.
@@ -136,7 +136,7 @@ class TelemetryCodec:
             logger.exception("Error decoding telemetry buffer")
             return DecodeResult(False, {}, f"Exception: {ex}")
 
-    def encode(self, fields: Dict[str, Any]) -> bytes:
+    def encode_packet(self, fields: Dict[str, Any]) -> bytes:
         """
         Encode fields to bytearray according to schema.
         Returns bytes ready for transmission.

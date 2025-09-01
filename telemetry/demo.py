@@ -21,8 +21,8 @@ if __name__ == "__main__":
         "crc32c": 0,  # placeholder; encode יחשב את CRC בפועל
     }
 
-    pkt = codec.encode(fields)
-    res = codec.decode(pkt)
+    pkt = codec.encode_packet(fields)
+    res = codec.decode_packet(pkt)
     print("OK:", res.ok, "ERR:", res.error)
     for k, v in res.data.items():
         print(f"{k}: {v}")
