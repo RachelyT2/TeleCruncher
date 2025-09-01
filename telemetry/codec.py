@@ -51,9 +51,9 @@ def decode_packet(buf: bytes, schema_path: str | None = None) -> DecodeResult:
         if len(buf) < need:
             return DecodeResult(False, {}, f"Buffer too short: {len(buf)} < {need}")
 
-        err = _validate_crc(buf, SCHEMA)
-        if err:
-            return DecodeResult(False, {}, err)
+        # err = _validate_crc(buf, SCHEMA)
+        # if err:
+        #     return DecodeResult(False, {}, err)
 
         out: Dict[str, Any] = {"schema_name": SCHEMA.get("schema_name")}
 

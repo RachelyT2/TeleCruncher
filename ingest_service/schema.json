@@ -1,0 +1,28 @@
+{
+    "schema_name": "gpu_telemetry_flat_v1",
+    "endianness": "little",
+    "total_bits": 384,
+    "validation": {
+      "crc32c": { "algorithm": "crc32c", "range_bits": "0-319", "field": "crc32c" }
+    },
+    "schema_version": { "type": "uint8",   "bits": 8,  "pos": "0-7",   "desc": "Schema version" },
+    "device_id_ascii": { "type": "bytes",  "bits": 64, "pos": "8-71",  "desc": "8 ASCII chars device id" },
+    "gpu_index":       { "type": "uint8",   "bits": 8,  "pos": "72-79", "desc": "GPU index in host (0..N-1)" },
+    "seq_no":          { "type": "uint32",  "bits": 32, "pos": "80-111","desc": "Monotonic packet sequence" },
+    "timestamp_ns":    { "type": "uint64",  "bits": 64, "pos": "112-175", "desc": "Unix time nanoseconds" },
+    "scope":           { "type": "enum", "external_type": "ScopeEnum",   "bits": 8,  "pos": "176-183",
+                          "values": ["DEVICE", "BLOCK" ,"THREAD" ],
+                          "desc": "Measurement scope" },
+    "block_id":        { "type": "uint16",  "bits": 16, "pos": "184-199", "desc": "CTA/Block id (0xFFFF if N/A)" },
+    "thread_id":       { "type": "uint16",  "bits": 16, "pos": "200-215", "desc": "Thread/lane id (0xFFFF if N/A)" },
+    "metric_id":       { "type": "uint16",  "bits": 16, "pos": "216-231", "desc": "Catalog id of metric" },
+    "value_type":      { "type": "enum", "external_type": "ValueTypeEnum",   "bits": 8,  "pos": "232-239", 
+                          "values": ["FLOAT32", "UINT64", "INT64", "BOOL"],
+                          "desc": "How to interpret value_bits" },
+    "value_bits":      { "type": "uint64",  "bits": 64, "pos": "240-303",
+                         "desc": "Raw value payload; parse by value_type (LE)" },
+    "unit_code":       { "type": "uint8",   "bits": 8,  "pos": "304-311", "desc": "Unit (e.g., C,W,%,MHz) via catalog" },
+    "scale_1eN":       { "type": "int8",    "bits": 8,  "pos": "312-319", "desc": "Decimal scale 10^N (e.g., -3=milli)" },
+    "crc32c":          { "type": "uint32",  "bits": 32, "pos": "320-351",
+                         "desc": "CRC-32C over bits 0..319, stored little-endian" }
+  }
