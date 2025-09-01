@@ -145,6 +145,5 @@ data/
 *.ndjson
 *.json
 *.leb128
-*.txt
 *.gz
 # telemetry_*.* 
