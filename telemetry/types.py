@@ -103,14 +103,28 @@ def read_generic(buf: bytes, name: str, spec: Dict[str, Any], ctx: Dict[str, Any
 
 
 def write_bytes_field(buf: bytearray, spec: Dict[str, Any], val: bytes | str):
-    """Write byte-aligned field to buffer."""
+    """Write byte-aligned field to buffer, enforcing exact length from spec."""
     bits = int(spec["bits"])
     s, e = parse_pos(spec["pos"])
+    
     if s % 8 != 0 or bits % 8 != 0:
-        raise ValueError(f"bytes field '{spec.get('name', '?')}' must be byte-aligned: start_bit={s}, bits={bits}")
-    byt = val.encode("ascii", "replace") if isinstance(val, str) else bytes(val)
+        raise ValueError(
+            f"bytes field '{spec.get('name', '?')}' must be byte-aligned: start_bit={s}, bits={bits}"
+        )
+
+    # המרה לבייטים
+    byt = val.encode("ascii") if isinstance(val, str) else bytes(val)
     ln = bits // 8
-    buf[s // 8 : s // 8 + ln] = (byt + b"\x00" * ln)[:ln]
+
+    # בדיקת אורך מדויק
+    if len(byt) != ln:
+        raise ValueError(
+            f"bytes field '{spec.get('name', '?')}' length mismatch: "
+            f"expected {ln} bytes, got {len(byt)}"
+        )
+
+    # כתיבה מדויקת למקום המתאים
+    buf[s // 8 : s // 8 + ln] = byt
 
 
 def write_enum_field(buf: bytearray, spec: Dict[str, Any], val: str):

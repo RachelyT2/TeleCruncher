@@ -30,7 +30,7 @@ def test_total_bits_alloc():
         p = pathlib.Path(td) / "schema.json"
         p.write_text(json.dumps(good))
         codec = TelemetryCodec(str(p))
-        pkt = codec.encode({"a": 1, "b": 2})
+        pkt = codec.encode_packet({"a": 1, "b": 2})
         assert isinstance(pkt, (bytes, bytearray))
-        res = codec.decode(pkt)
+        res = codec.decode_packet(pkt)
         assert res.ok, res.error
