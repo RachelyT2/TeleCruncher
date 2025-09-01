@@ -4,7 +4,7 @@ from telemetry import encode_packet
 def test_ascii_id_with_padding_raises():
     fields = {
         "schema_version": 1,
-        "device_id_ascii": "GPU123",  # קצר מדי
+        "device_id_ascii": "GPU123",  # short by 2 bytes
         "gpu_index": 1,
         "seq_no": 3,
         "timestamp_ns": 1725086400000000000,
@@ -19,6 +19,6 @@ def test_ascii_id_with_padding_raises():
         "crc32c": 0,
     }
 
-    # מצפים ל-ValueError עקב אורך לא חוקי
+    # expect ValueError due to invalid length
     with pytest.raises(ValueError, match=r"bytes field '.*' length mismatch: expected 8 bytes, got 6"):
         encode_packet(fields)

@@ -27,7 +27,7 @@ INTERPRETERS: Dict[str, Callable[[Any], Any]] = {
     "int": int,
     "float": float,
     "str": str,
-    # ניתן להוסיף סוגים מותאמים נוספים בעתיד
+    # add more interpreters as needed
 }
 
 @dataclass

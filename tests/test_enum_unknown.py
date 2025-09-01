@@ -1,4 +1,3 @@
-import pytest
 from telemetry import encode_packet, TelemetryCodec
 from telemetry.schema import parse_pos
 from telemetry.bitops import set_bits_le
@@ -25,13 +24,13 @@ def test_enum_unknown_raises():
 
     pkt = bytearray(codec.encode_packet(fields))
 
-    # הגדרת ערך Enum לא חוקי
+    # set invalid Enum value
     schema = codec.schema
     vt = schema["value_type"]
     s, e = parse_pos(vt["pos"])
-    set_bits_le(pkt, s, e, 7)  # ערך Enum לא חוקי
+    set_bits_le(pkt, s, e, 7)  # set invalid Enum value
 
-    # חישוב CRC מחדש
+    # recalculate CRC 
     val = schema.get("validation", {}).get("crc32c")
     s_rng, e_rng = parse_pos(val["range_bits"])
     crc_input = bytes(pkt[: (e_rng // 8) + 1])
@@ -41,7 +40,7 @@ def test_enum_unknown_raises():
     s_crc, e_crc = parse_pos(fs["pos"])
     set_bits_le(pkt, s_crc, e_crc, comp)
 
-    # בדיקה: decode_packet מחזיר error
+    # check: decode_packet returns error
     result = codec.decode_packet(bytes(pkt))
     assert not result.ok
     assert "Enum field 'value_type' has invalid value 'UNKNOWN(7)'" in result.error

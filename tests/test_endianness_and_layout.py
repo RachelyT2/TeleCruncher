@@ -18,7 +18,7 @@ def test_schema_must_be_little_endian():
             TelemetryCodec(str(p))
 
 def test_total_bits_alloc():
-    # סכמה מינימלית של 16 ביט
+    # minimal allocation of 16 bits
     good = {
         "schema_name": "tiny",
         "endianness": "little",

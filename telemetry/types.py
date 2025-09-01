@@ -112,18 +112,18 @@ def write_bytes_field(buf: bytearray, spec: Dict[str, Any], val: bytes | str):
             f"bytes field '{spec.get('name', '?')}' must be byte-aligned: start_bit={s}, bits={bits}"
         )
 
-    # המרה לבייטים
+    # convert to bytes
     byt = val.encode("ascii") if isinstance(val, str) else bytes(val)
     ln = bits // 8
 
-    # בדיקת אורך מדויק
+    # check exact length
     if len(byt) != ln:
         raise ValueError(
             f"bytes field '{spec.get('name', '?')}' length mismatch: "
             f"expected {ln} bytes, got {len(byt)}"
         )
 
-    # כתיבה מדויקת למקום המתאים
+    # write to the appropriate location
     buf[s // 8 : s // 8 + ln] = byt
 
 
