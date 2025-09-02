@@ -1,6 +1,6 @@
 import time
 from functools import wraps
-from logging_config import setup_logging
+from src.utils.logging_config import setup_logging
 
 # Global logger
 logger = setup_logging()
