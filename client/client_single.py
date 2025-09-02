@@ -8,7 +8,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from utils.decorators import log_latency
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
-from config import GRPC_SERVER, RECORD_SIZE, SAMPLES_DIR
+from config import GRPC_SERVER, SAMPLES_DIR
 
 
 async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
@@ -27,12 +27,7 @@ async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
                         continue
 
                     payload = line
-
-                    if len(payload) != RECORD_SIZE:
-                        print(f"⚠️ [{os.path.basename(file_path)}] Skipping invalid line "
-                              f"(got {len(payload)} bytes, expected {RECORD_SIZE})")
-                        continue
-
+                    
                     sent += 1
                     print(f"➡️ [{os.path.basename(file_path)}] Sending #{sent} ({len(payload)} bytes)")
                     yield pb2.TelemetryChunk(payload=payload)
