@@ -9,8 +9,8 @@
 - configs/             # Runtime config (YAML/ENV). Keep secrets out of git.
 - docs/                # Architecture & runbooks (optional)
 ### Where to put new files?
-- New shared logic → `src/telecrunch/<module>/`
-- New schema JSON used at runtime → `src/telecrunch/schemas/`
+- New shared logic → `src/<module>/`
+- New schema JSON used at runtime → `src/schemas/`
 - New service/daemon → `services/<name>/`
 - New proto → `protos/*.proto` (generate to `protos/` or `protos/gen/`)
 - Tests for library → `tests/unit` (mirror package path)
