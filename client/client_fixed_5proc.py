@@ -2,14 +2,13 @@ import grpc
 import os
 import sys
 import asyncio
-import binascii
-import base64
-from multiprocessing import Process
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from multiprocessing import Pool, cpu_count
 from utils.decorators import log_latency
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
 from config import GRPC_SERVER, SAMPLES_DIR
+
 
 async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
     """
@@ -26,11 +25,10 @@ async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
                     if not line:
                         continue
 
-                    payload = line
-
                     sent += 1
-                    print(f"➡️ [{os.path.basename(file_path)}] Sending #{sent} ({len(payload)} bytes)")
-                    yield pb2.TelemetryChunk(payload=payload)
+                    yield pb2.TelemetryChunk(payload=line)
+            print(f"➡️ [{os.path.basename(file_path)}] Sent {sent} chunks")
+
         try:
             response = await stub.IngestStream(request_iterator())
             print(f"🎯 [{os.path.basename(file_path)}] Server ack: received_count={response.received_count}")
@@ -39,13 +37,15 @@ async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
         except Exception as e:
             print(f"❌ [{os.path.basename(file_path)}] Other error: {e}")
 
+
 def run_file_process(file_path: str):
     asyncio.run(send_binary_file(file_path))
 
+
 @log_latency
-def run_client_fixed_5proc():
+def run_client_5proc_pool(max_workers: int = 5):
     """
-    Send files using exactly 5 parallel processes.
+    Sends all .bin files using up to `max_workers` parallel processes.
     """
     files = [os.path.join(SAMPLES_DIR, f) for f in os.listdir(SAMPLES_DIR) if f.endswith(".bin")]
 
@@ -53,15 +53,15 @@ def run_client_fixed_5proc():
         print("⚠️ No .bin files found in telemetry_samples directory")
         sys.exit(1)
 
-    files = files[:5]  # Use only first 5 files
-    procs = []
-    for f in files:
-        p = Process(target=run_file_process, args=(f,))
-        p.start()
-        procs.append(p)
+    workers = min(max_workers, cpu_count())
 
-    for p in procs:
-        p.join()
+    print(f"🚀 Starting upload of {len(files)} files using up to {workers} parallel processes")
+
+    with Pool(processes=workers) as pool:
+        pool.map(run_file_process, files)
+
+    print("✅ All files processed successfully!")
+
 
 if __name__ == "__main__":
-    run_client_fixed_5proc()
+    run_client_5proc_pool()
