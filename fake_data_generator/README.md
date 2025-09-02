@@ -1,305 +1,328 @@
-# Advanced Telemetry System - User Guide
+# Advanced Telemetry Generator
 
-High-performance telemetry data generator with binary schema support and fault injection capabilities.
+High-performance telemetry data generator with binary schema support, CRC32C checksums, and fault injection capabilities for realistic testing scenarios.
 
-## Quick Installation
+## Features
+
+- **Binary Schema Support**: Efficient fixed-width binary record generation
+- **CRC32C Checksums**: Built-in data integrity verification
+- **Fault Injection**: Simulate real-world data corruption and errors
+- **Multiple Output Formats**: Binary, JSON, NDJSON, InfluxDB Line Protocol
+- **GPU Acceleration**: Optional CUDA acceleration for high-throughput generation
+- **Load Profiles**: Predefined performance testing scenarios
+- **Rolling Files**: Automatic file rotation based on size limits
+
+## Quick Start
+
+### Installation
 
 ```bash
 # Install the package
 pip install -e .
 
-# Verify system works
+# Optional: Install for better CRC32C performance
+pip install google-crc32c
+
+# Verify installation
 telegen --help
 ```
 
-## Load Testing Scenarios - Load Profiles
+### Basic Usage
 
-### Available Profiles
+```bash
+# Generate basic telemetry data
+telegen generate --schema gpu_telemetry_schema.json --duration 60
 
-Display all available profiles:
+# Generate with CRC verification
+telegen generate --schema gpu_telemetry_schema.json --verify-crc --duration 60
+
+# Generate with fault injection
+telegen generate --schema gpu_telemetry_schema.json --fault-profile testing --duration 60
+```
+
+## Schema Format
+
+The system uses a binary schema format with the following structure:
+
+```json
+{
+  "schema_name": "gpu_telemetry_flat_v1",
+  "endianness": "little",
+  "total_bits": 384,
+  "validation": {
+    "crc32c": {
+      "field": "crc32c",
+      "range_bits": "0-351"
+    }
+  },
+  "fields": [
+    {
+      "name": "timestamp_ns",
+      "type": "np.uint64",
+      "bits": 64,
+      "start_bit": 0,
+      "end_bit": 63
+    }
+  ]
+}
+```
+
+## Commands
+
+### Generate Data
+
+```bash
+telegen generate [OPTIONS]
+```
+
+**Essential Options:**
+- `--schema, -s`: Path to binary JSON schema file (required)
+- `--duration, -d`: Generation duration in seconds (default: 60)
+- `--rate, -r`: Records per second (default: 1000)
+- `--format, -f`: Output format: binary, json, ndjson, influx
+- `--out-dir, -o`: Output directory (default: data/)
+
+**Performance Options:**
+- `--load-profile, -l`: Use predefined profile (low, medium, high, stress)
+- `--batch-size, -b`: Batch size for writing (default: 100)
+- `--workers, -w`: Number of worker threads (default: 4)
+- `--gpu`: Enable GPU acceleration
+- `--compress`: Enable gzip compression
+
+**CRC32C Options:**
+- `--verify-crc`: Enable CRC verification during generation
+- `--crc-sample-rate`: Fraction of records to verify (default: 0.01)
+
+**Fault Injection Options:**
+- `--enable-faults`: Enable fault injection
+- `--fault-profile`: Predefined profile (development, testing, stress)
+- `--fault-rate`: Global fault injection rate (0.0-1.0)
+- `--fault-types`: Specific fault types to include
+- `--save-fault-report`: Save detailed fault report
+
+### Validate Schema
+
+```bash
+telegen validate --schema gpu_telemetry_schema.json [OPTIONS]
+```
+
+**Options:**
+- `--records, -n`: Number of test records (default: 1000)
+- `--show-sample`: Display sample record data
+- `--check-size`: Verify record size consistency
+- `--test-faults`: Test fault injection functionality
+- `--test-crc`: Test CRC32C checksum functionality
+
+### Test CRC32C
+
+```bash
+telegen test-crc32c
+```
+
+Tests CRC32C implementation with known test vectors and performance benchmarks.
+
+### List Load Profiles
+
 ```bash
 telegen profiles
 ```
 
-#### Basic Load Profiles:
-- **low**: 100 rec/s, suitable for development
-- **medium**: 1,000 rec/s, suitable for integration testing
-- **high**: 10,000 rec/s, performance testing
-- **stress**: 50,000 rec/s, maximum load testing
+Shows available load profiles with resource estimates.
 
-#### Advanced Profiles:
-- **burst**: Burst load patterns (100→5,000 rec/s in cycles)
-- **realistic**: Variable patterns mimicking real-world usage
-- **endurance**: Long-term stability testing (24 hours)
-
-### Running Load Scenarios
+### Schema Information
 
 ```bash
-# Basic development load
-telegen generate --schema gpu_schema.json --load-profile low --duration 60
-
-# Medium load for testing
-telegen generate --schema gpu_schema.json --load-profile medium --duration 300
-
-# High load with GPU acceleration
-telegen generate --schema gpu_schema.json --load-profile high --gpu --duration 600
-
-# Extreme stress testing
-telegen generate --schema gpu_schema.json --load-profile stress --workers 8 --duration 1800
+telegen info gpu_telemetry_schema.json
 ```
 
-### Custom Configuration
+Displays detailed schema information including field layout and CRC configuration.
 
-```bash
-telegen generate \
-  --schema gpu_schema.json \
-  --rate 5000 \
-  --batch-size 500 \
-  --workers 6 \
-  --duration 1200 \
-  --rotate-size 1GB
-```
+## Load Profiles
 
-## Schema Validation and Compliance
+| Profile | Rate (rec/s) | Use Case |
+|---------|-------------|----------|
+| `low` | 100 | Development testing |
+| `medium` | 1,000 | Integration testing |
+| `high` | 10,000 | Performance testing |
+| `stress` | 50,000 | Maximum load testing |
+| `burst` | Variable | Burst pattern testing |
+| `realistic` | Variable | Real-world simulation |
 
-### Basic Validation
+## Fault Injection
 
-```bash
-# Quick schema validation
-telegen validate --schema gpu_schema.json
+### Fault Types
 
-# Validation with sample records
-telegen validate --schema gpu_schema.json --records 1000 --show-sample
-
-# Size consistency check
-telegen validate --schema gpu_schema.json --records 5000 --check-size
-```
-
-### Detailed Schema Information
-
-```bash
-# Display schema details
-telegen info gpu_schema.json
-
-# Expected output:
-# Schema: gpu_telemetry_flat_v1
-# Record size: 48 bytes
-# Fields: 14
-# Bit utilization: 352/384 (91.7%)
-```
-
-### Data Quality Verification
-
-```bash
-# Generate with detailed statistics
-telegen generate \
-  --schema gpu_schema.json \
-  --rate 1000 \
-  --duration 10 \
-  --verbose
-
-# Test different output formats
-telegen generate --schema gpu_schema.json --format json --records 100
-telegen generate --schema gpu_schema.json --format binary --records 100
-telegen generate --schema gpu_schema.json --format influx --records 100
-```
-
-## Fault Injection Mechanism
+- `out_of_range`: Values outside expected ranges
+- `wrong_type`: Incorrect data types
+- `missing_field`: Required fields missing
+- `null_values`: Null or zero values
+- `enum_invalid`: Invalid enumeration values
+- `string_corruption`: Corrupted strings
+- `timestamp_drift`: Incorrect timestamps
+- `sequence_break`: Broken sequence numbering
 
 ### Fault Profiles
 
 ```bash
-# Light faults for development (2% fault rate)
-telegen generate --schema gpu_schema.json --fault-profile development --duration 60
+# Light faults for development (2% rate)
+telegen generate --schema schema.json --fault-profile development
 
-# Diverse faults for testing (5% fault rate)
-telegen generate --schema gpu_schema.json --fault-profile testing --duration 300
+# Diverse faults for testing (5% rate)
+telegen generate --schema schema.json --fault-profile testing
 
-# Heavy faults for stress testing (15% fault rate)
-telegen generate --schema gpu_schema.json --fault-profile stress --duration 600
+# Heavy faults for stress testing (15% rate)
+telegen generate --schema schema.json --fault-profile stress
 ```
 
 ### Custom Fault Configuration
 
 ```bash
-# Specific fault rate
-telegen generate \
-  --schema gpu_schema.json \
-  --enable-faults \
-  --fault-rate 0.08 \
-  --duration 300
-
-# Specific fault types
-telegen generate \
-  --schema gpu_schema.json \
-  --enable-faults \
-  --fault-types out_of_range,wrong_type,missing_field \
-  --fault-rate 0.05
-
-# Save fault report
-telegen generate \
-  --schema gpu_schema.json \
-  --fault-profile testing \
-  --save-fault-report faults_report.json \
-  --duration 600
-```
-
-### Creating Fault Configurations
-
-```bash
-# List available fault types
-telegen list-fault-types
-
-# Create configuration file
+# Create custom fault config
 telegen create-fault-config my_faults.json --profile testing
 
-# Custom configuration
-telegen create-fault-config custom_faults.json \
-  --fault-rate 0.1 \
-  --include-types out_of_range,enum_invalid \
-  --profile custom
+# Use custom config
+telegen generate --schema schema.json --fault-config my_faults.json
 ```
 
-### Testing Fault Injection
+## CRC32C Verification
 
+The system supports CRC32C checksums for data integrity:
+
+### Features
+- Automatic CRC calculation during record packing
+- Optional verification during generation
+- Fast native implementation with Python fallback
+- Configurable sampling rate for performance
+
+### Usage
 ```bash
-# Validate with fault injection
-telegen validate \
-  --schema gpu_schema.json \
-  --test-faults \
-  --fault-rate 0.1 \
-  --records 1000
+# Generate with CRC verification (1% sampling)
+telegen generate --schema schema.json --verify-crc
+
+# Custom sampling rate (5%)
+telegen generate --schema schema.json --verify-crc --crc-sample-rate 0.05
+
+# Test CRC implementation
+telegen test-crc32c
 ```
 
-## Output Formats
+## Examples
 
+### Development Testing
 ```bash
-# Binary format (default - fastest and most compact)
-telegen generate --schema gpu_schema.json --format binary
+# Quick validation
+telegen validate --schema gpu_telemetry_schema.json --test-crc --records 1000
 
-# JSON array
-telegen generate --schema gpu_schema.json --format json
-
-# NDJSON (one record per line)
-telegen generate --schema gpu_schema.json --format ndjson
-
-# InfluxDB Line Protocol
-telegen generate --schema gpu_schema.json --format influx --measurement-name gpu_metrics
-
-# Compression
-telegen generate --schema gpu_schema.json --compress
+# Short generation run
+telegen generate --schema gpu_telemetry_schema.json --load-profile low --duration 30
 ```
 
-## Performance Testing
-
-### Basic Benchmark
+### Integration Testing
 ```bash
-# Compare generation speeds
-python -c "
-from telemetry_system import create_generator
-gen = create_generator(schema_file='gpu_schema.json')
-results = gen.benchmark_generation_speed(test_records=10000)
-print(f'Rate: {results[\"regular_records_per_sec\"]:.0f} records/sec')
-"
+# Medium load with fault injection
+telegen generate --schema gpu_telemetry_schema.json \
+  --load-profile medium \
+  --fault-profile testing \
+  --verify-crc \
+  --duration 300
 ```
 
-### Throughput Measurement
+### Performance Testing
 ```bash
-# Test throughput with different profiles
-telegen generate --schema gpu_schema.json --load-profile low --duration 30 --verbose
-telegen generate --schema gpu_schema.json --load-profile medium --duration 30 --verbose
-telegen generate --schema gpu_schema.json --load-profile high --duration 30 --verbose
-```
-
-## Common Troubleshooting
-
-### Schema Validation
-```bash
-# Ensure schema is valid
-telegen info gpu_schema.json
-
-# Expected output:
-# Format: binary
-# Total bits: 384
-# Record size: 48 bytes
-# Bit utilization: >90%
-```
-
-### Data Verification
-```bash
-# Check generated files
-ls -la data/
-
-# Check file size (should be records × 48 bytes + small overhead)
-du -h data/telemetry_*.bin
-```
-
-### Performance Issues
-```bash
-# Use GPU if available
-telegen generate --schema gpu_schema.json --gpu --rate 10000
-
-# Increase batch size for better performance
-telegen generate --schema gpu_schema.json --batch-size 1000
-
-# Increase worker threads
-telegen generate --schema gpu_schema.json --workers 8
-```
-
-### Memory Issues
-```bash
-# Reduce rotation size
-telegen generate --schema gpu_schema.json --rotate-size 128MB
-
-# Use compression
-telegen generate --schema gpu_schema.json --compress
-
-# Reduce batch size
-telegen generate --schema gpu_schema.json --batch-size 50
-```
-
-## Quick Examples
-
-### Daily Testing
-```bash
-# 10 minutes of medium-rate data
-telegen generate --schema gpu_schema.json --load-profile medium --duration 600
-```
-
-### Overnight Testing
-```bash
-# Stability test for one hour
-telegen generate --schema gpu_schema.json --load-profile realistic --duration 3600
-```
-
-### Extreme Load Testing
-```bash
-# Push system limits
-telegen generate \
-  --schema gpu_schema.json \
-  --rate 100000 \
-  --workers 16 \
+# High-performance generation
+telegen generate --schema gpu_telemetry_schema.json \
+  --load-profile high \
   --gpu \
+  --workers 8 \
+  --duration 600 \
+  --rotate-size 1GB
+```
+
+### Stress Testing
+```bash
+# Maximum load with extensive faults
+telegen generate --schema gpu_telemetry_schema.json \
+  --rate 100000 \
+  --fault-profile stress \
+  --workers 16 \
   --duration 1800 \
-  --rotate-size 2GB \
   --compress
 ```
 
-## Configuration Files
+## Output Files
 
-Example optional `types.json` file:
+Generated files follow the pattern: `{prefix}_{timestamp}_{sequence}.{ext}`
 
-```json
-{
-  "uint8": "np.uint8",
-  "uint16": "np.uint16", 
-  "uint32": "np.uint32",
-  "uint64": "np.uint64",
-  "int8": "np.int8",
-  "float32": "np.float32",
-  "bytes": "np.bytes_",
-  "enum": "np.uint8"
-}
+- **Binary format**: `.bin` files with fixed 48-byte records
+- **JSON format**: `.json` files with formatted arrays
+- **NDJSON format**: `.ndjson` files with one record per line
+- **InfluxDB format**: `.txt` files in line protocol format
+
+## Performance
+
+### Typical Performance
+- **Single-threaded**: 1,000-10,000 records/second
+- **Multi-threaded**: 10,000-100,000 records/second
+- **GPU-accelerated**: 50,000+ records/second
+- **Record size**: 48 bytes (fixed)
+
+### Memory Usage
+- **Base usage**: ~50-100 MB
+- **Per worker thread**: ~10-20 MB
+- **GPU acceleration**: +100-500 MB
+- **Batch processing**: Scales with batch size
+
+## Troubleshooting
+
+### Common Issues
+
+**Schema validation errors:**
+```bash
+telegen info gpu_telemetry_schema.json  # Check schema details
+telegen validate --schema gpu_telemetry_schema.json  # Test schema
 ```
 
-The system will automatically search for a `types.json` file in the same directory as the schema file.
+**CRC32C not working:**
+```bash
+telegen test-crc32c  # Test CRC implementation
+pip install google-crc32c  # Install native implementation
+```
+
+**Performance issues:**
+- Increase `--batch-size` for better throughput
+- Use `--workers` for multi-threading
+- Enable `--gpu` for acceleration
+- Use `--compress` to reduce disk usage
+
+**Memory issues:**
+- Reduce `--batch-size`
+- Use smaller `--rotate-size`
+- Avoid too many worker threads
+
+### Debug Mode
+```bash
+# Verbose output for debugging
+telegen generate --schema schema.json --verbose --duration 10
+
+# Quiet mode for automation
+telegen generate --schema schema.json --quiet --duration 60
+```
+
+## Requirements
+
+- Python 3.8+
+- NumPy (for data types)
+- Click (for CLI)
+- Optional: google-crc32c (for performance)
+- Optional: CUDA (for GPU acceleration)
+
+## License
+
+[Your license information here]
+
+## Support
+
+For issues and questions:
+1. Check the troubleshooting section
+2. Run validation commands to verify setup
+3. Use verbose mode for detailed error information
