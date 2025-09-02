@@ -4,7 +4,7 @@ import threading
 import logging
 
 from .schema import get_schema, parse_pos
-# from .crc32c import crc32c
+from .crc32c import crc32c
 from .types import read_generic, interpret_value_by_type, read_uint, write_generic
 from .bitops import set_bits_le
 
@@ -74,29 +74,29 @@ class TelemetryCodec:
             )
         ]
 
-    # @staticmethod
-    # def _validate_crc(buf: bytes, schema: Dict[str, Any]) -> Optional[str]:
-    #     val = schema.get("validation", {}).get("crc32c")
-    #     if not val:
-    #         return None
+    @staticmethod
+    def _validate_crc(buf: bytes, schema: Dict[str, Any]) -> Optional[str]:
+        val = schema.get("validation", {}).get("crc32c")
+        if not val:
+            return None
 
-    #     rng = val["range_bits"]
-    #     field = val["field"]
-    #     s, e = parse_pos(rng)
+        rng = val["range_bits"]
+        field = val["field"]
+        s, e = parse_pos(rng)
 
-    #     if s != 0:
-    #         return f"CRC32C range must start at bit 0, got {rng}"
+        if s != 0:
+            return f"CRC32C range must start at bit 0, got {rng}"
 
-    #     crc_input = buf[: (e // 8) + 1]
-    #     comp = crc32c(crc_input)
+        crc_input = buf[: (e // 8) + 1]
+        comp = crc32c(crc_input)
 
-    #     field_spec = schema[field]
-    #     pkt_crc = read_uint(buf, field_spec["pos"], field_spec["bits"])
+        field_spec = schema[field]
+        pkt_crc = read_uint(buf, field_spec["pos"], field_spec["bits"])
 
-    #     if comp != pkt_crc:
-    #         return f"CRC32C mismatch: computed=0x{comp:08X}, packet=0x{pkt_crc:08X}"
+        if comp != pkt_crc:
+            return f"CRC32C mismatch: computed=0x{comp:08X}, packet=0x{pkt_crc:08X}"
 
-    #     return None
+        return None
 
     # ----- PUBLIC API -----
     def decode_packet(self, buf: bytes) -> DecodeResult:
@@ -175,10 +175,10 @@ class TelemetryCodec:
         val = self.schema.get("validation", {}).get("crc32c")
         if val:
             s, e = parse_pos(val["range_bits"])
-            # crc = crc32c(bytes(b[: (e // 8) + 1]))
+            crc = crc32c(bytes(b[: (e // 8) + 1]))
             field = val["field"]
             fs = self.schema[field]
             s2, e2 = parse_pos(fs["pos"])
-            # set_bits_le(b, s2, e2, crc)
+            set_bits_le(b, s2, e2, crc)
 
         return bytes(b)

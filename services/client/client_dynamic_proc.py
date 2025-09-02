@@ -4,12 +4,12 @@ import sys
 import asyncio
 import binascii
 import base64
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from utils.decorators import log_latency
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..","..")))
+from multiprocessing import Process
+from src.utils.decorators import log_latency
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
 from config import GRPC_SERVER, SAMPLES_DIR
-
 
 async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
     """
@@ -27,7 +27,7 @@ async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
                         continue
 
                     payload = line
-                    
+
                     sent += 1
                     print(f"➡️ [{os.path.basename(file_path)}] Sending #{sent} ({len(payload)} bytes)")
                     yield pb2.TelemetryChunk(payload=payload)
@@ -39,10 +39,13 @@ async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
         except Exception as e:
             print(f"❌ [{os.path.basename(file_path)}] Other error: {e}")
 
+def run_file_process(file_path: str):
+    asyncio.run(send_binary_file(file_path))
+
 @log_latency
-def run_client_single():
+def run_client_dynamic_proc():
     """
-    Send files sequentially (no multiprocessing).
+    Send all files using multiprocessing (dynamic, like original code).
     """
     files = [os.path.join(SAMPLES_DIR, f) for f in os.listdir(SAMPLES_DIR) if f.endswith(".bin")]
 
@@ -50,8 +53,16 @@ def run_client_single():
         print("⚠️ No .bin files found in telemetry_samples directory")
         sys.exit(1)
 
-    for file_path in files:
-        asyncio.run(send_binary_file(file_path))
+    print(f"🚀 Sending {len(files)} files in parallel with multiprocessing")
+
+    procs = []
+    for f in files:
+        p = Process(target=run_file_process, args=(f,))
+        p.start()
+        procs.append(p)
+
+    for p in procs:
+        p.join()
 
 if __name__ == "__main__":
-    run_client_single()
+    run_client_dynamic_proc()
