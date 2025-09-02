@@ -1,54 +1,54 @@
-# Advanced Telemetry System - User Guide
+# מערכת טלמטריה מתקדמת - מדריך הפעלה
 
-High-performance telemetry data generator with binary schema support and fault injection capabilities.
+מחולל נתוני טלמטריה בעל ביצועים גבוהים עם תמיכה בסכמה בינארית ומנגנון Fault Injection.
 
-## Quick Installation
+## התקנה מהירה
 
 ```bash
-# Install the package
+# התקנת החבילה
 pip install -e .
 
-# Verify system works
+# בדיקה שהמערכת עובדת
 telegen --help
 ```
 
-## Load Testing Scenarios - Load Profiles
+## תרחישי עומס - Load Profiles
 
-### Available Profiles
+### פרופילים מוכנים
 
-Display all available profiles:
+הצגת כל הפרופילים הזמינים:
 ```bash
 telegen profiles
 ```
 
-#### Basic Load Profiles:
-- **low**: 100 rec/s, suitable for development
-- **medium**: 1,000 rec/s, suitable for integration testing
-- **high**: 10,000 rec/s, performance testing
-- **stress**: 50,000 rec/s, maximum load testing
+#### פרופילי עומס בסיסיים:
+- **low**: 100 rec/s, מתאים לפיתוח
+- **medium**: 1,000 rec/s, מתאים לבדיקות אינטגרציה
+- **high**: 10,000 rec/s, בדיקות ביצועים
+- **stress**: 50,000 rec/s, בדיקות עומס מקסימליות
 
-#### Advanced Profiles:
-- **burst**: Burst load patterns (100→5,000 rec/s in cycles)
-- **realistic**: Variable patterns mimicking real-world usage
-- **endurance**: Long-term stability testing (24 hours)
+#### פרופילים מתקדמים:
+- **burst**: עומס מתפרץ (100→5,000 rec/s במחזורים)
+- **realistic**: דפוס משתנה הדומה למציאות
+- **endurance**: בדיקת יציבות לטווח ארוך (24 שעות)
 
-### Running Load Scenarios
+### הרצת תרחישי עומס
 
 ```bash
-# Basic development load
+# עומס בסיסי לפיתוח
 telegen generate --schema gpu_schema.json --load-profile low --duration 60
 
-# Medium load for testing
+# עומס בינוני לבדיקות
 telegen generate --schema gpu_schema.json --load-profile medium --duration 300
 
-# High load with GPU acceleration
+# עומס גבוה עם GPU
 telegen generate --schema gpu_schema.json --load-profile high --gpu --duration 600
 
-# Extreme stress testing
+# בדיקת עומס קיצונית
 telegen generate --schema gpu_schema.json --load-profile stress --workers 8 --duration 1800
 ```
 
-### Custom Configuration
+### הגדרה מותאמת אישית
 
 ```bash
 telegen generate \
@@ -60,83 +60,83 @@ telegen generate \
   --rotate-size 1GB
 ```
 
-## Schema Validation and Compliance
+## וולידציה והתאמה לסכמה
 
-### Basic Validation
+### בדיקה בסיסית
 
 ```bash
-# Quick schema validation
+# וולידציה מהירה של הסכמה
 telegen validate --schema gpu_schema.json
 
-# Validation with sample records
+# בדיקה עם דוגמאות רשומות
 telegen validate --schema gpu_schema.json --records 1000 --show-sample
 
-# Size consistency check
+# בדיקת עקביות גדלים
 telegen validate --schema gpu_schema.json --records 5000 --check-size
 ```
 
-### Detailed Schema Information
+### מידע מפורט על הסכמה
 
 ```bash
-# Display schema details
+# הצגת פרטי הסכמה
 telegen info gpu_schema.json
 
-# Expected output:
+# פלט לדוגמה:
 # Schema: gpu_telemetry_flat_v1
 # Record size: 48 bytes
 # Fields: 14
 # Bit utilization: 352/384 (91.7%)
 ```
 
-### Data Quality Verification
+### בדיקת איכות הנתונים
 
 ```bash
-# Generate with detailed statistics
+# יצירה עם סטטיסטיקות מפורטות
 telegen generate \
   --schema gpu_schema.json \
   --rate 1000 \
   --duration 10 \
   --verbose
 
-# Test different output formats
+# בדיקת פורמטים שונים
 telegen generate --schema gpu_schema.json --format json --records 100
 telegen generate --schema gpu_schema.json --format binary --records 100
 telegen generate --schema gpu_schema.json --format influx --records 100
 ```
 
-## Fault Injection Mechanism
+## מנגנון Fault Injection
 
-### Fault Profiles
+### פרופילי שגיאות
 
 ```bash
-# Light faults for development (2% fault rate)
+# שגיאות קלות לפיתוח (2% שגיאות)
 telegen generate --schema gpu_schema.json --fault-profile development --duration 60
 
-# Diverse faults for testing (5% fault rate)
+# שגיאות מגוונות לבדיקות (5% שגיאות)
 telegen generate --schema gpu_schema.json --fault-profile testing --duration 300
 
-# Heavy faults for stress testing (15% fault rate)
+# שגיאות רבות לבדיקות עומס (15% שגיאות)
 telegen generate --schema gpu_schema.json --fault-profile stress --duration 600
 ```
 
-### Custom Fault Configuration
+### שגיאות מותאמות אישית
 
 ```bash
-# Specific fault rate
+# שיעור שגיאות ספציפי
 telegen generate \
   --schema gpu_schema.json \
   --enable-faults \
   --fault-rate 0.08 \
   --duration 300
 
-# Specific fault types
+# סוגי שגיאות ספציפיים
 telegen generate \
   --schema gpu_schema.json \
   --enable-faults \
   --fault-types out_of_range,wrong_type,missing_field \
   --fault-rate 0.05
 
-# Save fault report
+# שמירת דוח שגיאות
 telegen generate \
   --schema gpu_schema.json \
   --fault-profile testing \
@@ -144,26 +144,26 @@ telegen generate \
   --duration 600
 ```
 
-### Creating Fault Configurations
+### יצירת הגדרות שגיאות
 
 ```bash
-# List available fault types
+# רשימת סוגי השגיאות הזמינים
 telegen list-fault-types
 
-# Create configuration file
+# יצירת קובץ הגדרות
 telegen create-fault-config my_faults.json --profile testing
 
-# Custom configuration
+# הגדרות מותאמות אישית
 telegen create-fault-config custom_faults.json \
   --fault-rate 0.1 \
   --include-types out_of_range,enum_invalid \
   --profile custom
 ```
 
-### Testing Fault Injection
+### בדיקת מנגנון השגיאות
 
 ```bash
-# Validate with fault injection
+# בדיקה עם fault injection
 telegen validate \
   --schema gpu_schema.json \
   --test-faults \
@@ -171,30 +171,30 @@ telegen validate \
   --records 1000
 ```
 
-## Output Formats
+## פורמטי פלט
 
 ```bash
-# Binary format (default - fastest and most compact)
+# פורמט בינארי (ברירת מחדל - הכי מהיר וחסכוני)
 telegen generate --schema gpu_schema.json --format binary
 
 # JSON array
 telegen generate --schema gpu_schema.json --format json
 
-# NDJSON (one record per line)
+# NDJSON (שורה לכל רשומה)
 telegen generate --schema gpu_schema.json --format ndjson
 
 # InfluxDB Line Protocol
 telegen generate --schema gpu_schema.json --format influx --measurement-name gpu_metrics
 
-# Compression
+# דחיסה
 telegen generate --schema gpu_schema.json --compress
 ```
 
-## Performance Testing
+## בדיקת ביצועים
 
-### Basic Benchmark
+### בנצ'מרק בסיסי
 ```bash
-# Compare generation speeds
+# השוואת מהירות יצירה
 python -c "
 from telemetry_system import create_generator
 gen = create_generator(schema_file='gpu_schema.json')
@@ -203,78 +203,78 @@ print(f'Rate: {results[\"regular_records_per_sec\"]:.0f} records/sec')
 "
 ```
 
-### Throughput Measurement
+### מדידת תפוקה
 ```bash
-# Test throughput with different profiles
+# בדיקת תפוקה עם פרופילים שונים
 telegen generate --schema gpu_schema.json --load-profile low --duration 30 --verbose
 telegen generate --schema gpu_schema.json --load-profile medium --duration 30 --verbose
 telegen generate --schema gpu_schema.json --load-profile high --duration 30 --verbose
 ```
 
-## Common Troubleshooting
+## פתרון בעיות נפוצות
 
-### Schema Validation
+### בדיקת תקינות הסכמה
 ```bash
-# Ensure schema is valid
+# וודא שהסכמה תקינה
 telegen info gpu_schema.json
 
-# Expected output:
+# צפוי לראות:
 # Format: binary
 # Total bits: 384
 # Record size: 48 bytes
 # Bit utilization: >90%
 ```
 
-### Data Verification
+### בדיקת נתונים שנוצרו
 ```bash
-# Check generated files
+# בדוק קבצים שנוצרו
 ls -la data/
 
-# Check file size (should be records × 48 bytes + small overhead)
+# בדוק גודל קובץ (צריך להיות records × 48 bytes + overhead קטן)
 du -h data/telemetry_*.bin
 ```
 
-### Performance Issues
+### בעיות ביצועים
 ```bash
-# Use GPU if available
+# השתמש ב-GPU אם זמין
 telegen generate --schema gpu_schema.json --gpu --rate 10000
 
-# Increase batch size for better performance
+# הגדל batch size לביצועים טובים יותר
 telegen generate --schema gpu_schema.json --batch-size 1000
 
-# Increase worker threads
+# הגדל מספר workers
 telegen generate --schema gpu_schema.json --workers 8
 ```
 
-### Memory Issues
+### בעיות זיכרון
 ```bash
-# Reduce rotation size
+# הקטן את גודל rotation
 telegen generate --schema gpu_schema.json --rotate-size 128MB
 
-# Use compression
+# השתמש בדחיסה
 telegen generate --schema gpu_schema.json --compress
 
-# Reduce batch size
+# הקטן batch size
 telegen generate --schema gpu_schema.json --batch-size 50
 ```
 
-## Quick Examples
+## דוגמאות מהירות
 
-### Daily Testing
+### בדיקה יומית
 ```bash
-# 10 minutes of medium-rate data
+# 10 דקות של נתונים בקצב בינוני
 telegen generate --schema gpu_schema.json --load-profile medium --duration 600
 ```
 
-### Overnight Testing
+### בדיקת לילה
 ```bash
-# Stability test for one hour
+# עומס יציבות למשך שעה
 telegen generate --schema gpu_schema.json --load-profile realistic --duration 3600
 ```
 
-### Extreme Load Testing
+### בדיקת עומס קיצונית
 ```bash
-# Push system limits
+# בדיקת גבולות המערכת
 telegen generate \
   --schema gpu_schema.json \
   --rate 100000 \
@@ -285,9 +285,9 @@ telegen generate \
   --compress
 ```
 
-## Configuration Files
+## קבצי תצורה
 
-Example optional `types.json` file:
+הדוגמה הבאה מציגה קובץ `types.json` אופציונלי:
 
 ```json
 {
@@ -302,4 +302,4 @@ Example optional `types.json` file:
 }
 ```
 
-The system will automatically search for a `types.json` file in the same directory as the schema file.
+המערכת תחפש אוטומטית קובץ `types.json` באותה תיקייה של הסכמה.

@@ -36,7 +36,9 @@ def parse_size(size_str: str) -> int:
         return int(size_str)
     
     # Parse with suffix using regex
-    match = re.match(r'(\d+(?:\.\d+)?)\s*([KMGT]?B?)', size_str)
+    match = re.match(r'^(\d+(?:\.\d+)?)\s*([KMGT]?B?)$', size_str)
+
+    # match = re.match(r'(\d+(?:\.\d+)?)\s*([KMGT]?B?)', size_str)
     if not match:
         raise ValueError(f"Invalid size format: {size_str}")
     
@@ -57,8 +59,10 @@ def parse_size(size_str: str) -> int:
         '': 1,  # No unit
     }
     
-    return int(value * multipliers.get(unit, 1))
+    if unit not in multipliers:
+        raise ValueError(f"Unsupported unit: {unit}")
 
+    return int(value * multipliers[unit])
 def validate_binary_schema(schema_path: str, types_path: str = None) -> Dict[str, Any]:
     """Validate and load new binary schema format with optional types mapping"""
     if not os.path.exists(schema_path):

@@ -21,6 +21,7 @@ class OutputFormat(Enum):
     BINARY = "binary"
     INFLUX_LINE = "influx_line"
     JSON = "json"
+    INFLUXDB = "influxdb"
 
 @dataclass
 class TelemetryRecord:

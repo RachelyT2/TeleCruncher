@@ -2,7 +2,7 @@ import unittest
 import struct
 import zlib
 from unittest.mock import Mock, MagicMock
-from ..telemetry_generator.binary_packer import BinaryRecordPacker
+from telemetry_generator.binary_packer import BinaryRecordPacker
 
 
 class TestBinaryRecordPacker(unittest.TestCase):

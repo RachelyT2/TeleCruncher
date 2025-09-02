@@ -19,8 +19,8 @@ try:
 except ImportError:
     # Try alternative import paths
     try:
-        import binary_schema_processor
-        BinarySchemaProcessor = binary_schema_processor.BinarySchemaProcessor
+        from telemetry_generator import binary_schema
+        BinarySchemaProcessor = binary_schema.BinarySchemaProcessor
     except ImportError:
         # If still fails, try importing from current directory
         import sys
