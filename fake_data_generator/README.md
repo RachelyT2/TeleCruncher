@@ -215,7 +215,10 @@ telegen validate --schema gpu_telemetry_schema.json --test-crc --records 1000
 
 # Short generation run
 telegen generate --schema gpu_telemetry_schema.json --load-profile low --duration 30
+# with faults
+telegen generate --schema gpu_telemetry_schema.json --types types.json --rate 100 --duration 5 --format json --enable-faults --fault-types out_of_range,wrong_type,missing_field --fault-rate 0.2 --verify-crc --crc-sample-rate 0.1
 ```
+
 
 ### Integration Testing
 ```bash

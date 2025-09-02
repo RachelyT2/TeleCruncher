@@ -1744,7 +1744,9 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
                     
                     last_report_time = current_time
         
-        # Flush writer before cleanup
+        # Flush writer b
+        # efore cleanup
+        
         if writer:
             writer.flush()
             
