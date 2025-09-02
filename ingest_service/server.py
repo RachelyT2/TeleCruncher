@@ -2,10 +2,11 @@ import sys
 import os
 import asyncio
 import grpc
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from telemetry import decode_packet
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
-from telemetry.codec import decode_packet  
 from ingest_service.db_influx import InfluxWriter
 from utils.logging_config import setup_logging
 
