@@ -13,6 +13,7 @@
     "type": "uint8",
     "bits": 8,
     "pos": "0-7",
+    "min": "0",
     "desc": "Schema version"
   },
   "device_id_ascii": {
@@ -25,7 +26,9 @@
     "type": "uint8",
     "bits": 8,
     "pos": "72-79",
-    "desc": "GPU index in host (0..N-1)"
+    "desc": "GPU index in host (0..N-1)",
+    "min": 0,
+    "max": 15
   },
   "seq_no": {
     "type": "uint32",
@@ -53,13 +56,17 @@
     "type": "uint16",
     "bits": 16,
     "pos": "184-199",
-    "desc": "CTA/Block id (0xFFFF if N/A)"
+    "desc": "CTA/Block id (0xFFFF if N/A)",
+    "min": 0,
+    "max": 30
   },
   "thread_id": {
     "type": "uint16",
     "bits": 16,
     "pos": "200-215",
-    "desc": "Thread/lane id (0xFFFF if N/A)"
+    "desc": "Thread/lane id (0xFFFF if N/A)",
+    "min": 0,
+    "max": 1024
   },
   "metric_id": {
     "type": "uint16",
@@ -91,13 +98,17 @@
     "type": "uint8",
     "bits": 8,
     "pos": "304-311",
-    "desc": "Unit (e.g., C,W,%,MHz) via catalog"
+    "desc": "Unit (e.g., C,W,%,MHz) via catalog",
+    "min": 0,
+    "max": 255
   },
   "scale_1eN": {
     "type": "int8",
     "bits": 8,
     "pos": "312-319",
-    "desc": "Decimal scale 10^N (e.g., -3=milli)"
+    "desc": "Decimal scale 10^N (e.g., -3=milli)",
+    "min": -9,
+    "max": 9
   },
   "crc32c": {
     "type": "uint32",
