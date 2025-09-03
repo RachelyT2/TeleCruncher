@@ -1,4 +1,3 @@
-
 # -------------------------
 # Core types and enums
 # -------------------------
@@ -14,6 +13,15 @@ from .types_and_enums import (
 # -------------------------
 from .binary_schema import BinarySchemaProcessor
 from .binary_packer import BinaryRecordPacker
+
+# -------------------------
+# CRC32C Implementation
+# -------------------------
+from .crc32c import (
+    crc32c,
+    verify_crc32c_installation,
+    get_crc32c_implementation
+)
 
 # -------------------------
 # GPU Acceleration
@@ -116,6 +124,11 @@ __all__ = [
     'BinaryRecordPacker',
     'GPUAcceleratedGenerator',
     'GPUBatchGenerator',
+    
+    # CRC32C
+    'crc32c',
+    'verify_crc32c_installation',
+    'get_crc32c_implementation',
     
     # Data generators 
     'FieldDataGenerator',
@@ -262,6 +275,31 @@ def get_fault_types():
 
 
 # -------------------------
+# CRC32C Utilities
+# -------------------------
+def test_crc32c():
+    """Test CRC32C functionality and return status"""
+    try:
+        # Test with known data
+        test_data = b"123456789"
+        expected = 0xE3069283  # Known CRC32C value
+        result = crc32c(test_data)
+        
+        return {
+            "working": result == expected,
+            "implementation": get_crc32c_implementation(),
+            "test_result": f"0x{result:08X}",
+            "expected": f"0x{expected:08X}"
+        }
+    except Exception as e:
+        return {
+            "working": False,
+            "implementation": "error",
+            "error": str(e)
+        }
+
+
+# -------------------------
 # Migration helpers
 # -------------------------
 def migrate_from_v1(old_generator_instance):
@@ -304,3 +342,20 @@ def quick_fault_example():
     stats = generator.get_fault_statistics()
     
     return records, fault_details, stats
+
+
+def quick_crc_example():
+    """Quick example of CRC32C usage"""
+    # Test CRC32C functionality
+    status = test_crc32c()
+    print(f"CRC32C Status: {status}")
+    
+    # Calculate CRC for custom data
+    data = b"Hello, World!"
+    checksum = crc32c(data)
+    print(f"CRC32C of '{data.decode()}': 0x{checksum:08X}")
+    
+    return status, checksum
+
+
+

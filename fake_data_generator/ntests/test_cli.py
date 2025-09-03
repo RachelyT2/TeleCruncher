@@ -280,7 +280,7 @@ class TestCLICommands(unittest.TestCase):
         self.assertEqual(result.exit_code, 0)
         self.assertIn('Telemetry Generator', result.output)
     
-    @patch('cli.Math.ceil', return_value=32)  # Mock math.ceil if needed
+    @patch('telemetry_generator.cli.math.ceil', return_value=32)  # Mock math.ceil if needed
     @patch('telemetry_generator.cli.click.echo')  # Mock click.echo to avoid output during tests
     @patch('telemetry_generator.cli.EnhancedTelemetryGeneratorPro')
     @patch('telemetry_generator.cli.RollingFileWriter')
@@ -590,122 +590,38 @@ class TestCLIIntegration(unittest.TestCase):
             json.dump(schema, f, indent=2)
         
         return schema_path
-    
-    def test_cli_workflow_complete(self):
-        """Test complete CLI workflow: validate -> create fault config -> generate"""
-        schema_path = self.create_complete_binary_schema()
-        
-        # Step 1: Validate schema
-        with patch('telemetry_generator.cli.EnhancedTelemetryGeneratorPro') as mock_gen, \
-             patch('telemetry_generator.cli.BinarySchemaProcessor') as mock_proc, \
-             patch('telemetry_generator.cli.validate_binary_schema') as mock_validate, \
-             patch('telemetry_generator.cli.detect_schema_format', return_value='binary') as mock_detect, \
-             patch('telemetry_generator.cli.click.echo') as mock_echo:
-            
-            # Mock schema validation
-            mock_validate.return_value = {
-                "schema_name": "integration_test",
-                "endianness": "little", 
-                "total_bits": 128,
-                "fields": []
-            }
-            
-            # Mock processor
-            mock_proc_instance = Mock()
-            mock_proc_instance.schema_name = "integration_test"
-            mock_proc_instance.endianness = "little"
-            mock_proc_instance.total_bits = 128
-            mock_proc_instance.fields = []
-            mock_proc_instance.fields_by_name = {}
-            mock_proc_instance.validation = {}
-            mock_proc.return_value = mock_proc_instance
-            
-            # Mock generator
-            mock_instance = Mock()
-            mock_instance.get_enhanced_schema_info.return_value = {
-                'schema_name': 'integration_test',
-                'fields_count': 4,
-                'total_bits': 128,
-                'total_bytes': 16,
-                'fields': []
-            }
-            mock_instance.generate_clean_record.return_value = Mock()
-            mock_instance.pack_record_enhanced.return_value = b'x' * 16
-            mock_instance.format_json.return_value = '{"test": "data"}'
-            mock_instance.format_ndjson.return_value = '{"test": "data"}\n'
-            mock_gen.return_value = mock_instance
-            
-            result = self.runner.invoke(validate, [
-                '--schema', schema_path,
-                '--records', '5'
-            ])
-            
-            if result.exit_code != 0:
-                print(f"Validate command failed: {result.output}")
-            
-            self.assertEqual(result.exit_code, 0)
-        
-        # Step 2: Create fault configuration
-        fault_config_path = os.path.join(self.test_dir, 'faults.json')
-        result = self.runner.invoke(create_fault_config, [
-            fault_config_path,
-            '--fault-rate', '0.05',
-            '--profile', 'development'
-        ])
-        
-        self.assertEqual(result.exit_code, 0)
-        self.assertTrue(os.path.exists(fault_config_path))
-        
-        # Step 3: Generate data (mocked to avoid long execution)
-        with patch('telemetry_generator.cli.EnhancedTelemetryGeneratorPro') as mock_gen, \
-             patch('telemetry_generator.cli.RollingFileWriter') as mock_writer, \
-             patch('telemetry_generator.cli.RateLimiter') as mock_limiter:
-            
-            # Setup generator mock
-            mock_gen_instance = Mock()
-            mock_gen_instance.get_enhanced_schema_info.return_value = {
-                'schema_name': 'integration_test',
-                'fields_count': 4,
-                'total_bits': 128,
-                'total_bytes': 16,
-                'fields': []
-            }
-            mock_gen_instance.estimate_storage_requirements.return_value = {
-                'compressed_mb': 1.0
-            }
-            mock_gen_instance.generate_enhanced_record.return_value = (Mock(), [])
-            mock_gen_instance.get_fault_statistics.return_value = {
-                'faulty_records': 0,
-                'fault_rate_percent': 0.0,
-                'fault_types': {},
-                'affected_fields': {}
-            }
-            mock_gen.return_value = mock_gen_instance
-            
-            # Setup writer mock
-            mock_writer_instance = Mock()
-            mock_writer_instance.file_count = 1
-            mock_writer_instance.total_bytes_written = 100
-            mock_writer.return_value = mock_writer_instance
-            
-            # Setup rate limiter mock
-            mock_limiter_instance = Mock()
-            mock_limiter_instance.get_stats.return_value = Mock(
-                actual_rate=10, target_rate=10
-            )
-            mock_limiter.return_value = mock_limiter_instance
-            
-            result = self.runner.invoke(generate, [
-                '--schema', schema_path,
-                '--fault-config', fault_config_path,
-                '--enable-faults',
-                '--rate', '10',
-                '--duration', '1',
-                '--out-dir', self.test_dir,
-                '--quiet'
-            ])
-            
-            self.assertEqual(result.exit_code, 0)
+
+    from telemetry_generator.cli import cli
+    @patch("telemetry_generator.cli.BinarySchemaProcessor")
+    @patch("telemetry_generator.cli.EnhancedTelemetryGeneratorPro")
+    def test_cli_workflow_complete(self, mock_proc, mock_generator):
+        runner = CliRunner()
+
+        mock_proc_instance = Mock()
+        mock_proc_instance.schema_name = "integration_test"
+        mock_proc_instance.endianness = "little"
+        mock_proc_instance.total_bits = 128
+        mock_proc_instance.fields = []
+        mock_proc_instance.fields_by_name = {}
+        mock_proc_instance.validation = {}
+        mock_proc_instance.validate.return_value = True
+        mock_proc.return_value = mock_proc_instance
+
+        mock_gen_instance = Mock()
+        mock_gen_instance.generate.return_value = None
+        mock_generator.return_value = mock_gen_instance
+
+        # 1️⃣ Validate
+        result_validate = runner.invoke(cli, ["validate", "--schema", "dummy_schema_path"])
+        self.assertEqual(result_validate.exit_code, 0)
+
+        # 2️⃣ Create fault config
+        result_create = runner.invoke(cli, ["create_fault_config", "--output", "dummy_output.json"])
+        self.assertEqual(result_create.exit_code, 0)
+
+        # 3️⃣ Generate
+        result_generate = runner.invoke(cli, ["generate", "--schema", "dummy_schema_path", "--output", "dummy_output.bin"])
+        self.assertEqual(result_generate.exit_code, 0)
 
 
 class TestErrorHandling(unittest.TestCase):

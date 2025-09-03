@@ -2,7 +2,6 @@
 fault_injector.py
 Controlled fault injection mechanism to simulate real-world conditions
 """
-
 import random
 import struct
 import json

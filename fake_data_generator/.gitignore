@@ -147,3 +147,4 @@ data/
 *.leb128
 *.gz
 # telemetry_*.* 
+*dev.md

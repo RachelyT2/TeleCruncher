@@ -14,6 +14,7 @@ from .rolling_writer import RollingFileWriter
 from .rate_control import RateLimiter
 from .load_profiles import LOAD_PROFILES, LoadProfile
 from .fault_injector import FaultType
+from .crc32c import crc32c, verify_crc32c_installation, get_crc32c_implementation
 
 # Configure logging
 logging.basicConfig(
@@ -36,7 +37,9 @@ def parse_size(size_str: str) -> int:
         return int(size_str)
     
     # Parse with suffix using regex
-    match = re.match(r'(\d+(?:\.\d+)?)\s*([KMGT]?B?)', size_str)
+    match = re.match(r'^(\d+(?:\.\d+)?)\s*([KMGT]?B?)$', size_str)
+
+    # match = re.match(r'(\d+(?:\.\d+)?)\s*([KMGT]?B?)', size_str)
     if not match:
         raise ValueError(f"Invalid size format: {size_str}")
     
@@ -57,8 +60,10 @@ def parse_size(size_str: str) -> int:
         '': 1,  # No unit
     }
     
-    return int(value * multipliers.get(unit, 1))
+    if unit not in multipliers:
+        raise ValueError(f"Unsupported unit: {unit}")
 
+    return int(value * multipliers[unit])
 def validate_binary_schema(schema_path: str, types_path: str = None) -> Dict[str, Any]:
     """Validate and load new binary schema format with optional types mapping"""
     if not os.path.exists(schema_path):
@@ -152,6 +157,74 @@ def cli():
     pass
 
 @cli.command()
+def test_crc32c():
+    """Test CRC32C implementation and performance"""
+    
+    click.echo("Testing CRC32C Implementation")
+    click.echo("=" * 40)
+    
+    # Check implementation
+    impl = get_crc32c_implementation()
+    click.echo(f"Implementation: {impl}")
+    
+    # Basic functionality test - FIXED VALUES
+    test_vectors = [
+        (b"", 0x00000000),
+        (b"a", 0xC1D04330),
+        (b"abc", 0x364B3FB7),
+        (b"123456789", 0xE3069283),
+        (b"hello world", 0xC99465AA)  # <- תוקן מ-0x0D4A1185
+    ]
+    
+    click.echo("\nTesting known vectors:")
+    all_passed = True
+    
+    for data, expected in test_vectors:
+        try:
+            result = crc32c(data)
+            passed = result == expected
+            all_passed = all_passed and passed
+            
+            status = "PASS" if passed else "FAIL"
+            click.echo(f"  {data.decode() if data else '(empty)':12} -> 0x{result:08X} [{status}]")
+            
+            if not passed:
+                click.echo(f"    Expected: 0x{expected:08X}")
+                
+        except Exception as e:
+            click.echo(f"  {data.decode() if data else '(empty)':12} -> ERROR: {e}")
+            all_passed = False
+    
+    # Performance test
+    click.echo("\nPerformance test (1MB data):")
+    test_data = b"A" * (1024 * 1024)  # 1MB
+    
+    start_time = time.time()
+    for _ in range(10):
+        crc32c(test_data)
+    end_time = time.time()
+    
+    avg_time = (end_time - start_time) / 10
+    throughput = len(test_data) / avg_time / (1024 * 1024)  # MB/s
+    
+    click.echo(f"  Average time: {avg_time*1000:.2f} ms")
+    click.echo(f"  Throughput:   {throughput:.1f} MB/s")
+    
+    # Overall result
+    click.echo("\n" + "=" * 40)
+    if all_passed:
+        click.echo("CRC32C TEST: PASSED")
+        if "native" in impl:
+            click.echo("Using optimized native implementation")
+        else:
+            click.echo("Using Python fallback (consider installing google-crc32c)")
+    else:
+        click.echo("CRC32C TEST: FAILED")
+        click.echo("CRC32C implementation may not be working correctly")
+    
+    return all_passed
+
+@cli.command()
 @click.option('--schema', '-s', required=True, type=click.Path(exists=True),
               help='Path to binary JSON schema file')
 @click.option('--types', '-t', type=click.Path(exists=True),
@@ -200,11 +273,18 @@ def cli():
               help='Predefined fault injection profile')
 @click.option('--save-fault-report', type=click.Path(),
               help='Path to save fault injection report')
+# NEW: CRC validation options
+@click.option('--verify-crc', is_flag=True,
+              help='Verify CRC32C checksums after generation')
+@click.option('--crc-sample-rate', default=0.01, type=float,
+              help='Fraction of records to verify CRC (default: 0.01 = 1%)')
 def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed, 
             load_profile, compress, batch_size, prefix, workers, quiet, 
             verbose, gpu, record_type_ratio, measurement_name,
             # NEW: Fault injection parameters
-            enable_faults, fault_rate, fault_types, fault_config, fault_profile, save_fault_report):
+            enable_faults, fault_rate, fault_types, fault_config, fault_profile, save_fault_report,
+            # NEW: CRC validation parameters
+            verify_crc, crc_sample_rate):
     """Generate telemetry data with binary schema format and optional fault injection"""
 
     # Set logging level
@@ -212,6 +292,16 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
         logger.setLevel(logging.DEBUG)
     elif quiet:
         logger.setLevel(logging.WARNING)
+    
+    # Test CRC32C if verification is requested
+    if verify_crc:
+        if not verify_crc32c_installation():
+            logger.warning("CRC32C verification requested but implementation test failed")
+            if not click.confirm("Continue without CRC verification?"):
+                raise click.ClickException("CRC32C verification failed")
+            verify_crc = False
+        else:
+            logger.info(f"CRC32C verification enabled (sampling rate: {crc_sample_rate:.1%})")
     
     # Detect and validate schema format
     schema_format = detect_schema_format(schema)
@@ -222,6 +312,14 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
             processor = BinarySchemaProcessor(schema_data, types)
             logger.info(f"Loaded binary schema '{processor.schema_name}' with {len(processor.fields)} fields")
             logger.info(f"Record size: {math.ceil(processor.total_bits/8)} bytes, Endianness: {processor.endianness}")
+            
+            # Check if schema has CRC field
+            has_crc = "crc32c" in processor.validation if hasattr(processor, 'validation') and processor.validation else False
+            if has_crc:
+                logger.info(f"Schema includes CRC32C validation")
+            elif verify_crc:
+                logger.warning("CRC verification requested but schema doesn't define CRC field")
+                
         except Exception as e:
             raise click.ClickException(str(e))
     elif schema_format == "legacy":
@@ -380,11 +478,19 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
                 logger.info(f"  Fault types: {', '.join(fault_types_list)}")
         else:
             logger.info(f"  Fault injection: DISABLED")
+            
+        # Show CRC verification status
+        if verify_crc:
+            logger.info(f"  CRC verification: ENABLED ({crc_sample_rate:.1%} sampling)")
+        else:
+            logger.info(f"  CRC verification: DISABLED")
     
     # Progress tracking
     start_time = time.time()
     records_generated = 0
     faulty_records = 0
+    crc_verified = 0
+    crc_failed = 0
     last_report_time = start_time
     report_interval = 5  # seconds
     
@@ -400,6 +506,8 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
             progress_label = f'Generating {processor.schema_name}'
             if enable_faults:
                 progress_label += f' (faults: {fault_rate:.1%})'
+            if verify_crc:
+                progress_label += f' (crc: {crc_sample_rate:.1%})'
         else:
             progress_label = 'Generating telemetry'
         
@@ -476,9 +584,25 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
                     
                     all_fault_details.extend(batch_fault_details)
                 
-                # Write records
+                # Write records with optional CRC verification
                 for record in records:
                     writer.write_record(record, generator)
+                    
+                    # Optional CRC verification
+                    if verify_crc and random.random() < crc_sample_rate:
+                        try:
+                            binary_data = generator.pack_record_enhanced(record)
+                            if hasattr(generator, 'binary_packer') and generator.binary_packer:
+                                if generator.binary_packer.verify_crc32c(binary_data):
+                                    crc_verified += 1
+                                else:
+                                    crc_failed += 1
+                                    if verbose:
+                                        logger.warning(f"CRC verification failed for record {record.sequence_id}")
+                        except Exception as e:
+                            crc_failed += 1
+                            if verbose:
+                                logger.warning(f"CRC verification error for record {record.sequence_id}: {e}")
                 
                 records_generated += batch_records
                 progress_bar.update(batch_records)
@@ -508,9 +632,14 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
                         fault_rate_actual = (faulty_records / records_generated * 100) if records_generated > 0 else 0
                         logger.debug(f"Faults: {faulty_records:,} records ({fault_rate_actual:.1f}%)")
                     
+                    if verify_crc:
+                        logger.debug(f"CRC: {crc_verified:,} verified, {crc_failed:,} failed")
+                    
                     last_report_time = current_time
         
-        # Flush writer before cleanup
+        # Flush writer b
+        # efore cleanup
+        
         if writer:
             writer.flush()
             
@@ -572,6 +701,21 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
     if gpu and hasattr(generator, 'gpu_generator') and generator.gpu_generator and generator.gpu_generator.use_gpu:
         click.echo(f"GPU acceleration:   ENABLED")
     
+    # CRC verification summary
+    if verify_crc:
+        total_crc_checks = crc_verified + crc_failed
+        if total_crc_checks > 0:
+            success_rate = (crc_verified / total_crc_checks) * 100
+            click.echo(f"\nCRC VERIFICATION SUMMARY")
+            click.echo("-" * 30)
+            click.echo(f"Records checked:    {total_crc_checks:,} ({crc_sample_rate:.1%} of {records_generated:,})")
+            click.echo(f"Verification passed: {crc_verified:,}")
+            click.echo(f"Verification failed: {crc_failed:,}")
+            click.echo(f"Success rate:       {success_rate:.1f}%")
+            
+            if crc_failed > 0:
+                click.echo(f"Warning: {crc_failed} CRC verification failures detected")
+    
     # Fault injection summary
     if enable_faults and fault_statistics:
         click.echo("\nFAULT INJECTION SUMMARY")
@@ -601,14 +745,20 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
                     "faulty_records": faulty_records,
                     "fault_rate_actual": (faulty_records / records_generated * 100) if records_generated > 0 else 0,
                     "fault_rate_configured": fault_rate * 100,
-                    "generation_time_seconds": elapsed_time
+                    "generation_time_seconds": elapsed_time,
+                    "crc_verification": {
+                        "enabled": verify_crc,
+                        "verified": crc_verified,
+                        "failed": crc_failed,
+                        "sample_rate": crc_sample_rate
+                    } if verify_crc else None
                 },
                 "fault_statistics": fault_statistics,
                 "fault_details": all_fault_details[:1000]  # Limit to first 1000 faults to avoid huge files
             }
             
             with open(save_fault_report, 'w', encoding='utf-8') as f:
-                json.dump({str(k): str(v) for k, v in fault_report.items()}, f, indent=2, ensure_ascii=False)
+                json.dump(fault_report, f, indent=2, ensure_ascii=False, default=str)
             
             click.echo(f"Fault report saved: {save_fault_report}")
             logger.info(f"Detailed fault report written to {save_fault_report}")
@@ -631,7 +781,9 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
               help='Test fault injection functionality')
 @click.option('--fault-rate', default=0.1, type=float,
               help='Fault rate for testing (default: 0.1)')
-def validate(schema, types, records, show_sample, check_size, test_faults, fault_rate):
+@click.option('--test-crc', is_flag=True,
+              help='Test CRC32C checksum functionality')
+def validate(schema, types, records, show_sample, check_size, test_faults, fault_rate, test_crc):
     """Validate binary schema and generate test records with optional fault injection testing"""
     
     click.echo("Validating schema...")
@@ -667,8 +819,18 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
             click.echo(f"Total bits:         {info['total_bits']}")
             click.echo(f"Record size:        {info['total_bytes']} bytes")
             
+            # Check for CRC configuration
+            has_crc = "crc32c" in processor.validation if hasattr(processor, 'validation') and processor.validation else False
+            if has_crc:
+                crc_config = processor.validation["crc32c"]
+                click.echo(f"CRC32C validation:  CONFIGURED")
+                click.echo(f"  Field:            {crc_config.get('field', 'N/A')}")
+                click.echo(f"  Range:            {crc_config.get('range_bits', 'N/A')} bits")
+            else:
+                click.echo(f"CRC32C validation:  NOT CONFIGURED")
+            
             if processor.validation:
-                click.echo(f"Validation:         {list(processor.validation.keys())}")
+                click.echo(f"Other validation:   {list(processor.validation.keys())}")
             
             # Fault injection status
             if test_faults:
@@ -697,6 +859,7 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
             test_data = []
             sizes = []
             fault_summary = {"clean": 0, "faulty": 0, "fault_types": {}}
+            crc_summary = {"verified": 0, "failed": 0, "skipped": 0}
             
             with click.progressbar(length=records, label='Testing') as bar:
                 for i in range(records):
@@ -717,6 +880,22 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
                         binary_data = generator.pack_record_enhanced(record)
                         test_data.append((record, binary_data))
                         sizes.append(len(binary_data))
+                        
+                        # Test CRC if enabled and configured
+                        if test_crc and has_crc:
+                            try:
+                                if hasattr(generator, 'binary_packer') and generator.binary_packer:
+                                    if generator.binary_packer.verify_crc32c(binary_data):
+                                        crc_summary["verified"] += 1
+                                    else:
+                                        crc_summary["failed"] += 1
+                                else:
+                                    crc_summary["skipped"] += 1
+                            except Exception:
+                                crc_summary["failed"] += 1
+                        elif test_crc:
+                            crc_summary["skipped"] += 1
+                        
                         bar.update(1)
                     except Exception as e:
                         raise click.ClickException(f"Record generation failed at record {i+1}: {e}")
@@ -739,6 +918,25 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
             
             if check_size and test_data:
                 click.echo(f"Size consistency:   Checked {len(test_data)} records - All consistent")
+            
+            # CRC validation results
+            if test_crc:
+                click.echo(f"\nCRC32C VALIDATION TEST RESULTS")
+                click.echo("-" * 30)
+                if has_crc:
+                    total_crc_tests = crc_summary["verified"] + crc_summary["failed"]
+                    if total_crc_tests > 0:
+                        success_rate = (crc_summary["verified"] / total_crc_tests) * 100
+                        click.echo(f"Records tested:     {total_crc_tests:,}")
+                        click.echo(f"Verification passed: {crc_summary['verified']:,} ({success_rate:.1f}%)")
+                        click.echo(f"Verification failed: {crc_summary['failed']:,}")
+                        if crc_summary["skipped"] > 0:
+                            click.echo(f"Skipped (no packer): {crc_summary['skipped']:,}")
+                    else:
+                        click.echo("No CRC tests performed")
+                else:
+                    click.echo("Schema does not include CRC32C configuration")
+                    click.echo(f"Records skipped:    {crc_summary['skipped']:,}")
             
             # Fault injection results
             if test_faults:
@@ -768,6 +966,13 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
                 click.echo(f"Binary size:        {len(sample_binary)} bytes")
                 click.echo(f"Binary (hex):       {sample_binary.hex()}")
                 
+                # Show CRC if present
+                if has_crc and hasattr(generator, 'binary_packer') and generator.binary_packer:
+                    crc_field_name = processor.validation["crc32c"].get("field")
+                    if crc_field_name in sample_record.data:
+                        crc_value = sample_record.data[crc_field_name]
+                        click.echo(f"CRC32C field:       {crc_field_name} = 0x{crc_value:08X}")
+                
                 click.echo("\nData fields:")
                 for key, value in sample_record.data.items():
                     value_str = str(value)
@@ -793,10 +998,13 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
                     click.echo(f"NDJSON format:      FAILED - {e}")
             
             click.echo("\n" + "="*50)
+            validation_components = ["BINARY SCHEMA"]
             if test_faults:
-                click.echo("BINARY SCHEMA AND FAULT INJECTION VALIDATION SUCCESSFUL")
-            else:
-                click.echo("BINARY SCHEMA VALIDATION SUCCESSFUL")
+                validation_components.append("FAULT INJECTION")
+            if test_crc:
+                validation_components.append("CRC32C")
+            
+            click.echo(f"{' AND '.join(validation_components)} VALIDATION SUCCESSFUL")
             click.echo("="*50)
             click.echo(f"Schema is ready for production use with {records} test records generated.")
             
@@ -809,7 +1017,7 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
             schema_data = validate_schema_legacy(schema)
             click.echo(f"Legacy schema loaded successfully with {len(schema_data)} fields")
             click.echo("Warning: Legacy schema format. Consider upgrading to binary schema format.")
-            click.echo("Note: Fault injection not supported for legacy schemas.")
+            click.echo("Note: Fault injection and CRC32C not supported for legacy schemas.")
             
             # Show legacy schema info
             click.echo(f"\nLegacy Schema Information:")
@@ -1034,8 +1242,21 @@ def info(schema_file):
             click.echo(f"Record size: {math.ceil(processor.total_bits/8)} bytes")
             click.echo(f"Fields: {len(processor.fields)}")
             
+            # Show CRC configuration
+            has_crc = "crc32c" in processor.validation if hasattr(processor, 'validation') and processor.validation else False
+            if has_crc:
+                crc_config = processor.validation["crc32c"]
+                click.echo(f"\nCRC32C Configuration:")
+                click.echo(f"  Field: {crc_config.get('field', 'N/A')}")
+                click.echo(f"  Range: {crc_config.get('range_bits', 'N/A')} bits")
+                click.echo(f"  Implementation: {get_crc32c_implementation()}")
+            else:
+                click.echo(f"\nCRC32C: Not configured")
+            
             if processor.validation:
-                click.echo(f"Validation: {processor.validation}")
+                other_validations = [k for k in processor.validation.keys() if k != "crc32c"]
+                if other_validations:
+                    click.echo(f"Other validation: {other_validations}")
             
             # Show bit utilization
             used_bits = max(field["end_bit"] for field in processor.fields) + 1 if processor.fields else 0

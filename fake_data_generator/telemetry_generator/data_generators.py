@@ -1,4 +1,3 @@
-
 """
 Specific data generators for different fields -  with Fault Injection support
 """
@@ -197,6 +196,8 @@ class FaultAwareRecordDataPopulator:
         Returns:
             Tuple of (data_dict, fault_details)
         """
+        print(f"DEBUG: FaultAwareRecordDataPopulator.populate_record_data called with seq_id={seq_id}, inject_faults={inject_faults}")
+        
         data = self._generate_clean_data(seq_id, timestamp)
         fault_details = []
         
@@ -215,6 +216,7 @@ class FaultAwareRecordDataPopulator:
             faulty_record, fault_details = self.fault_injector.inject_faults(temp_record)
             data = faulty_record.data
         
+        print(f"DEBUG: FaultAwareRecordDataPopulator returning tuple: dict with {len(data)} keys, fault_details with {len(fault_details)} items")
         return data, fault_details
     
     def _generate_clean_data(self, seq_id: int, timestamp: int) -> Dict[str, Any]:
@@ -325,7 +327,7 @@ class FaultAwareRecordDataPopulator:
 
 # Backwards compatibility - maintain original class name
 class RecordDataPopulator(FaultAwareRecordDataPopulator):
-    """Alias for backwards compatibility"""
+    """Alias for backwards compatibility - NOW ALSO RETURNS TUPLE"""
     
     def __init__(self, schema_processor):
         """
@@ -336,9 +338,9 @@ class RecordDataPopulator(FaultAwareRecordDataPopulator):
         """
         super().__init__(schema_processor, None)
     
-    def populate_record_data(self, seq_id: int, timestamp: int, inject_faults: bool = False, fault_config: dict = None) -> Dict[str, Any]:
+    def populate_record_data(self, seq_id: int, timestamp: int, inject_faults: bool = False, fault_config: dict = None) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
         """
-        Original method without fault injection
+        UPDATED: Now returns tuple like FaultAwareRecordDataPopulator for consistency
         
         Args:
             seq_id: Sequence identifier
@@ -347,12 +349,83 @@ class RecordDataPopulator(FaultAwareRecordDataPopulator):
             fault_config: Ignored for backwards compatibility
             
         Returns:
-            Generated data dictionary
+            Tuple of (data_dict, fault_details) - fault_details will always be empty
         """
-        data, _ = super().populate_record_data(seq_id, timestamp, inject_faults=False)
-        return data
+        print(f"DEBUG: RecordDataPopulator.populate_record_data called with seq_id={seq_id}, inject_faults={inject_faults}")
+        
+        # Always call with inject_faults=False to maintain backwards compatibility
+        data, fault_details = super().populate_record_data(seq_id, timestamp, inject_faults=False)
+        
+        print(f"DEBUG: RecordDataPopulator returning tuple: dict with {len(data)} keys, fault_details with {len(fault_details)} items")
+        return data, fault_details  # Now returns tuple consistently
 
-   
+
+# NEW: Enhanced populator that wraps the old interface but supports both modes
+class UniversalRecordDataPopulator:
+    """Universal populator that can handle both old and new interfaces"""
+    
+    def __init__(self, schema_processor, fault_injector: Optional[FaultInjector] = None):
+        """
+        Initialize universal populator
+        
+        Args:
+            schema_processor: Schema processor instance
+            fault_injector: Optional fault injector
+        """
+        self.fault_aware_populator = FaultAwareRecordDataPopulator(schema_processor, fault_injector)
+        self.clean_populator = RecordDataPopulator(schema_processor)
+    
+    def populate_record_data_legacy(self, seq_id: int, timestamp: int) -> Dict[str, Any]:
+        """
+        Legacy interface - returns single dict
+        
+        Args:
+            seq_id: Sequence identifier
+            timestamp: Timestamp in nanoseconds
+            
+        Returns:
+            Data dictionary only
+        """
+        return self.clean_populator.populate_record_data(seq_id, timestamp)
+    
+    def populate_record_data_enhanced(
+        self, 
+        seq_id: int, 
+        timestamp: int, 
+        inject_faults: bool = True
+    ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+        """
+        Enhanced interface - returns tuple with fault details
+        
+        Args:
+            seq_id: Sequence identifier
+            timestamp: Timestamp in nanoseconds
+            inject_faults: Whether to inject faults
+            
+        Returns:
+            Tuple of (data_dict, fault_details)
+        """
+        return self.fault_aware_populator.populate_record_data(seq_id, timestamp, inject_faults)
+    
+    def populate_record_data(self, seq_id: int, timestamp: int, enhanced: bool = False, inject_faults: bool = True) -> Union[Dict[str, Any], Tuple[Dict[str, Any], List[Dict[str, Any]]]]:
+        """
+        Flexible interface that can return either format
+        
+        Args:
+            seq_id: Sequence identifier
+            timestamp: Timestamp in nanoseconds
+            enhanced: If True, returns tuple. If False, returns single dict
+            inject_faults: Whether to inject faults (only used if enhanced=True)
+            
+        Returns:
+            Either Dict[str, Any] or Tuple[Dict[str, Any], List[Dict[str, Any]]]
+        """
+        if enhanced:
+            return self.populate_record_data_enhanced(seq_id, timestamp, inject_faults)
+        else:
+            return self.populate_record_data_legacy(seq_id, timestamp)
+
+
 # Factory functions for different scenarios
 def create_clean_populator(schema_processor) -> RecordDataPopulator:
     """
@@ -410,3 +483,16 @@ def create_stress_populator(schema_processor, logger=None) -> FaultAwareRecordDa
     from .fault_injector import create_stress_fault_injector
     fault_injector = create_stress_fault_injector(schema_processor, logger)
     return FaultAwareRecordDataPopulator(schema_processor, fault_injector)
+
+def create_universal_populator(schema_processor, fault_injector: Optional[FaultInjector] = None) -> UniversalRecordDataPopulator:
+    """
+    Create universal populator that supports both interfaces
+    
+    Args:
+        schema_processor: Schema processor instance
+        fault_injector: Optional fault injector
+        
+    Returns:
+        Universal populator supporting both legacy and enhanced interfaces
+    """
+    return UniversalRecordDataPopulator(schema_processor, fault_injector)

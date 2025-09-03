@@ -1,4 +1,3 @@
-
 """
 telemetry_generator.py
 Main class for advanced telemetry data generation - Updated with Fault Injection
@@ -73,7 +72,7 @@ class EnhancedTelemetryGeneratorPro:
         try:
             self.types_file = types_file
             self.schema_processor = BinarySchemaProcessor(self.schema, types_file)
-            self.record_packer = BinaryRecordPacker(self.schema_processor)
+            self.binary_packer = BinaryRecordPacker(self.schema_processor)  # Updated name
             self.formatter = OutputFormatter(self.schema_processor.schema_name)
         except Exception as e:
             self.logger.error(f"Failed to initialize schema processor: {e}")
@@ -202,16 +201,12 @@ class EnhancedTelemetryGeneratorPro:
             if inject_faults is None:
                 inject_faults = self.fault_enabled
 
-            # Generate data
+            # Generate data - SIMPLIFIED: Both populators now return tuple
             try:
-                if isinstance(self.data_populator, FaultAwareRecordDataPopulator):
-                    data, fault_details = self.data_populator.populate_record_data(
-                        seq_id, timestamp, inject_faults
-                    )
-                else:
-                    # Backwards compatibility
-                    data = self.data_populator.populate_record_data(seq_id, timestamp)
-                    fault_details = []
+                data, fault_details = self.data_populator.populate_record_data(
+                    seq_id, timestamp, inject_faults
+                )
+                        
             except Exception as e:
                 self.logger.error(f"Failed to populate record data: {e}")
                 raise
@@ -263,7 +258,7 @@ class EnhancedTelemetryGeneratorPro:
     def pack_record_enhanced(self, record: TelemetryRecord) -> bytes:
         """Pack advanced record to fixed binary format"""
         try:
-            return self.record_packer.pack_record(record.data)
+            return self.binary_packer.pack_record(record.data)
         except Exception as e:
             self.logger.error(f"Failed to pack record: {e}")
             raise
