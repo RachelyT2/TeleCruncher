@@ -3,3 +3,7 @@ __pycache__/
 *.pyo
 *.pyd
 .env
+
+# Ignore bin folders and binary files
+bin/
+*.bin

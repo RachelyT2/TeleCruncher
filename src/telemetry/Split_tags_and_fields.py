@@ -1,4 +1,4 @@
-class SchemaMapper:
+class Split_tags_and_fields:
     """
     A helper class to classify fields into tags or fields for InfluxDB.
     Handles schema-based classification and value normalization.
@@ -13,7 +13,7 @@ class SchemaMapper:
         Determine whether a field should be a 'tag' or 'field'
         based on schema metadata or predefined rules.
         """
-        if name in SchemaMapper.TAG_KEYS:
+        if name in Split_tags_and_fields.TAG_KEYS:
             return "tag"
         if isinstance(meta, dict) and meta.get("type", "").lower() == "enum":
             return "tag"
@@ -50,11 +50,11 @@ class SchemaMapper:
                 continue
 
             meta = schema.get(name, {})
-            kind = SchemaMapper.classify_field(name, meta)
+            kind = Split_tags_and_fields.classify_field(name, meta)
 
             if kind == "tag":
                 tags[name] = str(value)
             else:
-                fields[name] = SchemaMapper.normalize_value(value)
+                fields[name] = Split_tags_and_fields.normalize_value(value)
 
         return tags, fields
