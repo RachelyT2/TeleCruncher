@@ -1,0 +1,87 @@
+{
+  "schema_name": "gpu_telemetry_flat_v1",
+  "schema_version": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "0-7",
+    "min": "0",
+    "desc": "Schema version"
+  },
+  "device_id_ascii": {
+    "type": "bytes",
+    "bits": 64,
+    "pos": "8-71",
+    "desc": "8 ASCII chars device id"
+  },
+  "gpu_index": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "72-79",
+    "desc": "GPU index in host (0..N-1)",
+    "min": 0,
+    "max": 15
+  },
+  "timestamp_ns": {
+    "type": "uint64",
+    "bits": 64,
+    "pos": "112-175",
+    "desc": "Unix time nanoseconds"
+  },
+  "scope": {
+    "type": "enum",
+    "bits": 8,
+    "pos": "176-183",
+    "values": [
+      "DEVICE",
+      "BLOCK",
+      "THREAD"
+    ]
+  },
+  "block_id": {
+    "type": "uint16",
+    "bits": 16,
+    "pos": "184-199",
+    "desc": "CTA/Block id (0xFFFF if N/A)",
+    "min": 0,
+    "max": 30
+  },
+  "thread_id": {
+    "type": "uint16",
+    "bits": 16,
+    "pos": "200-215",
+    "desc": "Thread/lane id (0xFFFF if N/A)",
+    "min": 0,
+    "max": 1024
+  },
+  "metric_id": {
+    "type": "uint16",
+    "bits": 16,
+    "pos": "216-231",
+    "desc": "Catalog id of metric"
+  },
+  "value_bits": {
+    "type": "uint64",
+    "bits": 64,
+    "pos": "240-303",
+    "desc": "Raw value payload; parse by value_type (LE)",
+    "interpret": {
+      "depends_on": "value_type"
+    }
+  },
+  "unit_code": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "304-311",
+    "desc": "Unit (e.g., C,W,%,MHz) via catalog",
+    "min": 0,
+    "max": 255
+  },
+  "scale_1eN": {
+    "type": "int8",
+    "bits": 8,
+    "pos": "312-319",
+    "desc": "Decimal scale 10^N (e.g., -3=milli)",
+    "min": -9,
+    "max": 9
+  }
+}
