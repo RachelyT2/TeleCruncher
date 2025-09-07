@@ -69,9 +69,16 @@
     "max": 1024
   },
   "metric_id": {
-    "type": "uint16",
+    "type": "enum",
     "bits": 16,
     "pos": "216-231",
+    "values": [
+      "TEMPERATURE",
+      "FREQUENCY",
+      "POWER",
+      "UTILIZATION",
+      "MEMORY_USAGE"
+    ],
     "desc": "Catalog id of metric"
   },
   "value_type": {
@@ -95,12 +102,13 @@
     }
   },
   "unit_code": {
-    "type": "uint8",
+    "type": "enum",
     "bits": 8,
     "pos": "304-311",
-    "desc": "Unit (e.g., C,W,%,MHz) via catalog",
-    "min": 0,
-    "max": 255
+    "values": [
+      "C", "W", "%", "MHz", "GB"
+    ],
+    "desc": "Unit via catalog"
   },
   "scale_1eN": {
     "type": "int8",
