@@ -195,9 +195,9 @@ class InfluxWriter:
     """
 
     def __init__(self, schema_path=None, batch_size=500, max_retries=3):
-        self.host = os.getenv("INFLUXDB_HOST", "")
+        self.host = os.getenv("INFLUXDB_HOST", "http://localhost:8086")
         self.token = os.getenv("INFLUXDB_TOKEN", "")
-        self.database = os.getenv("INFLUXDB_DATABASE", "")
+        self.database = os.getenv("INFLUXDB_DATABASE", "telemetry")
         self.batch_size = batch_size
         self.max_retries = max_retries
 
