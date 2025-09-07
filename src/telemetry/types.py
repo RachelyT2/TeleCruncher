@@ -57,7 +57,8 @@ def interpret_value_by_type(u64_value: int, type_name: str):
     """Interpret integer value according to type (FLOAT32, INT64, UINT64, BOOL)."""
     tn = type_name.upper()
     if tn == "FLOAT32":
-        raw = int(u64_value & 0xFFFFFFFF).to_bytes(4, "little")
+        raw = int(int(u64_value) & 0xFFFFFFFF).to_bytes(4, "little")
+        #raw = int(u64_value & 0xFFFFFFFF).to_bytes(4, "little")
         return TYPES["float32"](struct.unpack("<f", raw)[0])
     if tn == "UINT64":
         return TYPES["uint64"](int(u64_value) & 0xFFFFFFFFFFFFFFFF)

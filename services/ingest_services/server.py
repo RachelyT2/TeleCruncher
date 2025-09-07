@@ -6,7 +6,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 from src.telemetry import decode_packet
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
-from src.io.db_influx import InfluxWriter
+from src.io.influx_writer import InfluxWriter
 from src.utils.logging_config import setup_logging
 
 logger = setup_logging()
