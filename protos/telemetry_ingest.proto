@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package telemetry;
+
+// Service definition
+service TelemetryIngest {
+  // Client-Streaming RPC: client sends many chunks, server replies once
+  rpc IngestStream (stream TelemetryChunk) returns (IngestResponse);
+}
+
+// A binary telemetry message chunk
+message TelemetryChunk {
+  bytes payload = 1;  // raw binary telemetry data
+}
+
+// Server response after stream ends
+message IngestResponse {
+  int64 received_count = 1;  // number of telemetry messages processed
+}
