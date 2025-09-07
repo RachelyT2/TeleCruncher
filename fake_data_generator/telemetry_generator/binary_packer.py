@@ -1,13 +1,14 @@
+
 """
 Binary record packer with CRC and fixed bit support
 """
 import logging
 import math
 import struct
-import zlib
 from typing import Dict, Any
 
 from .binary_schema import BinarySchemaProcessor
+from .crc32c import crc32c
 
 class BinaryRecordPacker:
     """Packs records into binary format"""
@@ -53,11 +54,14 @@ class BinaryRecordPacker:
                         temp_buffer[i] = 0
                     
                     # Calculate CRC on the defined range
-                    crc_data = temp_buffer[start_byte:min(end_byte, len(temp_buffer))]
-                    crc_value = zlib.crc32(crc_data) & 0xffffffff
+                    crc_data = bytes(temp_buffer[start_byte:min(end_byte, len(temp_buffer))])  # Convert to bytes
+                    crc_value = crc32c(crc_data)
                     
                     # Write the CRC to the original buffer
                     self._pack_field(buffer, crc_field, crc_value)
+                    
+                    # Log CRC calculation for debugging
+                    logging.debug(f"CRC32C calculated: 0x{crc_value:08X} for {len(crc_data)} bytes")
             
             return bytes(buffer)
             
@@ -197,3 +201,71 @@ class BinaryRecordPacker:
         except Exception as e:
             logging.error(f"Error writing bits at position {start_bit}: {e}")
             raise
+
+    def verify_crc32c(self, data: bytes) -> bool:
+        """Verify CRC32C checksum of packed binary data"""
+        try:
+            if "crc32c" not in self.processor.validation:
+                return True  # No CRC validation configured
+                
+            crc_config = self.processor.validation["crc32c"]
+            crc_field_name = crc_config.get("field")
+            
+            if not crc_field_name or crc_field_name not in self.processor.fields_by_name:
+                return True  # No CRC field configured
+                
+            crc_field = self.processor.fields_by_name[crc_field_name]
+            
+            # Extract the stored CRC
+            crc_start_bit = crc_field["start_bit"]
+            crc_bits = crc_field["bits"]
+            stored_crc = self._extract_field_value(data, crc_start_bit, crc_bits)
+            
+            # Calculate expected CRC
+            range_bits = crc_config.get("range_bits", "0-319")
+            start_bit, end_bit = map(int, range_bits.split("-"))
+            start_byte = start_bit // 8
+            end_byte = (end_bit + 7) // 8
+            
+            # Create data for CRC calculation (zero the CRC field)
+            temp_data = bytearray(data)
+            crc_start_byte = crc_start_bit // 8
+            crc_end_byte = (crc_field["end_bit"] + 7) // 8
+            
+            for i in range(crc_start_byte, min(crc_end_byte, len(temp_data))):
+                temp_data[i] = 0
+                
+            # Calculate CRC on the defined range
+            crc_data = bytes(temp_data[start_byte:min(end_byte, len(temp_data))])  # Convert to bytes
+            calculated_crc = crc32c(crc_data)
+            
+            return stored_crc == calculated_crc
+            
+        except Exception as e:
+            logging.error(f"Error verifying CRC32C: {e}")
+            return False
+    
+    def _extract_field_value(self, data: bytes, start_bit: int, num_bits: int) -> int:
+        """Extract field value from binary data"""
+        value = 0
+        
+        if self.processor.endianness == 'little':
+            for bit_offset in range(num_bits):
+                bit_pos = start_bit + bit_offset
+                byte_pos = bit_pos // 8
+                bit_in_byte = bit_pos % 8
+                
+                if byte_pos < len(data):
+                    bit_value = (data[byte_pos] >> bit_in_byte) & 1
+                    value |= (bit_value << bit_offset)
+        else:
+            for bit_offset in range(num_bits):
+                bit_pos = start_bit + bit_offset
+                byte_pos = bit_pos // 8
+                bit_in_byte = 7 - (bit_pos % 8)
+                
+                if byte_pos < len(data):
+                    bit_value = (data[byte_pos] >> bit_in_byte) & 1
+                    value |= (bit_value << (num_bits - 1 - bit_offset))
+                    
+        return value
