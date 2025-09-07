@@ -50,3 +50,9 @@ def load_schema(path: Optional[str] = None, required_fields: List[str] = None) -
 def get_schema(path: Optional[str] = None, required_fields: Optional[List[str]] = None) -> Dict[str, Any]:
     """Return cached schema dictionary."""
     return load_schema(path, required_fields or [])
+
+def get_record_size_from_schema(schema_file):
+    with open(schema_file, 'r') as f:
+        schema = json.load(f)
+    total_bits = schema["total_bits"]
+    return (total_bits + 7) // 8 
