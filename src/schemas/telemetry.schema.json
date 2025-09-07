@@ -13,7 +13,7 @@
     "type": "uint8",
     "bits": 8,
     "pos": "0-7",
-    "min": "0",
+    "min": 0,
     "desc": "Schema version"
   },
   "device_id_ascii": {

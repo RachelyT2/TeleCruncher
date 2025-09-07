@@ -1,4 +1,5 @@
 from telemetry.codec import TelemetryCodec
+from telemetry.schema import get_schema
 import struct
 
 if __name__ == "__main__":
@@ -21,8 +22,22 @@ if __name__ == "__main__":
         "crc32c": 0,  # placeholder; encode יחשב את CRC בפועל
     }
 
+    # Encode/decode demo
     pkt = codec.encode_packet(fields)
     res = codec.decode_packet(pkt)
     print("OK:", res.ok, "ERR:", res.error)
     for k, v in res.data.items():
         print(f"{k}: {v}")
+
+    # Convert demo
+    try:
+        converted = TelemetryCodec.convert(
+            source_schema_path=None,
+            target_schema_path=None,
+            data=res.data
+        )
+        print(f"\nConverted from {len(res.data)} to {len(converted)} fields:")
+        for k, v in converted.items():
+            print(f"{k}: {v}")
+    except FileNotFoundError:
+        print("Schema files not found - skipping convert demo")
