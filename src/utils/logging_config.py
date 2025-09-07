@@ -1,21 +1,7 @@
-# import logging
-
-# def setup_logging(level=logging.INFO):
-#     """
-#     Setup project-wide logging.
-#     """
-#     logging.basicConfig(
-#         level=level,
-#         format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-#         datefmt="%Y-%m-%d %H:%M:%S"
-#     )
-#     return logging.getLogger("telecruncher")
-
-# src/utils/logging_config.py
 import logging
 import sys
 
-from .influx_logging_handler import InfluxLoggingHandler  # חדש
+from .influx_logging_handler import InfluxLoggingHandler  # custom handler for InfluxDB
 
 def setup_logging(level=logging.INFO, enable_influx: bool = True) -> logging.Logger:
     """
@@ -23,9 +9,9 @@ def setup_logging(level=logging.INFO, enable_influx: bool = True) -> logging.Log
     """
     logger = logging.getLogger("telecruncher")
     logger.setLevel(level)
-    logger.propagate = False  # שלא יכפיל פלט דרך ה-root logger
+    logger.propagate = False  # prevent duplication via root logger
 
-    # ננקה handlers ישנים אם הוגדר בעבר
+    # Remove old handlers if defined previously
     if logger.handlers:
         for h in list(logger.handlers):
             logger.removeHandler(h)
@@ -39,6 +25,7 @@ def setup_logging(level=logging.INFO, enable_influx: bool = True) -> logging.Log
     ))
     logger.addHandler(ch)
 
+    # InfluxDB handler (optional)
     if enable_influx:
         ih = InfluxLoggingHandler(measurement="logging", level=level)
         logger.addHandler(ih)

@@ -30,15 +30,14 @@ async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
                         break
                     sent += 1
                     yield pb2.TelemetryChunk(payload=payload)
-            print(f"➡️ [{os.path.basename(file_path)}] Sent {sent} chunks")
-
         try:
             response = await stub.IngestStream(request_iterator())
-            print(f"🎯 [{os.path.basename(file_path)}] Server ack: received_count={response.received_count}")
+            print(f":dart: [{os.path.basename(file_path)}] Server ack: received_count={response.received_count}")
         except grpc.aio.AioRpcError as e:
-            print(f"❌ [{os.path.basename(file_path)}] gRPC Error: {e.code()} - {e.details()}")
+            print(f":x: [{os.path.basename(file_path)}] gRPC Error: {e.code()} - {e.details()}")
         except Exception as e:
-            print(f"❌ [{os.path.basename(file_path)}] Other error: {e}")
+            print(f":x: [{os.path.basename(file_path)}] Other error: {e}")
+
 
 
 @log_latency
@@ -51,16 +50,11 @@ def run_client_single_process():
              if f.endswith(".bin")]
 
     if not files:
-        print("⚠️ No .bin files found in telemetry_samples directory")
+        print(":warning: No .bin files found in telemetry_samples directory")
         sys.exit(1)
-
-    print(f"🚀 Starting upload of {len(files)} files sequentially")
 
     for file_path in files:
         asyncio.run(send_binary_file(file_path))
 
-    print("✅ All files processed successfully!")
-
-
 if __name__ == "__main__":
-    run_client_single_process()
+    run_client_single()
