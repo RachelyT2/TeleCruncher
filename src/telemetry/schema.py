@@ -55,4 +55,6 @@ def get_record_size_from_schema(schema_file):
     with open(schema_file, 'r') as f:
         schema = json.load(f)
     total_bits = schema["total_bits"]
+
     return (total_bits + 7) // 8 
+
