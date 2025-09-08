@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from influxdb_client_3 import InfluxDBClient3, Point
 from utils.logging_config import setup_logging
-from src.telemetry.Split_tags_and_fields import Split_tags_and_fields
+from src.telemetry.Split_tags_and_fields import SplitTagsAndFields
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, "..", "..", "configs", ".env")
@@ -62,7 +62,7 @@ class InfluxWriter:
             logger.warning("Invalid data type, expected dict.")
             return
 
-        tags, fields = Split_tags_and_fields.split_tags_and_fields(data, self.schema)
+        tags, fields = SplitTagsAndFields.split_tags_and_fields(data, self.schema)
         point = Point(measurement)
         for k, v in tags.items():
             point.tag(k, v)
