@@ -37,14 +37,13 @@ def interpret_value_by_type(u64_value: int, type_name: str, na_value: int = None
         return None
 
     if tn == "FLOAT32":
-        raw = int(u64_value & 0xFFFFFFFF).to_bytes(4, "little")
+        raw = (int(u64_value) & 0xFFFFFFFF).to_bytes(4, "little")
         return TYPES["float32"](struct.unpack("<f", raw)[0])
 
     elif tn == "UINT64":
         return TYPES["uint64"](u64_value & 0xFFFFFFFFFFFFFFFF)
 
     elif tn == "INT64":
-        # המרה זמנית ל-Python int כדי למנוע overflow
         v = int(u64_value & 0xFFFFFFFFFFFFFFFF)
         if v & (1 << 63):
             v -= (1 << 64)
@@ -57,7 +56,7 @@ def interpret_value_by_type(u64_value: int, type_name: str, na_value: int = None
         return TYPES["uint16"](u64_value & 0xFFFF)
 
     elif tn == "BOOL":
-        return TYPES["bool"](u64_value & 1)
+        return TYPES["bool"](int(u64_value) & 1)
 
     else:
         return TYPES["uint64"](u64_value)
