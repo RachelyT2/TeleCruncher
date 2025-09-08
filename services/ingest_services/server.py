@@ -23,7 +23,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
         """
         Receives an asynchronous telemetry stream from the client (payload == one record).
         """
-
         received_count = 0
 
         try:
@@ -57,7 +56,10 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
             await context.abort(grpc.StatusCode.INTERNAL, f"Server error: {e}")
             return
 
+        self.db.flush_remaining()
+
         return pb2.IngestResponse(received_count=received_count)
+
 
 
 async def serve(schema_path: str = None):
@@ -73,4 +75,3 @@ async def serve(schema_path: str = None):
 if __name__ == "__main__":
     SCHEMA_PATH = os.path.join(BASE_DIR, "src", "schemas", "telemetry.schema.json")
     asyncio.run(serve(SCHEMA_PATH))
-
