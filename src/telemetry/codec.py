@@ -2,8 +2,9 @@ from dataclasses import dataclass
 from typing import Dict, Any, Optional, List, Tuple, Callable
 import threading
 import logging
+import json
 
-from .schema import get_schema, parse_pos
+from .schema import get_schema, parse_pos, _default_path, _default_schema_object_path, META_KEYS
 from .crc32c import crc32c
 from .types import read_generic, interpret_value_by_type, read_uint, write_generic
 from .bitops import set_bits_le
@@ -18,7 +19,7 @@ ch.setFormatter(formatter)
 logger.addHandler(ch)
 
 # ----- CONSTANTS -----
-META_KEYS = {"schema_name", "endianness", "total_bits", "validation"}
+
 VALUE_BITS_KEY = "value_bits"
 VALUE_TYPE_KEY = "value_type"
 
@@ -97,6 +98,50 @@ class TelemetryCodec:
             return f"CRC32C mismatch: computed=0x{comp:08X}, packet=0x{pkt_crc:08X}"
 
         return None
+    
+    @staticmethod
+    def convert(
+        source_schema_path: Optional[str] = None,
+        target_schema_path: Optional[str] = None,
+        data: Dict[str, Any] = None
+    ) -> Dict[str, Any]:
+        """Convert data from one schema format to another using cached schema loaders."""
+        if data is None:
+            data = {}
+
+        try:
+            # Use default paths if not provided
+            source_schema_path = source_schema_path or _default_path()
+            target_schema_path = target_schema_path or _default_schema_object_path()
+
+            # Load schemas
+            source_schema = get_schema(source_schema_path, ("type", "bits", "pos"))
+            target_schema = get_schema(target_schema_path, ("type",))
+
+            # Extract valid fields (exclude META_KEYS)
+            source_fields = {k for k, v in source_schema.items() if k not in META_KEYS}
+            target_fields = {k for k, v in target_schema.items() if k not in META_KEYS}
+
+            # Validate data fields against source schema
+            data_fields = set(data.keys())
+            invalid_fields = data_fields - source_fields
+            if invalid_fields:
+                raise ValueError(f"Data contains fields not in source schema: {invalid_fields}")
+
+            # Find common fields and convert
+            common_fields = source_fields & target_fields
+            converted_data = {field: data[field] for field in common_fields if field in data}
+
+            return converted_data
+
+        except FileNotFoundError as e:
+            logger.error(f"Schema file not found: {e}")
+        except json.JSONDecodeError as e:
+            logger.error(f"Invalid JSON in schema file: {e}")
+        except Exception as e:
+            logger.error(f"Unexpected error during conversion: {e}", exc_info=True)
+
+        return {}
 
     # ----- PUBLIC API -----
     def decode_packet(self, buf: bytes) -> DecodeResult:

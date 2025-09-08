@@ -1,0 +1,11 @@
+protobuf==6.31.1
+grpcio 
+grpcio-tools
+numpy
+dotenv
+influxdb-client
+google-crc32c
+influxdb3-python
+
+
+

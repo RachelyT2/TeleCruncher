@@ -4,12 +4,14 @@ import sys
 import asyncio
 import binascii
 import base64
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..","..")))
+from src.telemetry.schema import get_record_size_from_schema
 from multiprocessing import Process
 from src.utils.decorators import log_latency
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
-from config import GRPC_SERVER, SAMPLES_DIR
+from config import GRPC_SERVER, SAMPLES_DIR, SCHEMA_PATH
 
 async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
     """
@@ -18,19 +20,18 @@ async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
     async with grpc.aio.insecure_channel(server) as channel:
         stub = pb2_grpc.TelemetryIngestStub(channel)
 
+        record_size = get_record_size_from_schema(SCHEMA_PATH)
         async def request_iterator():
             sent = 0
             with open(file_path, "rb") as f:
-                for line in f:
-                    line = line.rstrip(b"\r\n")
-                    if not line:
-                        continue
-
-                    payload = line
-
+                while True:
+                    payload = f.read(record_size)
+                    if len(payload) != record_size:
+                        break
                     sent += 1
-                    print(f"➡️ [{os.path.basename(file_path)}] Sending #{sent} ({len(payload)} bytes)")
                     yield pb2.TelemetryChunk(payload=payload)
+            print(f"➡️ [{os.path.basename(file_path)}] Sent {sent} chunks")
+            
         try:
             response = await stub.IngestStream(request_iterator())
             print(f"🎯 [{os.path.basename(file_path)}] Server ack: received_count={response.received_count}")
