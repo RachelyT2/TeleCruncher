@@ -31,13 +31,15 @@
     "type": "uint16",
     "desc": "CTA/Block id (0xFFFF if N/A)",
     "min": 0,
-    "max": 30
+    "max": 65534,
+    "na_value": 65535
   },
   "thread_id": {
     "type": "uint16",
     "desc": "Thread/lane id (0xFFFF if N/A)",
     "min": 0,
-    "max": 1024
+    "max": 1023,
+    "na_value": 65535
   },
   "metric_id": {
     "type": "uint16",

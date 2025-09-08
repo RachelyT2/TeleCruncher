@@ -8,7 +8,7 @@ from src.utils.decorators import log_latency
 from src.telemetry.schema import get_record_size_from_schema
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
-from config import GRPC_SERVER, SAMPLES_DIR, SCHEMA_PATH
+from .config import GRPC_SERVER, SAMPLES_DIR, SCHEMA_PATH
 
 
 async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
@@ -30,15 +30,15 @@ async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
                         break
                     sent += 1
                     yield pb2.TelemetryChunk(payload=payload)
-            print(f"➡️ [{os.path.basename(file_path)}] Sent {sent} chunks")
+            print(f":arrow_right: [{os.path.basename(file_path)}] Sent {sent} chunks")
 
         try:
             response = await stub.IngestStream(request_iterator())
-            print(f"🎯 [{os.path.basename(file_path)}] Server ack: received_count={response.received_count}")
+            print(f":dart: [{os.path.basename(file_path)}] Server ack: received_count={response.received_count}")
         except grpc.aio.AioRpcError as e:
-            print(f"❌ [{os.path.basename(file_path)}] gRPC Error: {e.code()} - {e.details()}")
+            print(f":x: [{os.path.basename(file_path)}] gRPC Error: {e.code()} - {e.details()}")
         except Exception as e:
-            print(f"❌ [{os.path.basename(file_path)}] Other error: {e}")
+            print(f":x: [{os.path.basename(file_path)}] Other error: {e}")
 
 
 @log_latency
@@ -51,15 +51,15 @@ def run_client_single_process():
              if f.endswith(".bin")]
 
     if not files:
-        print("⚠️ No .bin files found in telemetry_samples directory")
+        print(":warning: No .bin files found in telemetry_samples directory")
         sys.exit(1)
 
-    print(f"🚀 Starting upload of {len(files)} files sequentially")
+    print(f":rocket: Starting upload of {len(files)} files sequentially")
 
     for file_path in files:
         asyncio.run(send_binary_file(file_path))
 
-    print("✅ All files processed successfully!")
+    print(":white_check_mark: All files processed successfully!")
 
 
 if __name__ == "__main__":

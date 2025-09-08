@@ -14,10 +14,10 @@ if __name__ == "__main__":
         "scope": "THREAD",
         "block_id": 17,
         "thread_id": 5,
-        "metric_id": 42,
+        "metric_id": "TEMPERATURE",
         "value_type": "FLOAT32",
         "value_bits": int.from_bytes(struct.pack("<f", 73.5), "little"),
-        "unit_code": 1,
+        "unit_code": "%",
         "scale_1eN": 0,
         "crc32c": 0,  # placeholder; encode יחשב את CRC בפועל
     }
