@@ -107,12 +107,13 @@ class TelemetryCodec:
         try:
             need = (int(self.schema["total_bits"]) + 7) // 8
             if len(buf) < need:
+                print(f"Buffer length: {len(buf)}, first 20 bytes: {buf[:20].hex()}")
                 return DecodeResult(False, {}, f"Buffer too short: {len(buf)} < {need}")
 
-            # # check CRC
-            # err = self._validate_crc(buf, self.schema)
-            # if err:
-            #     return DecodeResult(False, {}, err)
+            # check CRC
+            err = self._validate_crc(buf, self.schema)
+            if err:
+                return DecodeResult(False, {}, err)
 
             ctx: Dict[str, Any] = {}
 

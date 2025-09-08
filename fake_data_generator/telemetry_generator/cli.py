@@ -1035,6 +1035,136 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
     else:
         raise click.ClickException("Unknown schema format. Expected binary schema.")
 
+# @cli.command()
+# @click.argument('output_file', type=click.Path())
+# @click.option('--fault-rate', default=0.05, type=float, help='Global fault injection rate')
+# @click.option('--include-types', help='Comma-separated fault types to include')
+# @click.option('--exclude-types', help='Comma-separated fault types to exclude')
+# @click.option('--profile', type=click.Choice(['development', 'testing', 'stress', 'custom']),
+#               default='testing', help='Fault profile template')
+# def create_fault_config(output_file, fault_rate, include_types, exclude_types, profile):
+#     """Create a fault injection configuration file"""
+    
+#     # Parse include/exclude types
+#     include_list = [t.strip() for t in include_types.split(',')] if include_types else None
+#     exclude_list = [t.strip() for t in exclude_types.split(',')] if exclude_types else []
+    
+#     # Validate fault types
+#     valid_fault_types = [ft.value for ft in FaultType]
+#     if include_list:
+#         invalid = [t for t in include_list if t not in valid_fault_types]
+#         if invalid:
+#             raise click.ClickException(f"Invalid fault types: {invalid}")
+    
+#     if exclude_list:
+#         invalid = [t for t in exclude_list if t not in valid_fault_types]
+#         if invalid:
+#             raise click.ClickException(f"Invalid fault types in exclude: {invalid}")
+    
+#     # Create config based on profile
+#     config = {
+#         "global_fault_rate": fault_rate,
+#         "description": f"Fault injection configuration - {profile} profile",
+#         "fault_configs": []
+#     }
+    
+#     # Define fault configs based on profile
+#     if profile == 'development':
+#         fault_configs = [
+#             {
+#                 "fault_type": "out_of_range",
+#                 "probability": 0.01,
+#                 "severity": "low",
+#                 "field_patterns": ["*_id", "metric_id"],
+#                 "parameters": {"multiplier_range": [2, 5]}
+#             },
+#             {
+#                 "fault_type": "null_values", 
+#                 "probability": 0.005,
+#                 "severity": "low",
+#                 "exclude_fields": ["schema_version", "timestamp_ns"],
+#                 "parameters": {"null_chance": 0.6}
+#             }
+#         ]
+#     elif profile == 'testing':
+#         fault_configs = [
+#             {
+#                 "fault_type": "out_of_range",
+#                 "probability": 0.02,
+#                 "severity": "medium",
+#                 "field_patterns": ["*_id", "metric_id", "gpu_index"],
+#                 "parameters": {"multiplier_range": [2, 10], "negative_chance": 0.3}
+#             },
+#             {
+#                 "fault_type": "wrong_type",
+#                 "probability": 0.015,
+#                 "severity": "high", 
+#                 "field_patterns": ["timestamp_*", "*_id"],
+#                 "exclude_fields": ["device_id_ascii"],
+#                 "parameters": {"string_instead_of_int": True}
+#             },
+#             {
+#                 "fault_type": "enum_invalid",
+#                 "probability": 0.015,
+#                 "severity": "medium",
+#                 "field_patterns": ["scope", "value_type"],
+#                 "parameters": {"invalid_values": [99, 255, -1]}
+#             },
+#             {
+#                 "fault_type": "null_values",
+#                 "probability": 0.01,
+#                 "severity": "medium", 
+#                 "exclude_fields": ["schema_version"],
+#                 "parameters": {"null_chance": 0.5}
+#             }
+#         ]
+#     elif profile == 'stress':
+#         fault_configs = []
+#         for fault_type in FaultType:
+#             fault_configs.append({
+#                 "fault_type": fault_type.value,
+#                 "probability": 0.02,
+#                 "severity": "high",
+#                 "field_patterns": ["*"],
+#                 "parameters": {}
+#             })
+#     else:  # custom
+#         fault_configs = [
+#             {
+#                 "fault_type": "out_of_range",
+#                 "probability": fault_rate / 4,
+#                 "severity": "medium",
+#                 "field_patterns": ["*"],
+#                 "parameters": {"multiplier_range": [2, 10]}
+#             }
+#         ]
+    
+#     # Filter by include/exclude
+#     if include_list:
+#         fault_configs = [fc for fc in fault_configs if fc["fault_type"] in include_list]
+    
+#     if exclude_list:
+#         fault_configs = [fc for fc in fault_configs if fc["fault_type"] not in exclude_list]
+    
+#     config["fault_configs"] = fault_configs
+    
+#     # Write config file
+#     try:
+#         with open(output_file, 'w', encoding='utf-8') as f:
+#             json.dump(config, f, indent=2, ensure_ascii=False)
+        
+#         click.echo(f"Fault configuration created: {output_file}")
+#         click.echo(f"Profile: {profile}")
+#         click.echo(f"Global fault rate: {fault_rate:.1%}")
+#         click.echo(f"Fault types included: {len(fault_configs)}")
+        
+#         if fault_configs:
+#             click.echo("\nIncluded fault types:")
+#             for fc in fault_configs:
+#                 click.echo(f"  - {fc['fault_type']} (probability: {fc['probability']:.3f})")
+        
+#     except Exception as e:
+#         raise click.ClickException(f"Failed to create config file: {e}")
 @cli.command()
 @click.argument('output_file', type=click.Path())
 @click.option('--fault-rate', default=0.05, type=float, help='Global fault injection rate')
@@ -1043,7 +1173,7 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
 @click.option('--profile', type=click.Choice(['development', 'testing', 'stress', 'custom']),
               default='testing', help='Fault profile template')
 def create_fault_config(output_file, fault_rate, include_types, exclude_types, profile):
-    """Create a fault injection configuration file"""
+    """Create a fault injection configuration file for new schema"""
     
     # Parse include/exclude types
     include_list = [t.strip() for t in include_types.split(',')] if include_types else None
@@ -1064,19 +1194,26 @@ def create_fault_config(output_file, fault_rate, include_types, exclude_types, p
     # Create config based on profile
     config = {
         "global_fault_rate": fault_rate,
-        "description": f"Fault injection configuration - {profile} profile",
+        "description": f"Fault injection configuration - {profile} profile for new schema",
         "fault_configs": []
     }
     
-    # Define fault configs based on profile
+    # Define fault configs based on profile - UPDATED for new schema
     if profile == 'development':
         fault_configs = [
             {
                 "fault_type": "out_of_range",
                 "probability": 0.01,
                 "severity": "low",
-                "field_patterns": ["*_id", "metric_id"],
+                "field_patterns": ["gpu_index", "metric_id"],
                 "parameters": {"multiplier_range": [2, 5]}
+            },
+            {
+                "fault_type": "constraint_violation",  # NEW
+                "probability": 0.008,
+                "severity": "low",
+                "field_patterns": ["gpu_index", "block_id", "thread_id"],
+                "parameters": {"exceed_max_by": [1, 5], "below_min_by": [1, 3]}
             },
             {
                 "fault_type": "null_values", 
@@ -1092,8 +1229,19 @@ def create_fault_config(output_file, fault_rate, include_types, exclude_types, p
                 "fault_type": "out_of_range",
                 "probability": 0.02,
                 "severity": "medium",
-                "field_patterns": ["*_id", "metric_id", "gpu_index"],
+                "field_patterns": ["gpu_index", "metric_id", "*_id"],
                 "parameters": {"multiplier_range": [2, 10], "negative_chance": 0.3}
+            },
+            {
+                "fault_type": "constraint_violation",  # NEW
+                "probability": 0.015,
+                "severity": "medium",
+                "field_patterns": ["gpu_index", "block_id", "thread_id", "scale_1eN"],
+                "parameters": {
+                    "exceed_max_by": [1, 50], 
+                    "below_min_by": [1, 20],
+                    "way_out_chance": 0.3
+                }
             },
             {
                 "fault_type": "wrong_type",
@@ -1104,11 +1252,15 @@ def create_fault_config(output_file, fault_rate, include_types, exclude_types, p
                 "parameters": {"string_instead_of_int": True}
             },
             {
-                "fault_type": "enum_invalid",
-                "probability": 0.015,
+                "fault_type": "enum_invalid",  # UPDATED for new schema
+                "probability": 0.02,
                 "severity": "medium",
-                "field_patterns": ["scope", "value_type"],
-                "parameters": {"invalid_values": [99, 255, -1]}
+                "field_patterns": ["scope", "value_type", "metric_id", "unit_code"],
+                "parameters": {
+                    "invalid_indices": [99, 255, -1],
+                    "invalid_strings": ["INVALID", "UNKNOWN"],
+                    "out_of_bounds_chance": 0.7
+                }
             },
             {
                 "fault_type": "null_values",
@@ -1121,13 +1273,37 @@ def create_fault_config(output_file, fault_rate, include_types, exclude_types, p
     elif profile == 'stress':
         fault_configs = []
         for fault_type in FaultType:
-            fault_configs.append({
-                "fault_type": fault_type.value,
-                "probability": 0.02,
-                "severity": "high",
-                "field_patterns": ["*"],
-                "parameters": {}
-            })
+            if fault_type == FaultType.CONSTRAINT_VIOLATION:  # NEW - special handling
+                fault_configs.append({
+                    "fault_type": fault_type.value,
+                    "probability": 0.03,
+                    "severity": "high",
+                    "field_patterns": ["gpu_index", "block_id", "thread_id", "scale_1eN"],
+                    "parameters": {
+                        "exceed_max_by": [1, 100],
+                        "below_min_by": [1, 50], 
+                        "way_out_chance": 0.5
+                    }
+                })
+            elif fault_type == FaultType.ENUM_INVALID:  # UPDATED for new schema
+                fault_configs.append({
+                    "fault_type": fault_type.value,
+                    "probability": 0.025,
+                    "severity": "high",
+                    "field_patterns": ["scope", "value_type", "metric_id", "unit_code"],
+                    "parameters": {
+                        "invalid_indices": [99, 255, -1, 1000],
+                        "out_of_bounds_chance": 0.8
+                    }
+                })
+            else:
+                fault_configs.append({
+                    "fault_type": fault_type.value,
+                    "probability": 0.02,
+                    "severity": "high",
+                    "field_patterns": ["*"],
+                    "parameters": {}
+                })
     else:  # custom
         fault_configs = [
             {
@@ -1136,6 +1312,13 @@ def create_fault_config(output_file, fault_rate, include_types, exclude_types, p
                 "severity": "medium",
                 "field_patterns": ["*"],
                 "parameters": {"multiplier_range": [2, 10]}
+            },
+            {
+                "fault_type": "constraint_violation",  # NEW
+                "probability": fault_rate / 5,
+                "severity": "medium", 
+                "field_patterns": ["gpu_index", "block_id", "thread_id", "scale_1eN"],
+                "parameters": {"exceed_max_by": [1, 20]}
             }
         ]
     
@@ -1158,14 +1341,51 @@ def create_fault_config(output_file, fault_rate, include_types, exclude_types, p
         click.echo(f"Global fault rate: {fault_rate:.1%}")
         click.echo(f"Fault types included: {len(fault_configs)}")
         
+        # NEW: Show schema-specific information
+        new_schema_features = [fc for fc in fault_configs 
+                              if fc["fault_type"] in ["constraint_violation", "enum_invalid"]]
+        if new_schema_features:
+            click.echo(f"New schema features: {len(new_schema_features)} configurations")
+        
         if fault_configs:
             click.echo("\nIncluded fault types:")
             for fc in fault_configs:
                 click.echo(f"  - {fc['fault_type']} (probability: {fc['probability']:.3f})")
+                # Show field patterns for new schema
+                if fc.get("field_patterns"):
+                    click.echo(f"    Fields: {', '.join(fc['field_patterns'])}")
         
     except Exception as e:
         raise click.ClickException(f"Failed to create config file: {e}")
 
+# @cli.command()
+# def list_fault_types():
+#     """List all available fault injection types"""
+    
+#     click.echo("Available Fault Injection Types:")
+#     click.echo("=" * 50)
+    
+#     descriptions = {
+#         FaultType.OUT_OF_RANGE: "Values outside expected ranges",
+#         FaultType.WRONG_TYPE: "Incorrect data types (string instead of int, etc.)",
+#         FaultType.MISSING_FIELD: "Required fields missing from records",
+#         FaultType.INVALID_STRUCTURE: "Malformed record structure",
+#         FaultType.NULL_VALUES: "Null, empty, or zero values",
+#         FaultType.ENCODING_ERROR: "Character encoding corruption",
+#         FaultType.ENUM_INVALID: "Invalid enumeration values",
+#         FaultType.STRING_CORRUPTION: "Corrupted or truncated strings",
+#         FaultType.TIMESTAMP_DRIFT: "Incorrect or drifting timestamps",
+#         FaultType.SEQUENCE_BREAK: "Broken sequence numbering"
+#     }
+    
+#     for fault_type in FaultType:
+#         desc = descriptions.get(fault_type, "No description available")
+#         click.echo(f"{fault_type.value:20} - {desc}")
+    
+#     click.echo("\nUsage examples:")
+#     click.echo("  --fault-types out_of_range,wrong_type")
+#     click.echo("  --fault-config my_faults.json")
+#     click.echo("  --fault-profile testing")
 @cli.command()
 def list_fault_types():
     """List all available fault injection types"""
@@ -1176,25 +1396,30 @@ def list_fault_types():
     descriptions = {
         FaultType.OUT_OF_RANGE: "Values outside expected ranges",
         FaultType.WRONG_TYPE: "Incorrect data types (string instead of int, etc.)",
-        FaultType.MISSING_FIELD: "Required fields missing from records",
+        FaultType.MISSING_FIELD: "Required fields missing from records", 
         FaultType.INVALID_STRUCTURE: "Malformed record structure",
         FaultType.NULL_VALUES: "Null, empty, or zero values",
         FaultType.ENCODING_ERROR: "Character encoding corruption",
-        FaultType.ENUM_INVALID: "Invalid enumeration values",
+        FaultType.ENUM_INVALID: "Invalid enumeration values (NEW: out-of-bounds indices)",
         FaultType.STRING_CORRUPTION: "Corrupted or truncated strings",
         FaultType.TIMESTAMP_DRIFT: "Incorrect or drifting timestamps",
-        FaultType.SEQUENCE_BREAK: "Broken sequence numbering"
+        FaultType.SEQUENCE_BREAK: "Broken sequence numbering",
+        FaultType.CONSTRAINT_VIOLATION: "NEW: Violate min/max field constraints"  # NEW
     }
     
     for fault_type in FaultType:
         desc = descriptions.get(fault_type, "No description available")
         click.echo(f"{fault_type.value:20} - {desc}")
     
+    click.echo(f"\nNew Schema Enhancements:")
+    click.echo(f"- enum_invalid: Now supports new values array format")
+    click.echo(f"- constraint_violation: NEW fault type for min/max violations")
+    click.echo(f"- Enhanced field targeting based on schema metadata")
+    
     click.echo("\nUsage examples:")
-    click.echo("  --fault-types out_of_range,wrong_type")
+    click.echo("  --fault-types out_of_range,constraint_violation,enum_invalid")
     click.echo("  --fault-config my_faults.json")
     click.echo("  --fault-profile testing")
-
 @cli.command()
 def profiles():
     """List available load profiles with resource estimates"""

@@ -1,6 +1,5 @@
 """
-fault_injector.py
-Controlled fault injection mechanism to simulate real-world conditions
+Updated fault_injector.py for new schema with enhanced enum and constraint support
 """
 import random
 import struct
@@ -24,6 +23,7 @@ class FaultType(Enum):
     STRING_CORRUPTION = "string_corruption"  # String corruption
     TIMESTAMP_DRIFT = "timestamp_drift"     # Time drift
     SEQUENCE_BREAK = "sequence_break"       # Sequence breaks
+    CONSTRAINT_VIOLATION = "constraint_violation"  # NEW: Violate min/max constraints
 
 @dataclass
 class FaultConfig:
@@ -74,7 +74,7 @@ class FaultStatistics:
         }
 
 class FaultInjector:
-    """Main class for fault injection"""
+    """Updated fault injector with enhanced enum and constraint support"""
     
     def __init__(
         self,
@@ -101,18 +101,31 @@ class FaultInjector:
                         f"global rate: {global_fault_rate:.1%}")
     
     def _create_default_configs(self) -> List[FaultConfig]:
-        """Create default fault configurations"""
+        """Create default fault configurations updated for new schema"""
         configs = [
-            # Out of range values
+            # Out of range values - updated for new constraints
             FaultConfig(
                 fault_type=FaultType.OUT_OF_RANGE,
                 probability=0.025,  # 2.5%
                 severity="medium",
-                field_patterns=["*_id", "metric_id", "gpu_index", "value_*"],
+                field_patterns=["*_id", "metric_id", "gpu_index", "value_*", "*_id"],
                 parameters={
                     "multiplier_range": (2, 10),  # Multiply by 2-10
                     "negative_chance": 0.3,       # 30% chance for negative
                     "extreme_values": [0, -1, 999999, 0xFFFFFFFF]
+                }
+            ),
+            
+            # NEW: Constraint violations
+            FaultConfig(
+                fault_type=FaultType.CONSTRAINT_VIOLATION,
+                probability=0.02,  # 2%
+                severity="high",
+                field_patterns=["gpu_index", "block_id", "thread_id", "scale_1eN"],
+                parameters={
+                    "exceed_max_by": (1, 100),    # Exceed max by 1-100
+                    "below_min_by": (1, 50),      # Below min by 1-50
+                    "way_out_chance": 0.2          # 20% chance for way out of range
                 }
             ),
             
@@ -142,14 +155,16 @@ class FaultInjector:
                 }
             ),
             
-            # Invalid enum values
+            # Invalid enum values - updated for new enum format
             FaultConfig(
                 fault_type=FaultType.ENUM_INVALID,
-                probability=0.015,  # 1.5%
+                probability=0.02,  # 2%
                 severity="medium",
-                field_patterns=["scope", "value_type", "*_type"],
+                field_patterns=["scope", "value_type", "metric_id", "unit_code"],
                 parameters={
-                    "invalid_values": [99, 255, -1, "INVALID", "UNKNOWN"]
+                    "invalid_indices": [99, 255, -1],  # Invalid enum indices
+                    "invalid_strings": ["INVALID", "UNKNOWN", "ERROR"],
+                    "out_of_bounds_chance": 0.7  # 70% chance for out of bounds index
                 }
             ),
             
@@ -351,6 +366,9 @@ class FaultInjector:
             if config.fault_type == FaultType.OUT_OF_RANGE:
                 new_value = self._inject_out_of_range(field_name, original_value, config)
                 
+            elif config.fault_type == FaultType.CONSTRAINT_VIOLATION:
+                new_value = self._inject_constraint_violation(field_name, original_value, config)
+                
             elif config.fault_type == FaultType.WRONG_TYPE:
                 new_value = self._inject_wrong_type(field_name, original_value, config)
                 
@@ -396,8 +414,95 @@ class FaultInjector:
             self.logger.error(f"Error injecting {config.fault_type} in {field_name}: {e}")
             return None
     
+    def _inject_constraint_violation(self, field_name: str, original_value: Any, config: FaultConfig) -> Any:
+        """NEW: Inject constraint violations for fields with min/max"""
+        params = config.parameters
+        
+        try:
+            field_info = self._get_field_info(field_name)
+        except Exception as e:
+            self.logger.warning(f"Could not get field info for {field_name}: {e}")
+            return original_value
+
+        if not field_info:
+            return original_value
+
+        min_val = field_info.get("min")
+        max_val = field_info.get("max")
+        
+        if min_val is None and max_val is None:
+            return original_value  # No constraints to violate
+        
+        # Choose violation type
+        way_out_chance = params.get("way_out_chance", 0.2)
+        exceed_max_by = params.get("exceed_max_by", (1, 100))
+        below_min_by = params.get("below_min_by", (1, 50))
+        
+        try:
+            if max_val is not None and (min_val is None or random.random() < 0.5):
+                # Violate maximum
+                if random.random() < way_out_chance:
+                    # Way out of range
+                    violation = random.randint(max_val * 2, max_val * 10)
+                else:
+                    # Slightly out of range
+                    violation = max_val + random.randint(*exceed_max_by)
+                return violation
+            
+            elif min_val is not None:
+                # Violate minimum
+                if random.random() < way_out_chance:
+                    # Way below minimum
+                    violation = min_val - random.randint(min_val, min_val * 5) if min_val > 0 else min_val - 1000
+                else:
+                    # Slightly below minimum
+                    violation = min_val - random.randint(*below_min_by)
+                return violation
+                
+        except (TypeError, ValueError) as e:
+            self.logger.warning(f"Error generating constraint violation for {field_name}: {e}")
+            
+        return original_value
+    
+    def _inject_invalid_enum(self, field_name: str, original_value: Any, config: FaultConfig) -> Any:
+        """Updated enum injection for new schema format"""
+        try:
+            field_info = self._get_field_info(field_name)
+        except Exception as e:
+            self.logger.warning(f"Could not get field info for {field_name}: {e}")
+            return original_value
+
+        if not field_info:
+            return original_value
+
+        params = config.parameters
+        out_of_bounds_chance = params.get("out_of_bounds_chance", 0.7)
+        
+        # Get enum values from new format
+        enum_values = field_info.get("values", [])
+        
+        if enum_values:
+            if random.random() < out_of_bounds_chance:
+                # Generate out of bounds index
+                invalid_indices = params.get("invalid_indices", [99, 255, -1])
+                max_valid_index = len(enum_values) - 1
+                
+                # Choose from predefined invalid or generate out of bounds
+                if random.random() < 0.5 and invalid_indices:
+                    return random.choice(invalid_indices)
+                else:
+                    # Generate index outside valid range
+                    return max_valid_index + random.randint(1, 50)
+            else:
+                # Return invalid string instead of index (type confusion)
+                invalid_strings = params.get("invalid_strings", ["INVALID", "UNKNOWN"])
+                return random.choice(invalid_strings)
+        
+        # Fallback to generic invalid values
+        return random.choice([99, 255, -1, "INVALID"])
+    
     def _inject_out_of_range(self, field_name: str, original_value: Any, config: FaultConfig) -> Any:
-        """Inject out-of-range values"""
+        """Updated out-of-range injection with constraint awareness"""
         params = config.parameters
         
         try:
@@ -410,6 +515,15 @@ class FaultInjector:
         if not isinstance(original_value, (int, float)):
             extreme_values = params.get("extreme_values", [999999, 0xFFFFFFFF])
             return random.choice(extreme_values)
+
+        # Check if field has constraints
+        if field_info:
+            min_val = field_info.get("min")
+            max_val = field_info.get("max")
+            
+            # If field has constraints, violate them
+            if min_val is not None or max_val is not None:
+                return self._inject_constraint_violation(field_name, original_value, config)
 
         # Predefined extreme values
         extreme_values = params.get("extreme_values", [])
@@ -453,7 +567,7 @@ class FaultInjector:
                 
         return new_value
 
-    
+    # Keep other methods unchanged but add this helper
     def _inject_wrong_type(self, field_name: str, original_value: Any, config: FaultConfig) -> Any:
         """Inject wrong data type"""
         params = config.parameters
@@ -476,15 +590,6 @@ class FaultInjector:
         
         # Default fallback - return weird value
         return f"TYPE_ERROR_{type(original_value).__name__}"
-    
-    def _inject_invalid_enum(self, field_name: str, original_value: Any, config: FaultConfig) -> Any:
-        """Inject invalid enum value"""
-        try:
-            invalid_values = config.parameters.get("invalid_values", [99, 255, -1])
-            return random.choice(invalid_values)
-        except (IndexError, TypeError) as e:
-            self.logger.warning(f"Error injecting invalid enum for {field_name}: {e}")
-            return 99  # Fallback invalid value
     
     def _inject_null_value(self, field_name: str, original_value: Any, config: FaultConfig) -> Any:
         """Inject null/empty values"""
@@ -532,7 +637,7 @@ class FaultInjector:
                 # Replace random character with invalid character
                 if original_value:
                     pos = random.randint(0, len(original_value) - 1)
-                    invalid_char = random.choice(["\xFF", "\x00", "�", "🚫"])
+                    invalid_char = random.choice(["\xFF", "\x00", "ï¿½", "ðŸš«"])
                     return original_value[:pos] + invalid_char + original_value[pos+1:]
             
             elif corruption_type == "encoding_error":
@@ -540,7 +645,7 @@ class FaultInjector:
                     # Attempt wrong encoding
                     return original_value.encode('utf-8').decode('latin1', errors='ignore')
                 except (UnicodeError, AttributeError):
-                    return original_value + "�"
+                    return original_value + "ï¿½"
             
         except Exception as e:
             self.logger.warning(f"Error corrupting string for {field_name}: {e}")
@@ -693,11 +798,12 @@ class FaultInjector:
             raise
 
 
-# Factory functions for common scenarios
+# Factory functions for common scenarios - updated for new schema
 def create_development_fault_injector(schema_processor, logger=None) -> FaultInjector:
     """Create fault injector for development - light faults"""
     configs = [
         FaultConfig(FaultType.OUT_OF_RANGE, 0.01, "low"),
+        FaultConfig(FaultType.CONSTRAINT_VIOLATION, 0.008, "low"), # NEW
         FaultConfig(FaultType.NULL_VALUES, 0.005, "low")
     ]
     return FaultInjector(schema_processor, configs, 0.02, logger)
@@ -710,9 +816,11 @@ def create_stress_fault_injector(schema_processor, logger=None) -> FaultInjector
     """Create fault injector for stress testing - many faults"""
     configs = [
         FaultConfig(FaultType.OUT_OF_RANGE, 0.05, "high"),
+        FaultConfig(FaultType.CONSTRAINT_VIOLATION, 0.04, "high"), # NEW
         FaultConfig(FaultType.WRONG_TYPE, 0.03, "high"), 
         FaultConfig(FaultType.MISSING_FIELD, 0.02, "high"),
         FaultConfig(FaultType.ENUM_INVALID, 0.03, "medium"),
         FaultConfig(FaultType.STRING_CORRUPTION, 0.02, "medium")
     ]
     return FaultInjector(schema_processor, configs, 0.15, logger)
+            

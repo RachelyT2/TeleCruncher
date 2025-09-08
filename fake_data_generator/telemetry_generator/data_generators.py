@@ -1,5 +1,5 @@
 """
-Specific data generators for different fields -  with Fault Injection support
+Updated data generators for new schema with enum support and constraints
 """
 
 import random
@@ -12,37 +12,68 @@ from .types_and_enums import RecordType
 from .fault_injector import FaultInjector
 
 class FieldDataGenerator:
-    """Data generator for various field types"""
-    
+    """Updated data generator for various field types with new schema support"""
+    _device_id_pool = None
+    _pool_size = 40
+
+    @classmethod
+    def set_device_pool_size(cls, pool_size: int = 40):
+        """Set the device ID pool size and regenerate pool"""
+        cls._pool_size = pool_size
+        cls._device_id_pool = None  # Reset pool
+        cls.initialize_device_id_pool()
+
+    @classmethod
+    def initialize_device_id_pool(cls):
+        """Initialize finite pool of device IDs"""
+        if cls._device_id_pool is not None:
+            return  # Already initialized
+            
+        cls._device_id_pool = []
+        chars = string.ascii_uppercase + string.digits
+        used_ids = set()
+        
+        while len(cls._device_id_pool) < cls._pool_size:
+            device_id = ''.join(random.choices(chars, k=8))
+            if device_id not in used_ids:
+                cls._device_id_pool.append(device_id)
+                used_ids.add(device_id)
+        
+        print(f"Generated {len(cls._device_id_pool)} unique device IDs")
+
     @staticmethod
     def generate_device_id() -> str:
-        """
-        Generate 8-character ASCII device ID
+        """Generate device ID from finite pool"""
+        if FieldDataGenerator._device_id_pool is None:
+            FieldDataGenerator.initialize_device_id_pool()
         
-        Returns:
-            String containing uppercase letters and digits
-        """
-        chars = string.ascii_uppercase + string.digits
-        return ''.join(random.choices(chars, k=8))
+        return random.choice(FieldDataGenerator._device_id_pool)
+    # @staticmethod
+    # def generate_device_id() -> str:
+    #     """
+    #     Generate 8-character ASCII device ID
+        
+    #     Returns:
+    #         String containing uppercase letters and digits
+    #     """
+    #     chars = string.ascii_uppercase + string.digits
+    #     return ''.join(random.choices(chars, k=8))
     
     @staticmethod
     def generate_enum_value(field: Dict[str, Any]) -> Union[int, str]:
         """
-        Generate enum value from new format
+        Generate enum value from new format with explicit values array
         
         Args:
-            field: Field dictionary containing enum mapping
+            field: Field dictionary containing enum values array
             
         Returns:
             Integer index of selected enum value
         """
-        enum_map = field.get("enum", {})
-        if enum_map:
-            # In new format, keys are numbers as strings and values are strings
-            keys = list(enum_map.keys())
-            if keys:
-                key = random.choice(keys)
-                return int(key)  # Return the index as number
+        values = field.get("values", [])
+        if values:
+            # Return index (0-based) of randomly selected enum value
+            return random.randint(0, len(values) - 1)
         return 0
     
     @staticmethod
@@ -51,14 +82,16 @@ class FieldDataGenerator:
         Get string value of enum by index
         
         Args:
-            field: Field dictionary containing enum mapping
+            field: Field dictionary containing enum values array
             index: Enum index to look up
             
         Returns:
             String value corresponding to index, or "UNKNOWN" if not found
         """
-        enum_map = field.get("enum", {})
-        return enum_map.get(str(index), "UNKNOWN")
+        values = field.get("values", [])
+        if 0 <= index < len(values):
+            return values[index]
+        return "UNKNOWN"
     
     @staticmethod
     def generate_value_bits(value_type: int) -> int:
@@ -71,7 +104,7 @@ class FieldDataGenerator:
         Returns:
             Generated value as integer bits
         """
-        # In new schema: 0=FLOAT32, 1=UINT64, 2=INT64, 3=BOOL
+        # New schema: 0=FLOAT32, 1=UINT64, 2=INT64, 3=BOOL
         if value_type == 0:  # FLOAT32
             float_val = random.uniform(-1000, 1000)
             return struct.unpack('I', struct.pack('f', float_val))[0]
@@ -89,31 +122,28 @@ class FieldDataGenerator:
     @staticmethod
     def generate_metric_id() -> int:
         """
-        Generate metric ID (1-65535) with weighted distribution
+        Generate metric ID from new enum values
+        TEMPERATURE=0, FREQUENCY=1, POWER=2, UTILIZATION=3, MEMORY_USAGE=4
         
         Returns:
-            Metric ID with higher probability for common metrics (1-100)
+            Metric ID enum index with weighted distribution
         """
-        # Higher weight for common metrics (1-100)
-        if random.random() < 0.7:
-            return random.randint(1, 100)
-        else:
-            return random.randint(101, 1000)
+        # Weighted distribution for different metrics
+        weights = [0.25, 0.2, 0.25, 0.2, 0.1]  # Temperature, Frequency, Power, Utilization, Memory
+        choices = [0, 1, 2, 3, 4]
+        return random.choices(choices, weights=weights)[0]
     
     @staticmethod
     def generate_unit_code() -> int:
         """
-        Generate unit code with preference for common units
+        Generate unit code from new enum values
+        C=0, W=1, %=2, MHz=3, GB=4
         
         Returns:
-            Unit code (0=none, 1=celsius, 2=watts, 3=percent, 4=MHz, etc.)
+            Unit code enum index
         """
-        # Common units: 0=none, 1=celsius, 2=watts, 3=percent, 4=MHz, etc.
-        common_units = [0, 1, 2, 3, 4, 5, 10, 11, 12]
-        if random.random() < 0.8:
-            return random.choice(common_units)
-        else:
-            return random.randint(0, 255)
+        # Common units: C, W, %, MHz, GB
+        return random.randint(0, 4)
     
     @staticmethod
     def generate_scale_1eN() -> int:
@@ -121,18 +151,59 @@ class FieldDataGenerator:
         Generate scale factor (-9 to 9) with bias toward zero
         
         Returns:
-            Scale factor with most values close to 0
+            Scale factor with most values close to 0, respecting new constraints
         """
-        # Most values close to 0
+        # Most values close to 0, but respect min/max constraints
         if random.random() < 0.6:
             return random.randint(-3, 3)
         else:
             return random.randint(-9, 9)
     
     @staticmethod
+    def generate_constrained_value(field: Dict[str, Any]) -> Any:
+        """
+        Generate value respecting min/max constraints from new schema
+        
+        Args:
+            field: Field dictionary with type, bits, and optional min/max
+            
+        Returns:
+            Generated value within constraints
+        """
+        field_type = field.get("type", "uint8")
+        bits = field.get("bits", 8)
+        min_val = field.get("min")
+        max_val = field.get("max")
+        
+        # If explicit min/max provided, use them
+        if min_val is not None and max_val is not None:
+            if "float" in field_type.lower():
+                return random.uniform(min_val, max_val)
+            else:
+                return random.randint(min_val, max_val)
+        
+        # Use single constraint if provided
+        if min_val is not None:
+            if "uint" in field_type.lower():
+                max_constraint = min((1 << bits) - 1, 2**63 - 1)
+                return random.randint(min_val, max_constraint)
+            else:
+                max_constraint = min((1 << (bits - 1)) - 1, 2**62 - 1)
+                return random.randint(min_val, max_constraint)
+        
+        if max_val is not None:
+            if "uint" in field_type.lower():
+                return random.randint(0, max_val)
+            else:
+                return random.randint(-max_val - 1, max_val)
+        
+        # Fallback to type-based generation
+        return FieldDataGenerator.generate_generic_field_value(field)
+    
+    @staticmethod
     def generate_generic_field_value(field: Dict[str, Any]) -> Any:
         """
-        Generic field value generation based on field type
+        Generic field value generation based on field type with constraint support
         
         Args:
             field: Field dictionary with type and bit information
@@ -140,12 +211,19 @@ class FieldDataGenerator:
         Returns:
             Generated value appropriate for the field type
         """
-        field_type = field.get("original_type", field["type"])
-        bits = field["bits"]
+        field_type = field.get("type", "uint8")
+        bits = field.get("bits", 8)
         
-        if field_type == "enum":
+        # Handle enum types with new values array format
+        if field_type == "enum" or field.get("values"):
             return FieldDataGenerator.generate_enum_value(field)
-        elif "int" in field_type:
+        
+        # Handle constrained values
+        if field.get("min") is not None or field.get("max") is not None:
+            return FieldDataGenerator.generate_constrained_value(field)
+        
+        # Handle other types
+        if "int" in field_type:
             if "uint" in field_type:
                 return random.randint(0, min((1 << bits) - 1, 2**63 - 1))
             else:
@@ -161,7 +239,7 @@ class FieldDataGenerator:
 
 
 class FaultAwareRecordDataPopulator:
-    """Telemetry record data populator with Fault Injection support"""
+    """Updated telemetry record data populator with new schema support"""
     
     def __init__(self, schema_processor, fault_injector: Optional[FaultInjector] = None):
         """
@@ -219,16 +297,211 @@ class FaultAwareRecordDataPopulator:
         print(f"DEBUG: FaultAwareRecordDataPopulator returning tuple: dict with {len(data)} keys, fault_details with {len(fault_details)} items")
         return data, fault_details
     
+    # def _generate_clean_data(self, seq_id: int, timestamp: int) -> Dict[str, Any]:
+    #     """
+    #     Generate clean data without faults - updated for new schema
+        
+    #     Args:
+    #         seq_id: Sequence identifier
+    #         timestamp: Timestamp in nanoseconds
+            
+    #     Returns:
+    #         Dictionary containing field data
+    #     """
+    #     data = {}
+        
+    #     for field in self.schema_processor.fields:
+    #         field_name = field["name"]
+            
+    #         # Handle specific fields from the new schema
+    #         if field_name == "schema_version":
+    #             data[field_name] = 1  # Version 1
+                
+    #         elif field_name == "device_id_ascii":
+    #             data[field_name] = self.field_generator.generate_device_id()
+                
+    #         elif field_name == "gpu_index":
+    #             # NEW: Respect min/max constraints (0-15)
+    #             min_val = field.get("min", 0)
+    #             max_val = field.get("max", 15)
+    #             data[field_name] = random.randint(min_val, max_val)
+                
+    #         elif field_name == "seq_no":
+    #             data[field_name] = seq_id
+                
+    #         elif field_name == "timestamp_ns":
+    #             data[field_name] = timestamp
+                
+    #         elif field_name == "scope":
+    #             # enum with values: ["DEVICE", "BLOCK", "THREAD"]
+    #             scope_value = self.field_generator.generate_enum_value(field)
+    #             data[field_name] = scope_value
+                
+    #         elif field_name == "block_id":
+    #             # NEW: Respect constraints and scope dependency
+    #             scope_value = data.get("scope", 0)
+    #             if scope_value >= 1:  # BLOCK or THREAD
+    #                 min_val = field.get("min", 0)
+    #                 max_val = field.get("max", 30)
+    #                 data[field_name] = random.randint(min_val, max_val)
+    #             else:
+    #                 data[field_name] = 0xFFFF
+                    
+    #         elif field_name == "thread_id":
+    #             # NEW: Respect constraints and scope dependency
+    #             scope_value = data.get("scope", 0)
+    #             if scope_value == 2:  # THREAD
+    #                 min_val = field.get("min", 0)
+    #                 max_val = field.get("max", 1024)
+    #                 data[field_name] = random.randint(min_val, max_val)
+    #             else:
+    #                 data[field_name] = 0xFFFF
+                    
+    #         elif field_name == "metric_id":
+    #             # NEW: Now an enum with specific values
+    #             data[field_name] = self.field_generator.generate_metric_id()
+                
+    #         elif field_name == "value_type":
+    #             # enum: ["FLOAT32", "UINT64", "INT64", "BOOL"]
+    #             value_type = self.field_generator.generate_enum_value(field)
+    #             data[field_name] = value_type
+                
+    #         elif field_name == "value_bits":
+    #             # Depends on value_type
+    #             value_type = data.get("value_type", 0)
+    #             data[field_name] = self.field_generator.generate_value_bits(value_type)
+                
+    #         elif field_name == "unit_code":
+    #             # NEW: Now an enum with specific values ["C", "W", "%", "MHz", "GB"]
+    #             data[field_name] = self.field_generator.generate_unit_code()
+                
+    #         elif field_name == "scale_1eN":
+    #             # NEW: Respect min/max constraints (-9 to 9)
+    #             data[field_name] = self.field_generator.generate_scale_1eN()
+                
+    #         elif field_name == "crc32c":
+    #             # Will be calculated during packing
+    #             data[field_name] = 0
+                
+    #         else:
+    #             # Other fields - use generic generation with constraint support
+    #             data[field_name] = self.field_generator.generate_generic_field_value(field)
+        
+    #     return data
+    # def _generate_clean_data(self, seq_id: int, timestamp: int) -> Dict[str, Any]:
+    #     """
+    #     Generate clean data without faults - FIXED to actually read schema constraints
+        
+    #     Args:
+    #         seq_id: Sequence identifier
+    #         timestamp: Timestamp in nanoseconds
+            
+    #     Returns:
+    #         Dictionary containing field data
+    #     """
+    #     data = {}
+        
+    #     for field in self.schema_processor.fields:
+    #         field_name = field["name"]
+            
+    #         # Handle specific fields from the new schema
+    #         if field_name == "schema_version":
+    #             data[field_name] = 1  # Version 1
+                
+    #         elif field_name == "device_id_ascii":
+    #             data[field_name] = self.field_generator.generate_device_id()
+                
+    #         elif field_name == "gpu_index":
+    #             # FIXED: Actually read constraints from schema
+    #             if field.get("min") is not None or field.get("max") is not None:
+    #                 data[field_name] = self.field_generator.generate_constrained_value(field)
+    #             else:
+    #                 # Fallback if no constraints
+    #                 data[field_name] = random.randint(0, 15)
+                
+    #         elif field_name == "seq_no":
+    #             data[field_name] = seq_id
+                
+    #         elif field_name == "timestamp_ns":
+    #             data[field_name] = timestamp
+                
+    #         elif field_name == "scope":
+    #             # FIXED: Use schema-based enum generation
+    #             if field.get("values") or field.get("type") == "enum":
+    #                 data[field_name] = self.field_generator.generate_enum_value(field)
+    #             else:
+    #                 data[field_name] = random.randint(0, 2)  # fallback
+                
+    #         elif field_name == "block_id":
+    #             # FIXED: Read constraints from schema + scope dependency
+    #             scope_value = data.get("scope", 0)
+    #             if scope_value >= 1:  # BLOCK or THREAD
+    #                 if field.get("min") is not None or field.get("max") is not None:
+    #                     data[field_name] = self.field_generator.generate_constrained_value(field)
+    #                 else:
+    #                     data[field_name] = random.randint(0, 65535)  # fallback
+    #             else:
+    #                 data[field_name] = 0xFFFF
+                    
+    #         elif field_name == "thread_id":
+    #             # FIXED: Read constraints from schema + scope dependency
+    #             scope_value = data.get("scope", 0)
+    #             if scope_value == 2:  # THREAD
+    #                 if field.get("min") is not None or field.get("max") is not None:
+    #                     data[field_name] = self.field_generator.generate_constrained_value(field)
+    #                 else:
+    #                     data[field_name] = random.randint(0, 1024)  # fallback
+    #             else:
+    #                 data[field_name] = 0xFFFF
+                    
+    #         elif field_name == "metric_id":
+    #             # FIXED: Use schema-based enum generation
+    #             if field.get("values") or field.get("type") == "enum":
+    #                 data[field_name] = self.field_generator.generate_enum_value(field)
+    #             else:
+    #                 # Fallback to old method if not enum in schema
+    #                 data[field_name] = self.field_generator.generate_metric_id()
+                
+    #         elif field_name == "value_type":
+    #             # FIXED: Use schema-based enum generation
+    #             if field.get("values") or field.get("type") == "enum":
+    #                 data[field_name] = self.field_generator.generate_enum_value(field)
+    #             else:
+    #                 data[field_name] = random.randint(0, 3)  # fallback
+                
+    #         elif field_name == "value_bits":
+    #             # Depends on value_type
+    #             value_type = data.get("value_type", 0)
+    #             data[field_name] = self.field_generator.generate_value_bits(value_type)
+                
+    #         elif field_name == "unit_code":
+    #             # FIXED: Use schema-based enum generation
+    #             if field.get("values") or field.get("type") == "enum":
+    #                 data[field_name] = self.field_generator.generate_enum_value(field)
+    #             else:
+    #                 # Fallback to old method if not enum in schema
+    #                 data[field_name] = self.field_generator.generate_unit_code()
+                
+    #         elif field_name == "scale_1eN":
+    #             # FIXED: Read constraints from schema
+    #             if field.get("min") is not None or field.get("max") is not None:
+    #                 data[field_name] = self.field_generator.generate_constrained_value(field)
+    #             else:
+    #                 # Fallback
+    #                 data[field_name] = self.field_generator.generate_scale_1eN()
+                
+    #         elif field_name == "crc32c":
+    #             # Will be calculated during packing
+    #             data[field_name] = 0
+                
+    #         else:
+    #             # FIXED: Use generic generation that respects all schema properties
+    #             data[field_name] = self.field_generator.generate_generic_field_value(field)
+        
+    #     return data
     def _generate_clean_data(self, seq_id: int, timestamp: int) -> Dict[str, Any]:
         """
-        Generate clean data without faults
-        
-        Args:
-            seq_id: Sequence identifier
-            timestamp: Timestamp in nanoseconds
-            
-        Returns:
-            Dictionary containing field data
+        Generate clean data - TRULY reading ALL values from schema
         """
         data = {}
         
@@ -243,8 +516,8 @@ class FaultAwareRecordDataPopulator:
                 data[field_name] = self.field_generator.generate_device_id()
                 
             elif field_name == "gpu_index":
-                # GPU index 0-7 typically, up to 255 at most
-                data[field_name] = random.randint(0, min(7, (1 << field["bits"]) - 1))
+                # Read constraints directly from schema - no hardcoded values
+                data[field_name] = self.field_generator.generate_constrained_value(field)
                 
             elif field_name == "seq_no":
                 data[field_name] = seq_id
@@ -253,31 +526,36 @@ class FaultAwareRecordDataPopulator:
                 data[field_name] = timestamp
                 
             elif field_name == "scope":
-                # enum: 0=DEVICE, 1=BLOCK, 2=THREAD
-                scope_value = self.field_generator.generate_enum_value(field)
-                data[field_name] = scope_value
+                # Use schema-based enum generation
+                data[field_name] = self.field_generator.generate_enum_value(field)
                 
             elif field_name == "block_id":
-                # 0xFFFF if not relevant, otherwise 0-2047
-                if data.get("scope", 0) >= 1:  # BLOCK or THREAD
-                    data[field_name] = random.randint(0, min(2047, (1 << field["bits"]) - 2))
+                # GPU hierarchy: block_id relevant only for BLOCK and THREAD scopes
+                scope_value = data.get("scope", 0)
+                if scope_value >= 1:  # BLOCK or THREAD
+                    # Read min/max from schema - NO hardcoded values
+                    data[field_name] = self.field_generator.generate_constrained_value(field)
                 else:
-                    data[field_name] = 0xFFFF
-                    
+                    # data[field_name] = 0xFFFF  # N/A for DEVICE scope
+                    data[field_name] = field.get("na_value", 0xFFFF)
+
             elif field_name == "thread_id":
-                # 0xFFFF if not relevant, otherwise 0-1023
-                if data.get("scope", 0) == 2:  # THREAD
-                    data[field_name] = random.randint(0, min(1023, (1 << field["bits"]) - 2))
+                # GPU hierarchy: thread_id relevant only for THREAD scope
+                scope_value = data.get("scope", 0)
+                if scope_value == 2:  # THREAD
+                    # Read min/max from schema - NO hardcoded values
+                    data[field_name] = self.field_generator.generate_constrained_value(field)
                 else:
-                    data[field_name] = 0xFFFF
-                    
+                    # data[field_name] = 0xFFFF  # N/A for DEVICE and BLOCK scopes
+                    data[field_name] = field.get("na_value", 0xFFFF)
+
             elif field_name == "metric_id":
-                data[field_name] = self.field_generator.generate_metric_id()
+                # Use schema-based enum generation
+                data[field_name] = self.field_generator.generate_enum_value(field)
                 
             elif field_name == "value_type":
-                # enum: 0=FLOAT32, 1=UINT64, 2=INT64, 3=BOOL
-                value_type = self.field_generator.generate_enum_value(field)
-                data[field_name] = value_type
+                # Use schema-based enum generation
+                data[field_name] = self.field_generator.generate_enum_value(field)
                 
             elif field_name == "value_bits":
                 # Depends on value_type
@@ -285,21 +563,22 @@ class FaultAwareRecordDataPopulator:
                 data[field_name] = self.field_generator.generate_value_bits(value_type)
                 
             elif field_name == "unit_code":
-                data[field_name] = self.field_generator.generate_unit_code()
+                # Use schema-based enum generation
+                data[field_name] = self.field_generator.generate_enum_value(field)
                 
             elif field_name == "scale_1eN":
-                data[field_name] = self.field_generator.generate_scale_1eN()
+                # Read constraints directly from schema
+                data[field_name] = self.field_generator.generate_constrained_value(field)
                 
             elif field_name == "crc32c":
                 # Will be calculated during packing
                 data[field_name] = 0
                 
             else:
-                # Other fields - generic generation
+                # Generic generation that respects ALL schema properties
                 data[field_name] = self.field_generator.generate_generic_field_value(field)
         
         return data
-    
     def enable_fault_injection(self, fault_injector: FaultInjector):
         """
         Enable fault injection mechanism
@@ -386,7 +665,8 @@ class UniversalRecordDataPopulator:
         Returns:
             Data dictionary only
         """
-        return self.clean_populator.populate_record_data(seq_id, timestamp)
+        data, _ = self.clean_populator.populate_record_data(seq_id, timestamp)
+        return data
     
     def populate_record_data_enhanced(
         self, 
@@ -426,7 +706,7 @@ class UniversalRecordDataPopulator:
             return self.populate_record_data_legacy(seq_id, timestamp)
 
 
-# Factory functions for different scenarios
+# Factory functions for different scenarios - updated for new schema
 def create_clean_populator(schema_processor) -> RecordDataPopulator:
     """
     Create populator without faults
