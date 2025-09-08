@@ -23,7 +23,7 @@ class FaultType(Enum):
     STRING_CORRUPTION = "string_corruption"  # String corruption
     TIMESTAMP_DRIFT = "timestamp_drift"     # Time drift
     SEQUENCE_BREAK = "sequence_break"       # Sequence breaks
-    CONSTRAINT_VIOLATION = "constraint_violation"  # NEW: Violate min/max constraints
+    CONSTRAINT_VIOLATION = "constraint_violation"  #  Violate min/max constraints
 
 @dataclass
 class FaultConfig:
