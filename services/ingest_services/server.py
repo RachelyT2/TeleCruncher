@@ -51,7 +51,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 try:
                     self.db.write("telemetry", record)
                     received_count += 1
-                    logger.info(f"🚀 Received count: {received_count}")
+                    logger.info(f" Received count: {received_count}")
                 except Exception as db_err:
                     logger.error(f"Failed to write to DB: {db_err}")
 
