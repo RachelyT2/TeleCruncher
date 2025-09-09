@@ -48,11 +48,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
 
                 record = result.data
 
-                # DEBUG: בדיקה של הערך
-                if "device_id_ascii" in record:
-                    print("DEBUG device_id_ascii:", repr(record["device_id_ascii"]),
-                        type(record["device_id_ascii"]))
-
                 try:
                     self.db.write("telemetry", record)
                     received_count += 1
