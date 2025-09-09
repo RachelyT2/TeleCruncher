@@ -79,6 +79,8 @@ def read_enum(buf: bytes, pos: str, bits: int, values) -> Any:
 
 def read_bytes_ascii(buf: bytes, pos: str, bits: int) -> str:
     b = read_bytes(buf, pos, bits)
+    print("RAW device_id_ascii bytes:", repr(b))
+
     s = b.decode("ascii", errors="replace")
     return "".join(ch if ch in string.printable and ch not in "\r\n\t\x0b\x0c" else "?" for ch in s)
 

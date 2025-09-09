@@ -164,6 +164,7 @@ class TelemetryCodec:
             # Pass 1: Raw reading
             with self._lock:
                 fields = list(self._sorted_fields)
+            print("\n", buf[8:71], "\n")
             for name, spec in fields:
                 ctx[name] = read_generic(buf, name, spec, ctx)
 
