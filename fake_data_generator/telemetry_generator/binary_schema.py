@@ -1,9 +1,8 @@
-
 """
-Binary schema processor with fixed bit positions 
+Updated Binary schema processor with enhanced enum support
 """
 
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 import json
 import os
 
@@ -15,7 +14,7 @@ except ImportError:
     HAS_NUMPY = False
 
 class BinarySchemaProcessor:
-    """Binary schema processor with fixed bit positions"""
+    """Binary schema processor with enhanced enum support for new format"""
     
     def __init__(self, schema: Dict[str, Any], types_file: Optional[str] = None):
         """
@@ -59,6 +58,11 @@ class BinarySchemaProcessor:
                 "end_bit": end_bit,
                 "desc": field_info.get("desc", ""),
                 "enum": self._process_enum(field_info),
+                "min": field_info.get("min"),
+                "max": field_info.get("max"),
+                "na_value": field_info.get("na_value"),  
+                "values": field_info.get("values", []), 
+                "interpret": field_info.get("interpret", {}),  
                 "original_info": field_info
             }
             
@@ -88,10 +92,10 @@ class BinarySchemaProcessor:
             except Exception as e:
                 print(f"Warning: Could not load types file: {e}")
         
-        # Default mapping
+        # Default mapping updated for new schema
         return {
             "uint8": "np.uint8",
-            "int8": "np.int8",
+            "int8": "np.int8", 
             "uint16": "np.uint16",
             "uint32": "np.uint32",
             "uint64": "np.uint64",
@@ -117,7 +121,7 @@ class BinarySchemaProcessor:
     
     def _process_enum(self, field_info: Dict[str, Any]) -> Dict[str, Any]:
         """
-        Process enum from new format
+        Process enum from new format with values array
         
         Args:
             field_info: Field information dictionary
@@ -132,16 +136,91 @@ class BinarySchemaProcessor:
         if not values:
             return {}
         
-        # Create numeric mapping to values
+        # Create numeric mapping to values (index -> value)
         enum_map = {}
         for i, value in enumerate(values):
             enum_map[str(i)] = value
         
         return enum_map
     
+    def get_enum_values(self, field_name: str) -> List[str]:
+        """
+        Get enum values for a field
+        
+        Args:
+            field_name: Name of the enum field
+            
+        Returns:
+            List of enum string values
+        """
+        field = self.fields_by_name.get(field_name)
+        if field and field.get("values"):
+            return field["values"]
+        return []
+    
+    def get_enum_index(self, field_name: str, value: str) -> Optional[int]:
+        """
+        Get enum index for a string value
+        
+        Args:
+            field_name: Name of the enum field
+            value: String value to find
+            
+        Returns:
+            Index of the value, or None if not found
+        """
+        field = self.fields_by_name.get(field_name)
+        if field and field.get("values"):
+            try:
+                return field["values"].index(value)
+            except ValueError:
+                pass
+        return None
+    
+    def validate_enum_value(self, field_name: str, index: int) -> bool:
+        """
+        Validate that an enum index is valid
+        
+        Args:
+            field_name: Name of the enum field
+            index: Index to validate
+            
+        Returns:
+            True if valid, False otherwise
+        """
+        field = self.fields_by_name.get(field_name)
+        if field and field.get("values"):
+            return 0 <= index < len(field["values"])
+        return False
+    
+    def validate_constrained_value(self, field_name: str, value: Any) -> bool:
+        """
+        Validate value against field constraints
+        
+        Args:
+            field_name: Name of the field
+            value: Value to validate
+            
+        Returns:
+            True if valid, False otherwise
+        """
+        field = self.fields_by_name.get(field_name)
+        if not field:
+            return False
+        
+        min_val = field.get("min")
+        max_val = field.get("max")
+        
+        if min_val is not None and value < min_val:
+            return False
+        if max_val is not None and value > max_val:
+            return False
+            
+        return True
+    
     def _validate_schema(self):
         """
-        Validate the new schema format
+        Validate the new schema format with enhanced checks
         
         Raises:
             ValueError: If schema validation fails
@@ -169,32 +248,73 @@ class BinarySchemaProcessor:
                 raise ValueError(
                     f"Schema fields extend beyond total_bits ({self.total_bits}): actual bits used = {actual_bits}"
                 )
+        
+        # Validate enum fields
+        for field in self.fields:
+            if field["original_type"] == "enum":
+                values = field.get("values", [])
+                if not values:
+                    raise ValueError(f"Enum field '{field['name']}' has no values defined")
+                
+                # Check if enum fits in allocated bits
+                max_index = len(values) - 1
+                max_bits_needed = max_index.bit_length() if max_index > 0 else 1
+                if max_bits_needed > field["bits"]:
+                    raise ValueError(
+                        f"Enum field '{field['name']}' needs {max_bits_needed} bits "
+                        f"for {len(values)} values, but only {field['bits']} bits allocated"
+                    )
+        
+        # Validate constraint fields
+        for field in self.fields:
+            min_val = field.get("min")
+            max_val = field.get("max")
+            
+            if min_val is not None and max_val is not None and min_val > max_val:
+                raise ValueError(f"Field '{field['name']}' has min ({min_val}) > max ({max_val})")
+            
+            # Check if constraints fit in allocated bits
+            if field["original_type"] in ["uint8", "uint16", "uint32", "uint64"]:
+                max_possible = (1 << field["bits"]) - 1
+                if max_val is not None and max_val > max_possible:
+                    raise ValueError(
+                        f"Field '{field['name']}' max value ({max_val}) exceeds "
+                        f"maximum for {field['bits']} bits ({max_possible})"
+                    )
+            elif field["original_type"] in ["int8", "int16", "int32", "int64"]:
+                max_possible = (1 << (field["bits"] - 1)) - 1
+                min_possible = -(1 << (field["bits"] - 1))
+                
+                if max_val is not None and max_val > max_possible:
+                    raise ValueError(
+                        f"Field '{field['name']}' max value ({max_val}) exceeds "
+                        f"maximum for signed {field['bits']} bits ({max_possible})"
+                    )
+                if min_val is not None and min_val < min_possible:
+                    raise ValueError(
+                        f"Field '{field['name']}' min value ({min_val}) below "
+                        f"minimum for signed {field['bits']} bits ({min_possible})"
+                    )
     
-    def get_numpy_type(self, type_str: str):
+    def get_schema_summary(self) -> Dict[str, Any]:
         """
-        Convert string type to numpy type
+        Get summary information about the schema
         
-        Args:
-            type_str: Type string (e.g., 'np.uint8')
-            
         Returns:
-            Corresponding numpy type or None if numpy not available
+            Dictionary with schema statistics and information
         """
-        if not HAS_NUMPY:
-            return None
-            
-        type_map = {
-            "np.uint8": np.uint8,
-            "np.uint16": np.uint16,
-            "np.uint32": np.uint32,
-            "np.uint64": np.uint64,
-            "np.int8": np.int8,
-            "np.int16": np.int16,
-            "np.int32": np.int32,
-            "np.int64": np.int64,
-            "np.float32": np.float32,
-            "np.float64": np.float64,
-            "np.bytes_": np.bytes_
-        }
+        enum_fields = [f for f in self.fields if f["original_type"] == "enum"]
+        constrained_fields = [f for f in self.fields if f.get("min") is not None or f.get("max") is not None]
         
-        return type_map.get(type_str, np.uint8)
+        return {
+            "schema_name": self.schema_name,
+            "endianness": self.endianness,
+            "total_bits": self.total_bits,
+            "total_bytes": (self.total_bits + 7) // 8,
+            "field_count": len(self.fields),
+            "enum_fields": len(enum_fields),
+            "constrained_fields": len(constrained_fields),
+            "has_validation": bool(self.validation),
+            "validation_types": list(self.validation.keys()) if self.validation else []
+        }
+                    
