@@ -132,7 +132,9 @@ class TelemetryCodec:
             common_fields = source_fields & target_fields
             converted_data = {field: data[field] for field in common_fields if field in data}
 
-            return converted_data
+            table_name = target_schema.get("schema_name")
+
+            return converted_data, table_name
 
         except FileNotFoundError as e:
             logger.error(f"Schema file not found: {e}")
@@ -141,7 +143,7 @@ class TelemetryCodec:
         except Exception as e:
             logger.error(f"Unexpected error during conversion: {e}", exc_info=True)
 
-        return {}
+        return {}, None
 
     # ----- PUBLIC API -----
     def decode_packet(self, buf: bytes) -> DecodeResult:

@@ -9,11 +9,7 @@ class SplitTagsAndFields:
     }
 
     FIELD_KEYS = {
-        "timestamp_ns", 
-        "value_bits",   
-        "unit_code",    
-        "scale_1eN",    
-        "crc32c",    
+        "value_bits"
     }
 
     @staticmethod
