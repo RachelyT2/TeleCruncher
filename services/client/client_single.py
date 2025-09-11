@@ -65,11 +65,3 @@ def run_client_single_process():
 
 if __name__ == "__main__":
     run_client_single_process()
-
-
-import asyncio
-from .client_single import send_binary_file  # הפונקציה האסינכרונית המקורית
-
-def send_binary_file_sync(*args, **kwargs):
-    """Wrapper סינכרוני ל־send_binary_file"""
-    return asyncio.run(send_binary_file(*args, **kwargs))

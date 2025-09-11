@@ -1,7 +1,7 @@
 import logging
 from .influx_logging_handler import InfluxLoggingHandler
 
-def setup_logging(level=logging.INFO):
+def setup_logging(level=logging.INFO, enable_influx=True):
     logger = logging.getLogger()           # root logger
     logger.setLevel(level)
 
@@ -10,6 +10,9 @@ def setup_logging(level=logging.INFO):
     ch.setLevel(level)
     ch.setFormatter(logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s"))
     logger.addHandler(ch)
+
+    if not enable_influx:
+        return logger
 
     # Influx v3 handler (batched)
     ih = InfluxLoggingHandler(

@@ -1,4 +1,4 @@
-from telemetry import encode_packet, decode_packet
+from src.telemetry import encode_packet, decode_packet
 
 def test_crc_mismatch_detected():
     base = {

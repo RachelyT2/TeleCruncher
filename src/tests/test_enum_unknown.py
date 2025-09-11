@@ -1,7 +1,7 @@
-from telemetry import encode_packet, TelemetryCodec
-from telemetry.schema import parse_pos
-from telemetry.bitops import set_bits_le
-from telemetry.crc32c import crc32c
+from src.telemetry import encode_packet, TelemetryCodec
+from src.telemetry.schema import parse_pos
+from src.telemetry.bitops import set_bits_le
+from src.telemetry.crc32c import crc32c
 
 def test_enum_unknown_raises():
     codec = TelemetryCodec()
@@ -43,4 +43,5 @@ def test_enum_unknown_raises():
     # check: decode_packet returns error
     result = codec.decode_packet(bytes(pkt))
     assert not result.ok
-    assert "Enum field 'value_type' has invalid value 'UNKNOWN(7)'" in result.error
+
+    assert "Invalid enum index 7 for field" in result.error
