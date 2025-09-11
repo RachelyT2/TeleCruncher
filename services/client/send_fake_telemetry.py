@@ -72,4 +72,3 @@ if __name__ == "__main__":
     telemetry_records = generate_unique_records(NUM_RECORDS)
     points = split_fields_tags(telemetry_records)
     send_records(points)
-
