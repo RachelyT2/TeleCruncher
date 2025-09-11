@@ -5,11 +5,12 @@ def setup_logging(level=logging.INFO, enable_influx=True):
     logger = logging.getLogger()           # root logger
     logger.setLevel(level)
 
-    # Console handler
-    ch = logging.StreamHandler()
-    ch.setLevel(level)
-    ch.setFormatter(logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s"))
-    logger.addHandler(ch)
+    if not logger.hasHandlers(): 
+        # Console handler
+        ch = logging.StreamHandler()
+        ch.setLevel(level)
+        ch.setFormatter(logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s"))
+        logger.addHandler(ch)
 
     if not enable_influx:
         return logger

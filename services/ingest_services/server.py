@@ -2,31 +2,18 @@ import sys
 import os
 import asyncio
 import grpc
-import uuid
-import logging
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 from src.telemetry import decode_packet
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
 from src.io.influx_writer import InfluxWriter
-
-def setup_logging():
-    logger = logging.getLogger()
-    if logger.handlers:  
-        return logger
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s"
-    )
-    return logger
+from src.utils.logging_config import setup_logging
 
 logger = setup_logging()
 
 class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
     def __init__(self, schema_path: str = None):
-        self.id = uuid.uuid4()
-
         self.schema_path = schema_path or os.path.join(BASE_DIR, "src", "schemas", "telemetry.schema.json")
         self.db = InfluxWriter()
 
@@ -41,6 +28,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 if not payload:
                     continue
 
+                logger.info("📥 Telemetry data received")
                 result = decode_packet(payload, schema_path=self.schema_path)
                 if not result.ok:
                     logger.warning(f"Invalid packet: {result.error}")
@@ -51,7 +39,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 try:
                     self.db.write("telemetry", record)
                     received_count += 1
-                    logger.info(f"🚀 Received count: {received_count}")
                 except Exception as db_err:
                     logger.error(f"Failed to write to DB: {db_err}")
 
