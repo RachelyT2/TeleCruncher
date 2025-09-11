@@ -1,0 +1,118 @@
+{
+  "schema_name": "gpu_mig_telemetry_v1",
+  "endianness": "little",
+  "total_bits": 384,
+  "validation": {
+    "crc32c": {
+      "algorithm": "crc32c",
+      "range_bits": "0-319",
+      "field": "crc32c"
+    }
+  },
+  "schema_version": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "0-7",
+    "min": 0,
+    "desc": "Schema version"
+  },
+  "device_id_ascii": {
+    "type": "bytes",
+    "bits": 64,
+    "pos": "8-71",
+    "desc": "8 ASCII chars device id"
+  },
+  "gpu_index": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "72-79",
+    "desc": "GPU index in host (0..N-1)"
+  },
+  "seq_no": {
+    "type": "uint32",
+    "bits": 32,
+    "pos": "80-111",
+    "desc": "Monotonic packet sequence"
+  },
+  "timestamp_ns": {
+    "type": "uint64",
+    "bits": 64,
+    "pos": "112-175",
+    "desc": "Unix time nanoseconds"
+  },
+  "gpu_i_profile": {
+    "type": "enum",
+    "bits": 16,
+    "pos": "304-319",
+    "values": [
+      "1g.5gb",
+      "2g.10gb",
+      "3g.20gb",
+      "4g.20gb",
+      "7g.40gb"
+    ],
+    "desc": "MIG profile"
+  },
+  "gpu_i_id": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "320-327",
+        "interpret": {
+      "depends_on": "gpu_i_profile"
+    },
+    "desc": "GPU Instance ID"
+  },
+  "metric_id": {
+    "type": "enum",
+    "bits": 16,
+    "pos": "392-407",
+    "values": [
+      "GPU_UTILIZATION",
+      "MEMORY_UTILIZATION",
+      "POWER_USAGE",
+      "TEMPERATURE",
+      "TENSOR_CORE_ACTIVE",
+      "DRAM_ACTIVE",
+      "GRAPHICS_ENGINE_ACTIVE"
+    ],
+    "desc": "Catalog id of metric"
+  },
+  "value_type": {
+    "type": "enum",
+    "bits": 8,
+    "pos": "408-415",
+    "values": ["FLOAT32", "UINT64", "INT64", "BOOL"]
+  },
+  "value_bits": {
+    "type": "uint64",
+    "bits": 64,
+    "pos": "416-479",
+        "interpret": {
+      "depends_on": "value_type"
+    },
+    "desc": "Raw value payload; parse by value_type (LE)"
+  },
+  "unit_code": {
+    "type": "enum",
+    "bits": 8,
+    "pos": "480-487",
+    "interpret": {
+      "depends_on": "value_type"
+    },
+    "values": ["%", "C", "W", "MHz", "GB"]
+  },
+  "scale_1eN": {
+    "type": "int8",
+    "bits": 8,
+    "pos": "488-495",
+    "desc": "Decimal scale 10^N (e.g., -3=milli)",
+    "min": -9,
+    "max": 9
+  },
+  "crc32c": {
+    "type": "uint32",
+    "bits": 32,
+    "pos": "496-527",
+    "desc": "CRC-32C over bits 0..495, stored little-endian"
+  }
+}

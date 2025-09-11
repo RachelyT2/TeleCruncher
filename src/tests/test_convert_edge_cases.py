@@ -1,5 +1,5 @@
 import pytest
-from telemetry import convert
+from src.telemetry import convert
 
 import os
 
@@ -22,7 +22,7 @@ def test_large_values():
         "unit_code": 255,
         "scale_1eN": 9
     }
-    converted = convert(source_schema_path=TELEMETRY_SCHEMA, target_schema_path=DB_OBJECT_SCHEMA, data=data)
+    converted, _ = convert(source_schema_path=TELEMETRY_SCHEMA, target_schema_path=DB_OBJECT_SCHEMA, data=data)
     assert converted["timestamp_ns"] == data["timestamp_ns"]
     assert converted["value_bits"] == data["value_bits"]
 
@@ -41,5 +41,6 @@ def test_minimal_values():
         "unit_code": 0,
         "scale_1eN": -9
     }
-    converted = convert(source_schema_path=TELEMETRY_SCHEMA, target_schema_path=DB_OBJECT_SCHEMA, data=data)
-    assert converted["scale_1eN"] == -9
+    converted, _ = convert(source_schema_path=TELEMETRY_SCHEMA, target_schema_path=DB_OBJECT_SCHEMA, data=data)
+    assert converted["value_bits"] == 0.0
+

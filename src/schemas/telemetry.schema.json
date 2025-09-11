@@ -102,6 +102,9 @@
     "values": [
       "C", "W", "%", "MHz", "GB"
     ],
+    "interpret": {
+      "depends_on": "value_type"
+    },
     "desc": "Unit via catalog"
   },
   "scale_1eN": {

@@ -9,7 +9,7 @@ class SplitTagsAndFields:
     }
 
     FIELD_KEYS = {
-        "value_bits",
+        "value_bits"
     }
 
     @staticmethod
