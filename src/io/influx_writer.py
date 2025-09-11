@@ -50,6 +50,7 @@ class InfluxWriter:
         with open(schema_path, "r") as f:
             return json.load(f)
 
+    @log_latency
     def write(self, measurement: str, data: dict):
         if not isinstance(data, dict):
             logger.warning("Invalid data type, expected dict.")

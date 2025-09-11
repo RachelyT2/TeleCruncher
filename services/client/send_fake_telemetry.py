@@ -42,7 +42,7 @@ def generate_unique_records(num_records: int):
 def split_fields_tags(records):
     points = []
     for record in records:
-        point = Point("telemetry")
+        point = Point("telem")
         # Tags
         point.tag("device_id_ascii", str(record["device_id_ascii"]))
         point.tag("scope", str(record["scope"]))
