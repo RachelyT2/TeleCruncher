@@ -4,7 +4,7 @@ import asyncio
 import grpc
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
-from src.telemetry import decode_packet
+from src.telemetry import convert, decode_packet
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
 from src.io.influx_writer import InfluxWriter
@@ -30,14 +30,15 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
 
                 logger.info("📥 Telemetry data received")
                 result = decode_packet(payload, schema_path=self.schema_path)
+                
                 if not result.ok:
                     logger.warning(f"Invalid packet: {result.error}")
                     continue
 
-                record = result.data
+                record = convert(source_schema_path = None, target_schema_path = None,data=result.data)
 
                 try:
-                    self.db.write("telemetry", record)
+                    self.db.write("tele", record)
                     received_count += 1
                 except Exception as db_err:
                     logger.error(f"Failed to write to DB: {db_err}")

@@ -1,24 +1,20 @@
 class SplitTagsAndFields:
     TAG_KEYS = {
-        "device_id_ascii", 
-        "gpu_index",       
-        "scope",          
-        "block_id",        
-        "thread_id",        
-        "metric_id",      
+        "device_id_ascii",
+        "gpu_index",
+        "scope",
+        "block_id",
+        "thread_id",
+        "metric_id",
     }
 
     FIELD_KEYS = {
-        "timestamp_ns", 
-        "value_bits",   
-        "unit_code",    
-        "scale_1eN",    
-        "crc32c",    
+        "value_bits",
     }
 
     @staticmethod
     def classify_field(name: str, meta: dict) -> str:
- 
+   
         if name in SplitTagsAndFields.TAG_KEYS:
             return "tag"
         if name in SplitTagsAndFields.FIELD_KEYS:
@@ -29,22 +25,35 @@ class SplitTagsAndFields:
 
     @staticmethod
     def normalize_value(value):
-
+ 
         if value is None:
             return None
-        if isinstance(value, (int, float, bool)):
-            return float(value) if isinstance(value, int) else value
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, int):
+            return float(value)
+        if isinstance(value, float):
+            return value
         return str(value)
 
     @staticmethod
     def split_tags_and_fields(data: dict, schema: dict = None):
+
         if not isinstance(data, dict):
             raise ValueError(f"Expected dict for data, got {type(data)}")
 
         tags, fields = {}, {}
+        timestamp = None
 
         for name, value in data.items():
             if value is None:
+                continue
+
+            if name == "timestamp_ns":
+                try:
+                    timestamp = int(value)
+                except (ValueError, TypeError):
+                    raise ValueError(f"Invalid timestamp value: {value}")
                 continue
 
             meta = schema.get(name, {}) if schema else {}
@@ -55,4 +64,4 @@ class SplitTagsAndFields:
             else:
                 fields[name] = SplitTagsAndFields.normalize_value(value)
 
-        return tags, fields
+        return tags, fields, timestamp
