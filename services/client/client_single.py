@@ -17,7 +17,6 @@ async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
     Sends a binary telemetry file to the gRPC server using streaming.
     Each chunk = one telemetry record.
     """
-    print("run")
     async with grpc.aio.insecure_channel(server) as channel:
         stub = pb2_grpc.TelemetryIngestStub(channel)
 

@@ -1,0 +1,110 @@
+{
+  "schema_name": "gpu_mig_telemetry_flat_v1",
+  "endianness": "little",
+  "total_bits": 512,
+  "validation": {
+    "crc32c": {
+      "algorithm": "crc32c",
+      "range_bits": "0-447",
+      "field": "crc32c"
+    }
+  },
+  "schema_version": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "0-7",
+    "min": 0,
+    "desc": "Schema version"
+  },
+  "device_id_ascii": {
+    "type": "bytes",
+    "bits": 64,
+    "pos": "8-71",
+    "desc": "8 ASCII chars device id"
+  },
+  "gpu_index": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "72-79",
+    "desc": "GPU index in host (0..N-1)"
+  },
+  "seq_no": {
+    "type": "uint32",
+    "bits": 32,
+    "pos": "80-111",
+    "desc": "Monotonic packet sequence"
+  },
+  "timestamp_ns": {
+    "type": "uint64",
+    "bits": 64,
+    "pos": "112-175",
+    "desc": "Unix time nanoseconds"
+  },
+  "uuid": {
+    "type": "bytes",
+    "bits": 128,
+    "pos": "176-303",
+    "desc": "GPU UUID"
+  },
+  "GPU_I_PROFILE": {
+    "type": "string",
+    "bits": 32,
+    "pos": "304-335",
+    "desc": "MIG profile string (e.g., 1g.5gb)"
+  },
+  "GPU_I_ID": {
+    "type": "uint16",
+    "bits": 16,
+    "pos": "336-351",
+    "desc": "MIG instance ID"
+  },
+  "Hostname": {
+    "type": "string",
+    "bits": 64,
+    "pos": "352-415",
+    "desc": "Hostname of the server"
+  },
+  "metric_id": {
+    "type": "enum",
+    "bits": 16,
+    "pos": "416-431",
+    "values": [
+      "TEMPERATURE",
+      "FREQUENCY",
+      "POWER",
+      "UTILIZATION",
+      "MEMORY_USAGE"
+    ],
+    "desc": "Catalog id of metric"
+  },
+  "value_type": {
+    "type": "enum",
+    "bits": 8,
+    "pos": "432-439",
+    "values": [
+      "FLOAT32",
+      "UINT64",
+      "INT64",
+      "BOOL"
+    ]
+  },
+  "value_bits": {
+    "type": "uint64",
+    "bits": 64,
+    "pos": "440-503",
+    "desc": "Raw value payload; parse by value_type"
+  },
+  "unit_code": {
+    "type": "enum",
+    "bits": 8,
+    "pos": "504-511",
+    "values": ["C", "W", "%", "MHz", "GB"],
+    "desc": "Unit via catalog"
+  },
+  "crc32c": {
+    "type": "uint32",
+    "bits": 32,
+    "pos": "448-479",
+    "desc": "CRC-32C over bits 0..447, stored little-endian"
+  }
+}
