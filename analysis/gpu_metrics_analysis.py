@@ -27,6 +27,8 @@ from typing import Callable, Union, Optional
 
 AggType = Union[str, Callable]  # "mean" | "max" | "min" | callable
 
+PLOT = False  # turn on temporarily if you want a quick look
+
 
 def validate_util_df(df: pd.DataFrame) -> pd.DataFrame:
     """
@@ -151,3 +153,13 @@ if __name__ == "__main__":
     )
     print("\nAggregated head():")
     print(aggregated.head())
+
+
+if PLOT:
+    s = df.set_index("timestamp")["gpu_utilization"].resample("1min").max()
+    plt.figure(figsize=(11, 4.5))
+    plt.plot(s.index, s.values, linewidth=2.0)
+    plt.title("GPU Utilization — Max per Minute (Varied Pattern)")
+    plt.xlabel("Time"); plt.ylabel("Utilization (%)")
+    plt.tight_layout()
+    plt.show()
