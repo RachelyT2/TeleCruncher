@@ -121,7 +121,7 @@ def decode_file_to_df(path: str) -> pd.DataFrame:
                          seq_no=d["seq_no"]))
     return pd.DataFrame(rows).sort_values("timestamp")
 
-# ---------- Pattern builder (for “hand-drawn” look) ----------
+# ---------- Pattern builder (for "hand-drawn" look) ----------
 def _segment_linear(start: float, end: float, n: int) -> np.ndarray:
     return np.linspace(start, end, n, dtype=float)
 
@@ -131,28 +131,29 @@ def _segment_peak(base: float, peak: float, up: int, down: int) -> np.ndarray:
 
 def build_varied_utilization(seconds: int, seed: int = 42) -> np.ndarray:
     """
-    Create a varied day: small bump → tall sharp spike → medium spike →
+    Create a varied utilization profile:
+    small bump → tall sharp spike → medium spike →
     valley → slow rise to peak → choppy flat → late spike → tail.
     """
     rng = np.random.default_rng(seed)
     parts = []
-    # 1) קטנה
+    # 1) Small bump
     parts.append(_segment_peak(20, 45, 300, 240))          # ~9min
     parts.append(_segment_linear(45, 25, 120))             # 2min
-    # 2) גבוהה וחדה
+    # 2) Tall sharp spike
     parts.append(_segment_peak(25, 95, 180, 180))          # 6min spike
-    # 3) בינונית
+    # 3) Medium spike
     parts.append(_segment_peak(20, 60, 150, 210))          # 6min
-    # 4) עובר לשפל קצר ואז עליה איטית לפיק
+    # 4) Short valley then slow rise
     parts.append(_segment_linear(22, 15, 90))              # 1.5min down
     parts.append(_segment_linear(15, 80, 420))             # 7min slow rise
     parts.append(_segment_linear(80, 35, 120))             # drop
-    # 5) “פלאט” עם רעש קטן
+    # 5) Flat with noise
     flat = 35 + rng.normal(0, 2, 600)                      # 10min choppy
     parts.append(flat)
-    # 6) פיק מאוחר
+    # 6) Late spike
     parts.append(_segment_peak(38, 85, 150, 210))          # ~6min
-    # 7) זנב קצר
+    # 7) Short tail
     parts.append(_segment_linear(40, 30, 180))             # 3min
 
     util = np.concatenate(parts)
@@ -162,8 +163,8 @@ def build_varied_utilization(seconds: int, seed: int = 42) -> np.ndarray:
     else:
         util = util[:seconds]
 
-    # החלקה קלה + חיתוך לתחום [0,100]
-    # (מוסיף מראה "ידני" אבל נשאר יציב)
+    # Light smoothing + clip to [0,100]
+    # (adds "hand-drawn" look but keeps it stable)
     util = np.clip(util, 0, 100)
     return util
 
@@ -179,7 +180,7 @@ def generate_utilization_day(*, device_id:str="GPU00001", gpu_index:int=0,
     if pattern == "varied":
         util = build_varied_utilization(seconds, seed=seed)
     else:
-        # fallback: גל יומי + רעש
+        # fallback: daily sine wave + noise
         np.random.seed(seed)
         t = np.arange(seconds)
         util = 55 + 25*np.sin(2*np.pi * t / 3600) + np.random.normal(0, 8, size=seconds)
@@ -212,10 +213,10 @@ def main():
     df.to_csv(csv_path, index=False)
     print(f"Saved CSV: {csv_path} (rows={len(df)})")
 
-    # ---- Plot: 'max per minute' to emphasize peaks (hand-drawn style) ----
+    # ---- Quick plot: 'max per minute' to emphasize peaks ----
     s = df.set_index("timestamp")["gpu_utilization"].resample("1min").max()
     plt.figure(figsize=(11, 4.5))
-    plt.plot(s.index, s.values, linewidth=2.0)   # קו עבה ונקי
+    plt.plot(s.index, s.values, linewidth=2.0)  
     plt.title("GPU Utilization — Max per Minute (Varied Pattern)")
     plt.xlabel("Time"); plt.ylabel("Utilization (%)")
     plt.tight_layout()
