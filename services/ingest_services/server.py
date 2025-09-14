@@ -8,7 +8,7 @@ sys.path.append(BASE_DIR)
 
 from src.telemetry import decode_packet, convert
 from src.io.influx_writer import InfluxWriter
-from src.rabbitmq import AsyncRabbitMQ
+from src.rabbitmq.asinc_rebbitmq import AsyncRabbitMQ
 
 # ------------------- Logging -------------------
 def setup_logging():

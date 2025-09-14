@@ -1,1 +1,0 @@
-from asinc_rebbitmq import AsyncRabbitMQ

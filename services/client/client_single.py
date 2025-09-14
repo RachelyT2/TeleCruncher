@@ -8,7 +8,7 @@ import logging
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from src.utils.decorators import log_latency
 from src.telemetry.schema import get_record_size_from_schema
-from src.rabbitmq import AsyncRabbitMQ
+from src.rabbitmq.asinc_rebbitmq import AsyncRabbitMQ
 from config import GRPC_SERVER, SAMPLES_DIR, SCHEMA_PATH
 
 logger = logging.getLogger(__name__)
