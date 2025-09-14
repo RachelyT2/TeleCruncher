@@ -1,0 +1,40 @@
+{
+  "schema_name": "gpu_mig_telemetry_v1",
+  "device_id_ascii": {
+    "type": "bytes",
+    "desc": "8 ASCII chars device id"
+  },
+  "gpu_index": {
+    "type": "uint8",
+    "desc": "GPU index in host (0..N-1)"
+  },
+  "timestamp_ns": {
+    "type": "uint64",
+    "desc": "Unix time nanoseconds"
+  },
+  "gpu_i_profile": {
+    "type": "enum",
+    "bits": 16,
+    "pos": "176-191",
+    "values": [
+      "1g.5gb",
+      "2g.10gb",
+      "3g.20gb",
+      "4g.20gb",
+      "7g.40gb"
+    ],
+    "desc": "MIG profile"
+  },
+  "gpu_i_id": {
+    "type": "uint8",
+    "desc": "GPU Instance ID"
+  },
+  "metric_id": {
+    "type": "enum",
+    "desc": "Catalog id of metric"
+  },
+  "value_bits": {
+    "type": "uint64",
+    "desc": "Raw value payload; parse by value_type (LE)"
+  }
+}

@@ -1,75 +1,85 @@
 import sys
 import os
+import uuid
+import logging
 import asyncio
-import grpc
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
-from src.telemetry import decode_packet
-import protos.telemetry_ingest_pb2 as pb2
-import protos.telemetry_ingest_pb2_grpc as pb2_grpc
+
+from src.telemetry import decode_packet, convert
 from src.io.influx_writer import InfluxWriter
-from src.utils.logging_config import setup_logging
+from src.rabbitmq.asinc_rebbitmq import AsyncRabbitMQ
+
+# ------------------- Logging -------------------
+def setup_logging():
+    logger = logging.getLogger()
+    if logger.handlers:
+        return logger
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+    )
+    return logger
 
 logger = setup_logging()
 
-class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
-    def __init__(self, schema_path: str = None):
+# ------------------- Telemetry Consumer -------------------
+class TelemetryServer:
+    def __init__(self, schema_path: str = None, queue_name="telemetry"):
+        self.id = uuid.uuid4()
         self.schema_path = schema_path or os.path.join(BASE_DIR, "src", "schemas", "telemetry.schema.json")
         self.db = InfluxWriter()
+        self.queue_name = queue_name
+        self.received_count = 0
 
+        # AsyncRabbitMQ
+        self.rabbit = AsyncRabbitMQ()
 
-    async def IngestStream(self, request_iterator, context):
- 
-        received_count = 0
-
-        try:
-            async for chunk in request_iterator:
-                payload = chunk.payload
-                if not payload:
-                    continue
-
-                logger.info("📥 Telemetry data received")
-                result = decode_packet(payload, schema_path=self.schema_path)
+    async def on_message(self, message):
+        async with message.process():
+            try:
+                body = message.body
+                logger.info(f"Received message: {body}")
+                result = decode_packet(body, schema_path=self.schema_path)
                 if not result.ok:
                     logger.warning(f"Invalid packet: {result.error}")
-                    continue
+                    return
 
                 record = result.data
+                record = convert(
+                    source_schema_path=None,
+                    target_schema_path=None,
+                    data=record
+                )[0]
+                self.db.write("telemetry", record)
+                self.received_count += 1
+                logger.info(f"Received count: {self.received_count}")
 
-                try:
-                    self.db.write("telemetry", record)
-                    received_count += 1
+            except Exception as e:
+                logger.error(f"Error processing message: {e}")
 
-                except Exception as db_err:
-                    logger.error(f"Failed to write to DB: {db_err}")
+    async def run(self):
+        logger.info(f"Telemetry Server {self.id} is starting")
+        await self.rabbit.connect() 
 
-        except grpc.RpcError as e:
-            logger.warning(f"gRPC error: {e}")
-            return
+        stop_event = asyncio.Event()
 
-        except Exception as e:
-            logger.error(f"❌ Server error: {e}")
-            await context.abort(grpc.StatusCode.INTERNAL, f"Server error: {e}")
-            return
+        async def shutdown():
+            await stop_event.wait()
 
-        self.db.flush_remaining()
+        try:
+            logger.info(f"Starting AsyncRabbitMQ consumer on queue '{self.queue_name}'")
+            await self.rabbit.consume(self.queue_name, self.on_message)
+            await shutdown()
+        except asyncio.CancelledError:
+            logger.info("Shutting down consumer...")
+        finally:
+            await self.rabbit.close()
+            self.db.flush_remaining()
+            logger.info(f"Server {self.id} terminated. Total received: {self.received_count}")
 
-        return pb2.IngestResponse(received_count=received_count)
-
-
-async def serve(schema_path: str = None):
-    server = grpc.aio.server()
-    pb2_grpc.add_TelemetryIngestServicer_to_server(TelemetryIngestServicer(schema_path), server)
-
-    listen_addr = "[::]:50051"
-    server.add_insecure_port(listen_addr)
-
-    logger.info(f"🚀 gRPC server is running on {listen_addr}")
-
-    await server.start()
-    await server.wait_for_termination()
-
-
+# ------------------- Main -------------------
 if __name__ == "__main__":
     SCHEMA_PATH = os.path.join(BASE_DIR, "src", "schemas", "telemetry.schema.json")
-    asyncio.run(serve(SCHEMA_PATH))
+    server = TelemetryServer(schema_path=SCHEMA_PATH, queue_name="telemetry")
+    asyncio.run(server.run())

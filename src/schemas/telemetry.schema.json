@@ -26,6 +26,8 @@
     "type": "uint8",
     "bits": 8,
     "pos": "72-79",
+    "min": 0,
+    "max": 15,
     "desc": "GPU index in host (0..N-1)"
   },
   "seq_no": {
@@ -54,12 +56,18 @@
     "type": "uint16",
     "bits": 16,
     "pos": "184-199",
+    "min": 0,
+    "max": 65534,
+    "na_value": 65535,
     "desc": "CTA/Block id (0xFFFF if N/A)"
   },
   "thread_id": {
     "type": "uint16",
     "bits": 16,
     "pos": "200-215",
+    "min": 0,
+    "max": 1023,
+    "na_value": 65535,
     "desc": "Thread/lane id (0xFFFF if N/A)"
   },
   "metric_id": {

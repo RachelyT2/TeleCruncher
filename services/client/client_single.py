@@ -2,66 +2,116 @@ import grpc
 import os
 import sys
 import asyncio
+import aiofiles
+import logging
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from src.utils.decorators import log_latency
 from src.telemetry.schema import get_record_size_from_schema
-from src.telemetry.schema import get_record_size_from_schema
-import protos.telemetry_ingest_pb2 as pb2
-import protos.telemetry_ingest_pb2_grpc as pb2_grpc
-from services.client.config import GRPC_SERVER, SAMPLES_DIR, SCHEMA_PATH
+from src.rabbitmq.asinc_rebbitmq import AsyncRabbitMQ
+from config import GRPC_SERVER, SAMPLES_DIR, SCHEMA_PATH
 
+logger = logging.getLogger(__name__)
 
-async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
+async def send_binary_file(file_path: str, rabbitmq: AsyncRabbitMQ, queue_name: str = "telemetry"):
     """
-    Sends a binary telemetry file to the gRPC server using streaming.
-    Each chunk = one telemetry record.
+    read binary file and send each record as a message to RabbitMQ.
     """
-    async with grpc.aio.insecure_channel(server) as channel:
-        stub = pb2_grpc.TelemetryIngestStub(channel)
-
+    try:
         record_size = get_record_size_from_schema(SCHEMA_PATH)
+        logger.info(f"Record size from schema: {record_size} bytes")
+        
+        if not os.path.exists(file_path):
+            logger.error(f"File not found: {file_path}")
+            return 0
+            
+        file_size = os.path.getsize(file_path)
+        expected_records = file_size // record_size
+        logger.info(f"File size: {file_size} bytes, expected records: {expected_records}")
 
-        async def request_iterator():
-            sent = 0
-            with open(file_path, "rb") as f:
-                while True:
-                    payload = f.read(record_size)
-                    if len(payload) != record_size:
-                        break
+        sent = 0
+        async with aiofiles.open(file_path, "rb") as f:
+            while True:
+                payload = await f.read(record_size)
+                if len(payload) != record_size:
+                    if len(payload) > 0:
+                        logger.warning(f"Incomplete record at end: {len(payload)} bytes (expected {record_size})")
+                    break
+                
+                try:
+                    await rabbitmq.publish(queue_name, payload)
                     sent += 1
-                    yield pb2.TelemetryChunk(payload=payload)
-            print(f":arrow_right: [{os.path.basename(file_path)}] Sent {sent} chunks")
 
-        try:
-            response = await stub.IngestStream(request_iterator())
-            print(f":dart: [{os.path.basename(file_path)}] Server ack: received_count={response.received_count}")
-        except grpc.aio.AioRpcError as e:
-            print(f":x: [{os.path.basename(file_path)}] gRPC Error: {e.code()} - {e.details()}")
-        except Exception as e:
-            print(f":x: [{os.path.basename(file_path)}] Other error: {e}")
+                    if sent % 1000 == 0:  # Log every 1000 records
+                        logger.info(f"Sent {sent} records so far...")
+                        
+                except Exception as e:
+                    logger.error(f"Failed to send record {sent + 1}: {e}")
+                    # In case of error, continue to try the next record
+                    continue
+
+        logger.info(f"[{os.path.basename(file_path)}] Successfully sent {sent}/{expected_records} records to RabbitMQ")
+        return sent
+        
+    except Exception as e:
+        logger.error(f"Error processing file {file_path}: {e}")
+        return 0
 
 
 @log_latency
-def run_client_single_process():
+async def run_client_single_process(rabbitmq: AsyncRabbitMQ, queue_name: str = "telemetry"):
     """
-    Sends all .bin files sequentially in a single process.
+    Send all .bin files sequentially in a single process.
     """
-    files = [os.path.join(SAMPLES_DIR, f)
-             for f in os.listdir(SAMPLES_DIR)
-             if f.endswith(".bin")]
+    try:
+        files = [os.path.join(SAMPLES_DIR, f)
+                 for f in os.listdir(SAMPLES_DIR)
+                 if f.endswith(".bin")]
 
-    if not files:
-        print(":warning: No .bin files found in telemetry_samples directory")
-        sys.exit(1)
+        if not files:
+            logger.warning(f"No .bin files found in {SAMPLES_DIR}")
+            return
 
-    print(f":rocket: Starting upload of {len(files)} files sequentially")
+        logger.info(f"Starting upload of {len(files)} files sequentially to queue '{queue_name}'")
 
-    for file_path in files:
-        asyncio.run(send_binary_file(file_path))
+        total_sent = 0
+        for file_path in files:
+            sent = await send_binary_file(file_path, rabbitmq, queue_name)
+            total_sent += sent
 
-    print(":white_check_mark: All files processed successfully!")
+        # Check queue info after sending all files
+        queue_info = await rabbitmq.get_queue_info(queue_name)
+        if queue_info:
+            logger.info(f"Queue '{queue_name}' status: {queue_info['message_count']} messages, {queue_info['consumer_count']} consumers")
+
+        logger.info(f"All files processed! Total records sent: {total_sent}")
+        
+    except Exception as e:
+        logger.error(f"Error in run_client_single_process: {e}")
+        raise
+
+
+async def main():
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+    )
+    
+    rabbitmq = AsyncRabbitMQ()
+    
+    try:
+        logger.info("Connecting to RabbitMQ...")
+        await rabbitmq.connect()
+        
+        await run_client_single_process(rabbitmq)
+        
+    except Exception as e:
+        logger.error(f"Application error: {e}")
+        raise
+    finally:
+        logger.info("Closing RabbitMQ connection...")
+        await rabbitmq.close()
 
 
 if __name__ == "__main__":
-    run_client_single_process()
+    asyncio.run(main())
