@@ -175,26 +175,55 @@ class RollingFileWriter:
         
         return byte_count
 
-    def write_record(self, record: Any, generator: Any = None):
-        """
-        Write a telemetry record to file
+    # def write_record(self, record: Any, generator: Any = None):
+    #     """
+    #     Write a telemetry record to file
         
-        Args:
-            record: TelemetryRecord object to write
-            generator: Optional generator instance for format-specific serialization
-        """
-        # Serialize record based on format
+    #     Args:
+    #         record: TelemetryRecord object to write
+    #         generator: Optional generator instance for format-specific serialization
+    #     """
+    #     # Serialize record based on format
+    #     serialized = self._serialize_record(record, generator)
+        
+    #     # Check if we need to rotate BEFORE writing
+    #     estimated_size = len(serialized) if isinstance(serialized, bytes) else len(serialized.encode('utf-8'))
+        
+    #     if self._should_rotate(estimated_size):
+    #         self._open_new_file()
+        
+    #     # Write the record
+    #     if self.format == 'json':
+    #         # Handle JSON array format
+    #         if not self.json_first_record:
+    #             self._write_raw(',\n  ')
+    #         else:
+    #             self._write_raw('  ')
+    #             self.json_first_record = False
+    #         self._write_raw(serialized)
+    #     else:
+    #         self._write_raw(serialized)
+        
+    #     # Update counters
+    #     self.records_in_current_file += 1
+    #     self.total_records_written += 1
+    def write_record(self, record: Any, generator: Any = None):
+        """Write a telemetry record to file with detailed logging"""
+        
+        # Serialize record
         serialized = self._serialize_record(record, generator)
         
-        # Check if we need to rotate BEFORE writing
-        estimated_size = len(serialized) if isinstance(serialized, bytes) else len(serialized.encode('utf-8'))
+        # Log every record for debugging
+        serialized_size = len(serialized) if isinstance(serialized, bytes) else len(serialized.encode('utf-8'))
+        self.logger.debug(f"Record {self.total_records_written + 1}: {serialized_size} bytes")
         
-        if self._should_rotate(estimated_size):
+        # Check rotation
+        if self._should_rotate(serialized_size):
+            self.logger.debug(f"Rotating file at record {self.total_records_written + 1}")
             self._open_new_file()
         
         # Write the record
         if self.format == 'json':
-            # Handle JSON array format
             if not self.json_first_record:
                 self._write_raw(',\n  ')
             else:
@@ -204,10 +233,18 @@ class RollingFileWriter:
         else:
             self._write_raw(serialized)
         
+        # CRITICAL: Force flush every few records
+        if self.total_records_written % 5 == 0:  # Flush every 5 records
+            self.flush()
+            self.logger.debug(f"Flushed at record {self.total_records_written + 1}")
+        
         # Update counters
         self.records_in_current_file += 1
         self.total_records_written += 1
-
+        
+        # Log progress
+        if self.total_records_written % 10 == 0:
+            self.logger.info(f"Progress: {self.total_records_written} records written")
     
     def _serialize_record(self, record: Any, generator: Any = None) -> Union[str, bytes]:
         """Serialize record based on format"""
@@ -236,11 +273,11 @@ class RollingFileWriter:
             # Binary format with record separator for error recovery
             if generator and hasattr(generator, 'pack_record_enhanced'):
                 binary_data = generator.pack_record_enhanced(record)
-                return binary_data + b'\n'  # הוסף newline אחרי כל רשומה
+                return binary_data  # הוסף newline אחרי כל רשומה
             else:
                 # Fallback binary serialization
                 fallback_data = self._simple_binary_serialize(record)
-                return fallback_data + b'\n'  # הוסף newline גם לfallback
+                return fallback_data 
         
         elif self.format == 'influx':
             # InfluxDB Line Protocol
@@ -369,19 +406,43 @@ class RollingFileWriter:
         if self.current_file:
             self.current_file.flush()
 
-    def close(self):
-        """Close the writer and any open files"""
-        if self.current_file:
-            # Make sure to flush before closing
-            self.flush()
-            self._close_current_file()
+    # def close(self):
+    #     """Close the writer and any open files"""
+    #     if self.current_file:
+    #         # Make sure to flush before closing
+    #         self.flush()
+    #         self._close_current_file()
         
-        self.logger.info(
-            f"Writer closed: {self.file_count} files, "
-            f"{self.total_records_written:,} records, "
-            f"{self.total_bytes_written:,} bytes total"
-        )
-
+    #     self.logger.info(
+    #         f"Writer closed: {self.file_count} files, "
+    #         f"{self.total_records_written:,} records, "
+    #         f"{self.total_bytes_written:,} bytes total"
+    #     )
+    def close(self):
+        """Close with verification"""
+        if self.current_file:
+            # Force final flush
+            self.flush()
+            
+            # Get file position before closing
+            file_pos = self.current_file.tell() if hasattr(self.current_file, 'tell') else 0
+            
+            self._close_current_file()
+            
+            # Verify final size
+            if hasattr(self, 'current_filename'):
+                actual_size = os.path.getsize(self.current_filename)
+                expected_size = self.total_records_written * 49  # 48 + newline
+                
+                self.logger.info(f"Final verification:")
+                self.logger.info(f"  Records: {self.total_records_written}")
+                self.logger.info(f"  Expected size: {expected_size} bytes")
+                self.logger.info(f"  Actual size: {actual_size} bytes")
+                
+                if actual_size != expected_size:
+                    self.logger.error(f"SIZE MISMATCH: {actual_size - expected_size} bytes difference!")
+        
+        self.logger.info(f"Writer closed: {self.file_count} files, {self.total_records_written:,} records")
     def get_stats(self) -> dict:
         """Get current writer statistics"""
         return {

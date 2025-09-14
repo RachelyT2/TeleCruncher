@@ -1,5 +1,5 @@
 import pytest
-from telemetry import encode_packet
+from src.telemetry import encode_packet
 
 def test_ascii_id_with_padding_raises():
     fields = {

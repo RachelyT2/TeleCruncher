@@ -6,6 +6,4 @@ dotenv
 influxdb-client
 google-crc32c
 influxdb3-python
-
-
-
+locust

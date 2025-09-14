@@ -50,6 +50,9 @@ class InfluxLoggingHandler(logging.Handler):
         self.flush_interval_sec = max(0.05, float(flush_interval_sec))
 
         self.client: InfluxDBClient3 | None = None
+        if self.client:
+            self.write_api = self.client  # מאפשר לטסטים ישנים להשתמש ב-write_api.write
+
         self._buf: Deque[Point] = deque()
         self._lock = threading.Lock()
         self._stop = threading.Event()
