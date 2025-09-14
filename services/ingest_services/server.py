@@ -35,10 +35,10 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                     logger.warning(f"Invalid packet: {result.error}")
                     continue
 
-                record = convert(source_schema_path = None, target_schema_path = None,data=result.data)
+                record,table_name = convert(source_schema_path = None, target_schema_path = None,data=result.data)
 
                 try:
-                    self.db.write("tele", record)
+                    self.db.write("telemetry", record)
                     received_count += 1
                 except Exception as db_err:
                     logger.error(f"Failed to write to DB: {db_err}")
