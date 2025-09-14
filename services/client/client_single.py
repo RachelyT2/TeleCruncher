@@ -9,7 +9,7 @@ from src.telemetry.schema import get_record_size_from_schema
 from src.telemetry.schema import get_record_size_from_schema
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
-from .config import GRPC_SERVER, SAMPLES_DIR, SCHEMA_PATH
+from services.client.config import GRPC_SERVER, SAMPLES_DIR, SCHEMA_PATH
 
 
 async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
