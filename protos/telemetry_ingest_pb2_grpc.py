@@ -26,7 +26,8 @@ if _version_not_supported:
 
 
 class TelemetryIngestStub(object):
-    """Service definition"""
+    """Service definition
+    """
 
     def __init__(self, channel):
         """Constructor.
