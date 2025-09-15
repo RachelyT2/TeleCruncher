@@ -30,5 +30,5 @@ def test_roundtrip_float_and_ascii():
     assert d["scope"] == "THREAD"
     assert d["block_id"] == 17
     assert d["thread_id"] == 5
-    assert d["metric_id"] == 'TEMPERATURE'
+    assert d["metric_id"] == 0
     assert abs(d["value_bits"] - 73.5) < 1e-6

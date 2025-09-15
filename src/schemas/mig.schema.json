@@ -1,20 +1,13 @@
 {
   "schema_name": "gpu_mig_telemetry_v1",
   "endianness": "little",
-  "total_bits": 336,
+  "total_bits": 384,
   "validation": {
     "crc32c": {
       "algorithm": "crc32c",
       "range_bits": "0-319",
       "field": "crc32c"
     }
-  },
-  "schema_id": {
-    "type": "uint8",
-    "bits": 8,
-    "pos": "0-7",
-    "const": 3,
-    "desc": "Schema identifier"
   },
   "schema_version": {
     "type": "uint8",
@@ -50,7 +43,7 @@
   "gpu_i_profile": {
     "type": "enum",
     "bits": 16,
-    "pos": "176-191",
+    "pos": "304-319",
     "values": [
       "1g.5gb",
       "2g.10gb",
@@ -63,8 +56,8 @@
   "gpu_i_id": {
     "type": "uint8",
     "bits": 8,
-    "pos": "192-199",
-    "interpret": {
+    "pos": "320-327",
+        "interpret": {
       "depends_on": "gpu_i_profile"
     },
     "desc": "GPU Instance ID"
@@ -72,7 +65,7 @@
   "metric_id": {
     "type": "enum",
     "bits": 16,
-    "pos": "200-215",
+    "pos": "392-407",
     "values": [
       "GPU_UTILIZATION",
       "MEMORY_UTILIZATION",
@@ -87,13 +80,13 @@
   "value_type": {
     "type": "enum",
     "bits": 8,
-    "pos": "216-223",
+    "pos": "408-415",
     "values": ["FLOAT32", "UINT64", "INT64", "BOOL"]
   },
   "value_bits": {
     "type": "uint64",
     "bits": 64,
-    "pos": "224-287",
+    "pos": "416-479",
         "interpret": {
       "depends_on": "value_type"
     },
@@ -102,7 +95,7 @@
   "unit_code": {
     "type": "enum",
     "bits": 8,
-    "pos": "288-295",
+    "pos": "480-487",
     "interpret": {
       "depends_on": "value_type"
     },
@@ -111,7 +104,7 @@
   "scale_1eN": {
     "type": "int8",
     "bits": 8,
-    "pos": "296-303",
+    "pos": "488-495",
     "desc": "Decimal scale 10^N (e.g., -3=milli)",
     "min": -9,
     "max": 9
@@ -119,7 +112,7 @@
   "crc32c": {
     "type": "uint32",
     "bits": 32,
-    "pos": "304-335",
+    "pos": "496-527",
     "desc": "CRC-32C over bits 0..495, stored little-endian"
   }
 }
