@@ -13,6 +13,7 @@ SCHEMA_ROUTES = {
     }
 }
 
+
 SCHEMA_METADATA = {
     1: {
         "tags": ["device_id_ascii","gpu_index", "scope","block_id","thread_id","metric_id",],
