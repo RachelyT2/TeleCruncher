@@ -3,10 +3,14 @@ import os
 import sys
 from time import sleep
 from dotenv import load_dotenv
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from src.telemetry.schema_loader import SCHEMA_METADATA
+from src.utils.decorators import log_latency
 from influxdb_client_3 import InfluxDBClient3, Point
 from src.utils.logging_config import setup_logging
 from src.telemetry.Split_tags_and_fields import SplitTagsAndFields
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, "..", "..", "configs", ".env")
 ENV_PATH = os.path.normpath(ENV_PATH)
@@ -15,22 +19,28 @@ load_dotenv(dotenv_path=ENV_PATH)
 logger = setup_logging()
 
 class InfluxWriter:
-
     def __init__(self, schema_path=None, batch_size=500, max_retries=3):
+        # Load environment variables
         self.host = os.getenv("INFLUXDB_HOST", "")
         self.token = os.getenv("INFLUXDB_TOKEN", "")
         self.database = os.getenv("INFLUXDB_DATABASE", "")
+
         self.batch_size = batch_size
         self.max_retries = max_retries
+        self.db = self._init_db()
+        self.schema = self._load_schema(schema_path)
+        self._buffer = []
 
-        # Initialize client
-        self.client = InfluxDBClient3(
+    def _init_db(self):
+        """Initialize InfluxDB client using environment variables."""
+        return InfluxDBClient3(
             host=self.host,
             token=self.token,
             database=self.database,
         )
 
-        # Load schema
+    def _load_schema(self, schema_path):
+        """Load schema definition from JSON file."""
         if schema_path is None:
             schema_path = os.path.join(BASE_DIR, "..", "schemas", "telemetry.schema.json")
         schema_path = os.path.normpath(schema_path)
@@ -40,43 +50,49 @@ class InfluxWriter:
             raise FileNotFoundError(schema_path)
 
         with open(schema_path, "r") as f:
-            self.schema = json.load(f)
+            return json.load(f)
 
-        # Internal buffer for batching
-        self._buffer = []
-
-    def write(self, measurement: str, data: dict):
-        """
-        Add a point to the buffer and flush if batch is full OR if few records only.
-        """
+    @log_latency
+    def write(self, measurement: str, data: dict,schema_id: int = None):
         if not isinstance(data, dict):
             logger.warning("Invalid data type, expected dict.")
             return
 
-        tags, fields = SplitTagsAndFields.split_tags_and_fields(data, self.schema)
-        point = Point(measurement)
-        for k, v in tags.items():
-            point.tag(k, v)
-        for k, v in fields.items():
-            if v is not None:
-                point.field(k, v)
+        schema_meta = None
+        if schema_id is not None:
+            schema_meta = SCHEMA_METADATA.get(schema_id)
+            if schema_meta is None:
+                logger.debug(f"No SCHEMA_METADATA found for schema_id={schema_id}; falling back to schema-based classification.")
 
+        tags, fields, timestamp = SplitTagsAndFields.split_tags_and_fields(data, self.schema,schema_meta)
+        point = self._build_point(measurement, tags, fields, timestamp)
         self._buffer.append(point)
 
-        # Flush if reached batch size
         if len(self._buffer) >= self.batch_size:
-            self._flush()
+            self._write_buffer_to_db()
 
-    def _flush(self):
-        """
-        Flush current buffer with retries.
-        """
+    def _build_point(self, measurement, tags, fields, timestamp):
+        point = Point(measurement)
+
+        for k, v in tags.items():
+            point.tag(k, v)
+
+        for k, v in fields.items():
+            point.field(k, v)
+
+        if timestamp:
+            point.time(timestamp, write_precision="ns")
+
+        return point
+
+    @log_latency
+    def _write_buffer_to_db(self):
         if not self._buffer:
             return
 
         for attempt in range(1, self.max_retries + 1):
             try:
-                self.client.write(record=self._buffer)
+                self.db.write(record=self._buffer)
                 logger.info(f"✅ Wrote {len(self._buffer)} points to InfluxDB")
                 self._buffer.clear()
                 return
@@ -88,9 +104,6 @@ class InfluxWriter:
         self._buffer.clear()
 
     def flush_remaining(self):
-        """
-        Flush any remaining points in the buffer.
-        """
         if self._buffer:
             logger.info(f"🔄 Flushing remaining {len(self._buffer)} points to InfluxDB")
-            self._flush()
+            self._write_buffer_to_db()
