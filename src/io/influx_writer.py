@@ -3,7 +3,9 @@ import os
 import sys
 from time import sleep
 from dotenv import load_dotenv
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from src.telemetry.schema_loader import SCHEMA_METADATA
 from src.utils.decorators import log_latency
 from influxdb_client_3 import InfluxDBClient3, Point
 from src.utils.logging_config import setup_logging
@@ -51,12 +53,18 @@ class InfluxWriter:
             return json.load(f)
 
     @log_latency
-    def write(self, measurement: str, data: dict):
+    def write(self, measurement: str, data: dict,schema_id: int = None):
         if not isinstance(data, dict):
             logger.warning("Invalid data type, expected dict.")
             return
 
-        tags, fields, timestamp = SplitTagsAndFields.split_tags_and_fields(data, self.schema)
+        schema_meta = None
+        if schema_id is not None:
+            schema_meta = SCHEMA_METADATA.get(schema_id)
+            if schema_meta is None:
+                logger.debug(f"No SCHEMA_METADATA found for schema_id={schema_id}; falling back to schema-based classification.")
+
+        tags, fields, timestamp = SplitTagsAndFields.split_tags_and_fields(data, self.schema,schema_meta)
         point = self._build_point(measurement, tags, fields, timestamp)
         self._buffer.append(point)
 

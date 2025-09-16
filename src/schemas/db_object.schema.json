@@ -1,5 +1,6 @@
 {
   "schema_name": "gpu_telemetry_flat_v1",
+
   "device_id_ascii": {
     "type": "bytes",
     "desc": "8 ASCII chars device id"

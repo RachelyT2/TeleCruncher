@@ -1,0 +1,60 @@
+{
+    "schema_name": "gpu_cache_telemetry_v1",
+    
+    "device_id_ascii": {
+      "type": "bytes",
+      "desc": "8 ASCII chars device id"
+    },
+    "gpu_index": {
+      "type": "uint8",
+      "desc": "GPU index in host (0..N-1)",
+      "min": 0,
+      "max": 15
+    },
+    "seq_no": {
+      "type": "uint32",
+      "desc": "Monotonic packet sequence"
+    },
+    "timestamp_ns": {
+      "type": "uint64",
+      "desc": "Unix time nanoseconds"
+    },
+    "scope": {
+      "type": "enum",
+      "values": ["DEVICE", "SM", "BLOCK"],
+      "desc": "Measurement scope"
+    },
+    "l1_hits": {
+      "type": "uint64",
+      "desc": "Number of L1 cache hits"
+    },
+    "l1_misses": {
+      "type": "uint64",
+      "desc": "Number of L1 cache misses"
+    },
+    "l1_evictions": {
+      "type": "uint64",
+      "desc": "Number of L1 evictions"
+    },
+    "l1_bytes": {
+      "type": "uint64",
+      "desc": "Total bytes serviced by L1 cache"
+    },
+    "l2_hits": {
+      "type": "uint64",
+      "desc": "Number of L2 cache hits"
+    },
+    "l2_misses": {
+      "type": "uint64",
+      "desc": "Number of L2 cache misses"
+    },
+    "l2_evictions": {
+      "type": "uint64",
+      "desc": "Number of L2 evictions"
+    },
+    "l2_bytes": {
+      "type": "uint64",
+      "desc": "Total bytes serviced by L2 cache"
+    }
+  }
+  
