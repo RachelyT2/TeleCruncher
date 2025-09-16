@@ -1,4 +1,3 @@
-# setup.py
 """
 Setup configuration for telemetry_generator package
 """
