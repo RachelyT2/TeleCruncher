@@ -60,6 +60,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 try:
                     self.db.write(table_name, record, schema_id=schema_id)
                     received_count += 1
+
                 except Exception as db_err:
                     logger.error(f"Failed to write to DB: {db_err}")
 
