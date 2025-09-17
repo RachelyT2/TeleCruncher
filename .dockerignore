@@ -1,0 +1,30 @@
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+
+# --- Node / misc  ---
+node_modules/
+
+# --- VCS ---
+.git
+.gitignore
+
+# --- OS/IDE ---
+.DS_Store
+.idea/
+.vscode/
+
+# --- Data & artifacts  ---
+*.csv
+*.bin
+*.parquet
+logs/
+data/
+
+# --- Env secrets ---
+.env
