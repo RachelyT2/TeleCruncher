@@ -17,6 +17,7 @@ def log_latency(func):
         finally:
             end_time = time.perf_counter()  # End timer
             latency_ms = (end_time - start_time) * 1000
-            logger.info(f"[{func.__name__}] executed in {latency_ms:.2f} ms")
+            logger.info(f"[{func.__name__}] executed in {latency_ms:.2f} ms",
+                        stacklevel=2)
             
     return wrapper

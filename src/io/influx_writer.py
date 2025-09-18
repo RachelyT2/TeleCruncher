@@ -5,7 +5,7 @@ from time import sleep
 from dotenv import load_dotenv
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-# from src.telemetry.schema_loader import SCHEMA_METADATA
+from src.telemetry.schema_loader import SCHEMA_METADATA
 from src.utils.decorators import log_latency
 from influxdb_client_3 import InfluxDBClient3, Point
 from src.utils.logging_config import setup_logging
@@ -64,7 +64,7 @@ class InfluxWriter:
             if schema_meta is None:
                 logger.debug(f"No SCHEMA_METADATA found for schema_id={schema_id}; falling back to schema-based classification.")
 
-        tags, fields, timestamp = SplitTagsAndFields.split_tags_and_fields(data, self.schema)
+        tags, fields, timestamp = SplitTagsAndFields.split_tags_and_fields(data, self.schema,schema_meta)
         point = self._build_point(measurement, tags, fields, timestamp)
         self._buffer.append(point)
 
@@ -85,25 +85,31 @@ class InfluxWriter:
 
         return point
 
-    @log_latency
+    # @log_latency
     def _write_buffer_to_db(self):
         if not self._buffer:
             return
 
         for attempt in range(1, self.max_retries + 1):
             try:
-                self.db.write(record=self._buffer)
-                logger.info(f"✅ Wrote {len(self._buffer)} points to InfluxDB")
+                # self.db.write(record=self._buffer)
+                self._only_write_buffer_to_db(self._buffer)
+                logger.info(f"Wrote {len(self._buffer)} points to InfluxDB")
                 self._buffer.clear()
                 return
             except Exception as e:
                 logger.warning(f"Write attempt {attempt} failed: {e}")
                 sleep(0.1 * attempt)
 
-        logger.error(f"❌ Failed to write batch after {self.max_retries} retries.")
+        logger.error(f"Failed to write batch after {self.max_retries} retries.")
         self._buffer.clear()
+
+    @log_latency
+    def _only_write_buffer_to_db(self, buffer):
+        self.db.write(record=buffer)
+
 
     def flush_remaining(self):
         if self._buffer:
-            logger.info(f"🔄 Flushing remaining {len(self._buffer)} points to InfluxDB")
+            logger.info(f"Flushing remaining {len(self._buffer)} points to InfluxDB")
             self._write_buffer_to_db()

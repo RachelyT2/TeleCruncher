@@ -4,7 +4,6 @@ import sys
 import asyncio
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..","..")))
-from src.telemetry.schema import get_record_size_from_schema
 from multiprocessing import Pool, cpu_count
 from src.utils.decorators import log_latency
 import protos.telemetry_ingest_pb2 as pb2
@@ -30,7 +29,7 @@ async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
                     yield pb2.TelemetryChunk(payload=line)
             print(f"➡️ [{os.path.basename(file_path)}] Sent {sent} chunks")
 
-        record_size = get_record_size_from_schema(SCHEMA_PATH)
+        record_size = 44
         async def request_iterator():
             sent = 0
             with open(file_path, "rb") as f:
@@ -58,9 +57,6 @@ def run_file_process(file_path: str):
 
 @log_latency
 def run_client_8proc_pool(max_workers: int = 8):
-    """
-    Sends all .bin files using up to `max_workers` parallel processes.
-    """
     files = [os.path.join(SAMPLES_DIR, f) for f in os.listdir(SAMPLES_DIR) if f.endswith(".bin")]
 
     if not files:
@@ -75,7 +71,6 @@ def run_client_8proc_pool(max_workers: int = 8):
         pool.map(run_file_process, files)
 
     print("✅ All files processed successfully!")
-
 
 if __name__ == "__main__":
     run_client_8proc_pool()
