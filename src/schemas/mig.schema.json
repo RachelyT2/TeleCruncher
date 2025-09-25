@@ -1,7 +1,7 @@
 {
   "schema_name": "gpu_mig_telemetry_v1",
   "endianness": "little",
-  "total_bits": 384,
+  "total_bits": 336,
   "validation": {
     "crc32c": {
       "algorithm": "crc32c",
@@ -9,13 +9,13 @@
       "field": "crc32c"
     }
   },
-  "schema_version": {
-    "type": "uint8",
-    "bits": 8,
-    "pos": "0-7",
-    "min": 0,
-    "desc": "Schema version"
-  },
+  "schema_id": {
+        "type": "uint8",
+        "bits": 8,
+        "pos": "0-7",
+        "const": 3,
+        "desc": "Schema identifier (2 = cache telemetry)"
+      },
   "device_id_ascii": {
     "type": "bytes",
     "bits": 64,
@@ -43,7 +43,7 @@
   "gpu_i_profile": {
     "type": "enum",
     "bits": 16,
-    "pos": "304-319",
+    "pos": "176-191",
     "values": [
       "1g.5gb",
       "2g.10gb",
@@ -56,16 +56,18 @@
   "gpu_i_id": {
     "type": "uint8",
     "bits": 8,
-    "pos": "320-327",
+    "pos": "192-199",
         "interpret": {
       "depends_on": "gpu_i_profile"
     },
-    "desc": "GPU Instance ID"
+    "desc": "GPU Instance ID",
+    "min": 0,
+    "max": 7
   },
   "metric_id": {
     "type": "enum",
     "bits": 16,
-    "pos": "392-407",
+    "pos": "200-215",
     "values": [
       "GPU_UTILIZATION",
       "MEMORY_UTILIZATION",
@@ -80,13 +82,13 @@
   "value_type": {
     "type": "enum",
     "bits": 8,
-    "pos": "408-415",
+    "pos": "216-223",
     "values": ["FLOAT32", "UINT64", "INT64", "BOOL"]
   },
   "value_bits": {
     "type": "uint64",
     "bits": 64,
-    "pos": "416-479",
+    "pos": "224-287",
         "interpret": {
       "depends_on": "value_type"
     },
@@ -95,7 +97,7 @@
   "unit_code": {
     "type": "enum",
     "bits": 8,
-    "pos": "480-487",
+    "pos": "288-295",
     "interpret": {
       "depends_on": "value_type"
     },
@@ -104,7 +106,7 @@
   "scale_1eN": {
     "type": "int8",
     "bits": 8,
-    "pos": "488-495",
+    "pos": "296-303",
     "desc": "Decimal scale 10^N (e.g., -3=milli)",
     "min": -9,
     "max": 9
@@ -112,7 +114,7 @@
   "crc32c": {
     "type": "uint32",
     "bits": 32,
-    "pos": "496-527",
+    "pos": "304-335",
     "desc": "CRC-32C over bits 0..495, stored little-endian"
   }
 }
