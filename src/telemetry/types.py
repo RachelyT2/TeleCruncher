@@ -2,7 +2,7 @@ import json
 import os
 import struct
 import string
-from typing import Any, Dict
+from typing import Any, Dict, Union
 
 try:
     import dpnp as np
@@ -74,11 +74,14 @@ def read_int_signed(buf: bytes, pos: str, bits: int):
 
 def read_enum(buf: bytes, pos: str, bits: int, values) -> Any:
     idx = int(read_int(buf, pos, bits, signed=False))
-    return values[idx] if 0 <= idx < len(values) else f"UNKNOWN({idx})"
+    if not (0 <= idx < len(values)):
+        raise ValueError(f"Invalid enum index {idx} for field at pos {pos}")
+    return values[idx]
 
 
 def read_bytes_ascii(buf: bytes, pos: str, bits: int) -> str:
     b = read_bytes(buf, pos, bits)
+    
     s = b.decode("ascii", errors="replace")
     return "".join(ch if ch in string.printable and ch not in "\r\n\t\x0b\x0c" else "?" for ch in s)
 
@@ -138,14 +141,24 @@ def write_bytes_field(buf: bytearray, spec: Dict[str, Any], val: bytes | str):
     buf[s // 8 : s // 8 + ln] = byt
 
 
-def write_enum_field(buf: bytearray, spec: Dict[str, Any], val: str):
+def write_enum_field(buf: bytearray, spec: Dict[str, Any], val: Union[str, int]):
     bits = int(spec["bits"])
     s, e = parse_pos(spec["pos"])
     vals = spec.get("values", [])
-    matches = [v for v in vals if v.upper() == str(val).upper()]
-    if not matches:
-        raise ValueError(f"Unknown enum value '{val}' for field '{spec.get('name', '?')}'")
-    idx = vals.index(matches[0])
+
+    # if the user gave an index
+    if isinstance(val, int):
+        if 0 <= val < len(vals):
+            idx = val
+        else:
+            raise ValueError(f"Enum index {val} out of range for field '{spec.get('name', '?')}'")
+    else:
+        # if the user gave a string
+        matches = [v for v in vals if v.upper() == str(val).upper()]
+        if not matches:
+            raise ValueError(f"Unknown enum value '{val}' for field '{spec.get('name', '?')}'")
+        idx = vals.index(matches[0])
+
     set_bits_le(buf, s, e, idx)
 
 

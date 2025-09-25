@@ -1,10 +1,6 @@
 {
   "schema_name": "gpu_telemetry_flat_v1",
-  "schema_version": {
-    "type": "uint8",
-    "min": 0,
-    "desc": "Schema version"
-  },
+
   "device_id_ascii": {
     "type": "bytes",
     "desc": "8 ASCII chars device id"
@@ -48,17 +44,5 @@
   "value_bits": {
     "type": "uint64",
     "desc": "Raw value payload; parse by value_type (LE)"
-  },
-  "unit_code": {
-    "type": "uint8",
-    "desc": "Unit (e.g., C,W,%,MHz) via catalog",
-    "min": 0,
-    "max": 255
-  },
-  "scale_1eN": {
-    "type": "int8",
-    "desc": "Decimal scale 10^N (e.g., -3=milli)",
-    "min": -9,
-    "max": 9
   }
 }

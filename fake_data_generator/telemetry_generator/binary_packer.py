@@ -108,7 +108,6 @@ class BinaryRecordPacker:
                         value = 0  # default
             
             # Handle different types
-            # if field_type == "np.bytes_":
             if field_type == "bytes":
                 # Handle bytes/string
                 if isinstance(value, str):

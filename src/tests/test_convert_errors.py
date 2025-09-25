@@ -1,5 +1,5 @@
 import pytest
-from telemetry import convert
+from src.telemetry import convert
 
 import os
 
@@ -15,12 +15,12 @@ SAMPLE_DATA = {
 
 def test_file_not_found():
     """check that missing files are handled"""
-    converted = convert(source_schema_path="../schemas/nonexistent.json", target_schema_path=DB_OBJECT_SCHEMA, data=SAMPLE_DATA)
+    converted, _ = convert(source_schema_path="../schemas/nonexistent.json", target_schema_path=DB_OBJECT_SCHEMA, data=SAMPLE_DATA)
     assert converted == {}
 
 def test_invalid_json(tmp_path):
     """check that invalid JSON files are handled"""
     bad_file = tmp_path / "bad.json"
     bad_file.write_text("{invalid_json: }")
-    converted = convert(source_schema_path=str(bad_file), target_schema_path=DB_OBJECT_SCHEMA, data=SAMPLE_DATA)
+    converted, _ = convert(source_schema_path=str(bad_file), target_schema_path=DB_OBJECT_SCHEMA, data=SAMPLE_DATA)
     assert converted == {}

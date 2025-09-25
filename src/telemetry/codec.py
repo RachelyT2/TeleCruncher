@@ -4,7 +4,9 @@ import threading
 import logging
 import json
 
-from .schema import get_schema, parse_pos, _default_path, _default_schema_object_path, META_KEYS
+from src.telemetry.schema_loader import SCHEMA_ROUTES
+
+from .schema import get_schema, parse_pos, META_KEYS
 from .crc32c import crc32c
 from .types import read_generic, interpret_value_by_type, read_uint, write_generic
 from .bitops import set_bits_le
@@ -111,8 +113,8 @@ class TelemetryCodec:
 
         try:
             # Use default paths if not provided
-            source_schema_path = source_schema_path or _default_path()
-            target_schema_path = target_schema_path or _default_schema_object_path()
+            source_schema_path = source_schema_path
+            target_schema_path = target_schema_path
 
             # Load schemas
             source_schema = get_schema(source_schema_path, ("type", "bits", "pos"))
@@ -132,7 +134,9 @@ class TelemetryCodec:
             common_fields = source_fields & target_fields
             converted_data = {field: data[field] for field in common_fields if field in data}
 
-            return converted_data
+            table_name = target_schema.get("schema_name")
+
+            return converted_data, table_name
 
         except FileNotFoundError as e:
             logger.error(f"Schema file not found: {e}")
@@ -141,7 +145,7 @@ class TelemetryCodec:
         except Exception as e:
             logger.error(f"Unexpected error during conversion: {e}", exc_info=True)
 
-        return {}
+        return {}, None
 
     # ----- PUBLIC API -----
     def decode_packet(self, buf: bytes) -> DecodeResult:
@@ -161,7 +165,6 @@ class TelemetryCodec:
                 return DecodeResult(False, {}, err)
 
             ctx: Dict[str, Any] = {}
-
             # Pass 1: Raw reading
             with self._lock:
                 fields = list(self._sorted_fields)
@@ -193,6 +196,28 @@ class TelemetryCodec:
         except Exception as ex:
             logger.exception("Error decoding telemetry buffer")
             return DecodeResult(False, {}, f"Exception: {ex}")
+        
+    def decode_packet_with_schema_id(self, buf: bytes) -> DecodeResult:
+
+        if len(buf) < 1:
+            return DecodeResult(False, {}, "Buffer too short to read schema_id")
+    
+
+        schema_id = read_uint(buf, "0-7", 8)
+        schema = SCHEMA_ROUTES.get(schema_id)
+
+        if not schema:
+            return DecodeResult(False, {}, f"Unknown schema_id: {schema_id}")
+
+        temp_codec = TelemetryCodec(schema["source_schema_path"])
+        #result = temp_codec.decode_packet(buf[1:])
+        result = temp_codec.decode_packet(buf)
+
+        if result.ok:
+            result.data["_schema_id"] = schema_id
+
+        return result
+
 
     def encode_packet(self, fields: Dict[str, Any]) -> bytes:
         """

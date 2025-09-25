@@ -1,5 +1,5 @@
 import struct
-from telemetry import encode_packet, decode_packet
+from src.telemetry import encode_packet, decode_packet
 
 def test_roundtrip_float_and_ascii():
     fields = {
@@ -11,12 +11,12 @@ def test_roundtrip_float_and_ascii():
         "scope": "THREAD",
         "block_id": 17,
         "thread_id": 5,
-        "metric_id": 42,
+        "metric_id": 0,  # valid enum index
         "value_type": "FLOAT32",
         "value_bits": int.from_bytes(struct.pack("<f", 73.5), "little"),
         "unit_code": 1,
         "scale_1eN": 0,
-        "crc32c": 0,  
+        "crc32c": 0,
     }
 
     pkt = encode_packet(fields)
@@ -30,5 +30,5 @@ def test_roundtrip_float_and_ascii():
     assert d["scope"] == "THREAD"
     assert d["block_id"] == 17
     assert d["thread_id"] == 5
-    assert d["metric_id"] == 42
-    assert abs(d["value_bits"] - 73.5) < 1e-6  
+    assert d["metric_id"] == 0
+    assert abs(d["value_bits"] - 73.5) < 1e-6

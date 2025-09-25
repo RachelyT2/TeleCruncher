@@ -2,37 +2,30 @@ import sys
 import os
 import asyncio
 import grpc
-import uuid
-import logging
+
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
-from src.telemetry import decode_packet
+
+from src.telemetry import convert, decode_packet
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
 from src.io.influx_writer import InfluxWriter
-
-def setup_logging():
-    logger = logging.getLogger()
-    if logger.handlers:  
-        return logger
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s"
-    )
-    return logger
+from src.utils.logging_config import setup_logging
+from src.telemetry.codec import TelemetryCodec
+from src.telemetry.schema_loader import SCHEMA_ROUTES
 
 logger = setup_logging()
 
+
 class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
     def __init__(self, schema_path: str = None):
-        self.id = uuid.uuid4()
-
-        self.schema_path = schema_path or os.path.join(BASE_DIR, "src", "schemas", "telemetry.schema.json")
+        self.schema_path = schema_path or os.path.join(
+            BASE_DIR, "src", "schemas", "telemetry.schema.json"
+        )
         self.db = InfluxWriter()
-
+        self.codec = TelemetryCodec(schema_path=self.schema_path)
 
     async def IngestStream(self, request_iterator, context):
- 
         received_count = 0
 
         try:
@@ -41,17 +34,33 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 if not payload:
                     continue
 
-                result = decode_packet(payload, schema_path=self.schema_path)
+                logger.info("📥 Telemetry data received")
+                result = self.codec.decode_packet_with_schema_id(payload)
+
                 if not result.ok:
                     logger.warning(f"Invalid packet: {result.error}")
                     continue
 
-                record = result.data
+                schema_id = result.data.get("_schema_id")
+                route = SCHEMA_ROUTES.get(schema_id)
+
+                if not route:
+                    logger.error(f"❌ No route found for schema_id={schema_id}")
+                    continue
+
+                data_to_convert = result.data.copy()
+                data_to_convert.pop("_schema_id", None)
+
+                record, table_name = convert(
+                    source_schema_path=route["source_schema_path"],
+                    target_schema_path=route["target_schema_path"],
+                    data=data_to_convert,
+                )
 
                 try:
-                    self.db.write("telemetry", record)
+                    self.db.write(table_name, record, schema_id=schema_id)
                     received_count += 1
-                    logger.info(f"🚀 Received count: {received_count}")
+
                 except Exception as db_err:
                     logger.error(f"Failed to write to DB: {db_err}")
 
@@ -71,7 +80,9 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
 
 async def serve(schema_path: str = None):
     server = grpc.aio.server()
-    pb2_grpc.add_TelemetryIngestServicer_to_server(TelemetryIngestServicer(schema_path), server)
+    pb2_grpc.add_TelemetryIngestServicer_to_server(
+        TelemetryIngestServicer(schema_path), server
+    )
 
     listen_addr = "[::]:50051"
     server.add_insecure_port(listen_addr)

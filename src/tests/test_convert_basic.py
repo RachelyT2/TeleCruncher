@@ -1,5 +1,5 @@
 import pytest
-from telemetry import convert
+from src.telemetry import convert
 
 import os
 
@@ -23,14 +23,14 @@ SAMPLE_DATA = {
 
 def test_convert_full_fields():
     """check conversion with all fields present"""
-    converted = convert(source_schema_path=TELEMETRY_SCHEMA, target_schema_path=DB_OBJECT_SCHEMA, data=SAMPLE_DATA)
+    converted, _ = convert(source_schema_path=TELEMETRY_SCHEMA, target_schema_path=DB_OBJECT_SCHEMA, data=SAMPLE_DATA)
     assert len(converted) > 0
     for key in converted:
         assert key in SAMPLE_DATA
 
 def test_convert_empty_data():
     """check conversion with empty data"""
-    converted = convert(source_schema_path=TELEMETRY_SCHEMA, target_schema_path=DB_OBJECT_SCHEMA, data={})
+    converted, _ = convert(source_schema_path=TELEMETRY_SCHEMA, target_schema_path=DB_OBJECT_SCHEMA, data={})
     assert converted == {}
 
 def test_convert_extra_fields():
