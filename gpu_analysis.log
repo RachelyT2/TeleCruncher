@@ -108,3 +108,70 @@
     The 'offsetgroup' property is a string and must be specified as:
       - A string
       - A number that will be converted to a string
+2025-09-10 10:02:53,520 - INFO - NumExpr defaulting to 8 threads.
+2025-09-10 10:03:09,409 - INFO -    Duration: 4.0 hours
+2025-09-10 10:03:09,410 - INFO -    Data points: 240
+2025-09-10 10:03:09,410 - INFO -    Devices: 3
+2025-09-10 10:03:09,411 - INFO -    Total series: 36
+2025-09-10 10:03:09,937 - INFO -    Time range: 2025-09-10 06:03:09.378170 to 2025-09-10 10:02:09.378170
+2025-09-10 10:03:09,939 - INFO -    Devices: 3
+2025-09-10 10:03:09,941 - INFO -    Metrics: 6
+2025-09-10 10:03:09,944 - INFO -    CRC failures: 45 (0.52%)
+2025-09-10 10:03:10,061 - INFO -    Source: synthetic
+2025-09-10 10:03:10,062 - INFO -    Records: 8,640
+2025-09-10 10:03:10,062 - INFO -    Devices: 3
+2025-09-10 10:03:10,063 - INFO -    Time span: 4.0 hours
+2025-09-10 10:03:20,898 - WARNING - Could not create anomaly score distribution: index 2 is out of bounds for axis 0 with size 2
+2025-09-10 10:03:21,338 - WARNING - Error creating some dashboard components: 
+    Invalid value of type 'numpy.int64' received for the 'offsetgroup' property of bar
+        Received value: 0
+
+    The 'offsetgroup' property is a string and must be specified as:
+      - A string
+      - A number that will be converted to a string
+2025-09-10 10:18:51,596 - INFO - NumExpr defaulting to 8 threads.
+2025-09-10 10:18:58,494 - INFO -    Duration: 4.0 hours
+2025-09-10 10:18:58,494 - INFO -    Data points: 240
+2025-09-10 10:18:58,495 - INFO -    Devices: 3
+2025-09-10 10:18:58,496 - INFO -    Total series: 36
+2025-09-10 10:18:58,959 - INFO -    Time range: 2025-09-10 06:18:58.463098 to 2025-09-10 10:17:58.463098
+2025-09-10 10:18:58,961 - INFO -    Devices: 3
+2025-09-10 10:18:58,963 - INFO -    Metrics: 6
+2025-09-10 10:18:58,976 - INFO -    CRC failures: 45 (0.52%)
+2025-09-10 10:18:59,066 - INFO -    Source: synthetic
+2025-09-10 10:18:59,067 - INFO -    Records: 8,640
+2025-09-10 10:18:59,067 - INFO -    Devices: 3
+2025-09-10 10:18:59,070 - INFO -    Time span: 4.0 hours
+2025-09-10 10:18:59,283 - ERROR - [error] Timing analysis failed: float division by zero
+2025-09-10 10:18:59,312 - INFO - [INFO] Running correlation analysis...
+2025-09-10 10:19:01,367 - WARNING - Could not create anomaly score distribution: index 2 is out of bounds for axis 0 with size 2
+2025-09-10 10:19:01,757 - WARNING - Error creating some dashboard components: 
+    Invalid value of type 'numpy.int64' received for the 'offsetgroup' property of bar
+        Received value: 0
+
+    The 'offsetgroup' property is a string and must be specified as:
+      - A string
+      - A number that will be converted to a string
+2025-09-10 10:39:33,441 - INFO - NumExpr defaulting to 8 threads.
+2025-09-10 10:39:41,323 - INFO -    Duration: 4.0 hours
+2025-09-10 10:39:41,323 - INFO -    Data points: 240
+2025-09-10 10:39:41,323 - INFO -    Devices: 3
+2025-09-10 10:39:41,325 - INFO -    Total series: 36
+2025-09-10 10:39:42,067 - INFO -    Time range: 2025-09-10 06:39:41.285505 to 2025-09-10 10:38:41.285505
+2025-09-10 10:39:42,069 - INFO -    Devices: 3
+2025-09-10 10:39:42,072 - INFO -    Metrics: 6
+2025-09-10 10:39:42,075 - INFO -    CRC failures: 45 (0.52%)
+2025-09-10 10:39:42,229 - INFO -    Source: synthetic
+2025-09-10 10:39:42,230 - INFO -    Records: 8,640
+2025-09-10 10:39:42,231 - INFO -    Devices: 3
+2025-09-10 10:39:42,235 - INFO -    Time span: 4.0 hours
+2025-09-10 10:39:42,720 - ERROR - [error] Timing analysis failed: float division by zero
+2025-09-10 10:39:42,740 - INFO - [INFO] Running correlation analysis...
+2025-09-10 10:39:46,345 - WARNING - Could not create anomaly score distribution: index 2 is out of bounds for axis 0 with size 2
+2025-09-10 10:39:46,989 - WARNING - Error creating some dashboard components: 
+    Invalid value of type 'numpy.int64' received for the 'offsetgroup' property of bar
+        Received value: 0
+
+    The 'offsetgroup' property is a string and must be specified as:
+      - A string
+      - A number that will be converted to a string

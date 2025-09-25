@@ -34,8 +34,10 @@ from src.visualization.gpu_analysis.Core_Files.analyzers import (
     CorrelationAnalyzer, DataIntegrityAnalyzer, AnomalyDetector
 )
 from src.visualization.gpu_analysis.Core_Files.visualizers import StaticVisualizer, InteractiveVisualizer, ReportGenerator
-
+import os
+os.environ['PYTHONIOENCODING'] = 'utf-8'
 logger = logging.getLogger(__name__)
+os.makedirs('demo_results', exist_ok=True)
 
 class GPUAnalysisOrchestrator:
     """
@@ -267,13 +269,13 @@ class GPUAnalysisOrchestrator:
             return True
             
         except Exception as e:
-            logger.error(f"❌ Timing analysis failed: {e}")
+            logger.error(f"[error] Timing analysis failed: {e}")
             logger.debug(traceback.format_exc())
             return False
     
     def run_correlation_analysis(self) -> bool:
         """Run correlation analysis"""
-        logger.info("🔍 Running correlation analysis...")
+        logger.info("[INFO] Running correlation analysis...")
         
         try:
             analyzer = CorrelationAnalyzer(self.data, self.config.analysis)

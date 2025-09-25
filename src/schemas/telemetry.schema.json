@@ -1,7 +1,7 @@
 {
   "schema_name": "gpu_telemetry_flat_v1",
   "endianness": "little",
-  "total_bits": 384,
+  "total_bits": 352,
   "validation": {
     "crc32c": {
       "algorithm": "crc32c",
@@ -9,59 +9,76 @@
       "field": "crc32c"
     }
   },
-  "schema_version": {
+
+  "schema_id": {
     "type": "uint8",
     "bits": 8,
     "pos": "0-7",
-    "min": 0,
-    "desc": "Schema version"
+    "const": 5,
+    "desc": "Schema identifier"
   },
+
   "device_id_ascii": {
     "type": "bytes",
     "bits": 64,
     "pos": "8-71",
     "desc": "8 ASCII chars device id"
   },
+
   "gpu_index": {
     "type": "uint8",
     "bits": 8,
     "pos": "72-79",
-    "desc": "GPU index in host (0..N-1)"
+    "min": 0,
+    "max": 15,
+    "desc": "GPU index in host (0..15)"
   },
+
   "seq_no": {
     "type": "uint32",
     "bits": 32,
     "pos": "80-111",
     "desc": "Monotonic packet sequence"
   },
+
   "timestamp_ns": {
     "type": "uint64",
     "bits": 64,
     "pos": "112-175",
     "desc": "Unix time nanoseconds"
   },
+
   "scope": {
     "type": "enum",
     "bits": 8,
     "pos": "176-183",
-    "values": [
-      "DEVICE",
-      "BLOCK",
-      "THREAD"
-    ]
+    "values": ["DEVICE", "BLOCK", "THREAD"]
   },
+
   "block_id": {
     "type": "uint16",
     "bits": 16,
     "pos": "184-199",
-    "desc": "CTA/Block id (0xFFFF if N/A)"
+    "desc": "CTA/Block id (0xFFFF if N/A)",
+    "na_value": 65535,
+    "na_conditions": {
+      "field": "scope",
+      "values": [0]
+    }
   },
+
   "thread_id": {
     "type": "uint16",
     "bits": 16,
     "pos": "200-215",
-    "desc": "Thread/lane id (0xFFFF if N/A)"
+    "desc": "Thread/lane id (0xFFFF if N/A)",
+    "na_value": 65535,
+    "na_conditions": {
+      "field": "scope",
+      "values": [0, 1]
+    }
   },
+
   "metric_id": {
     "type": "enum",
     "bits": 16,
@@ -75,17 +92,14 @@
     ],
     "desc": "Catalog id of metric"
   },
+
   "value_type": {
     "type": "enum",
     "bits": 8,
     "pos": "232-239",
-    "values": [
-      "FLOAT32",
-      "UINT64",
-      "INT64",
-      "BOOL"
-    ]
+    "values": ["FLOAT32", "UINT64", "INT64", "BOOL"]
   },
+
   "value_bits": {
     "type": "uint64",
     "bits": 64,
@@ -95,15 +109,18 @@
       "depends_on": "value_type"
     }
   },
+
   "unit_code": {
     "type": "enum",
     "bits": 8,
     "pos": "304-311",
-    "values": [
-      "C", "W", "%", "MHz", "GB"
-    ],
+    "values": ["C", "W", "%", "MHz", "GB"],
+    "interpret": {
+      "depends_on": "value_type"
+    },
     "desc": "Unit via catalog"
   },
+
   "scale_1eN": {
     "type": "int8",
     "bits": 8,
@@ -112,6 +129,7 @@
     "min": -9,
     "max": 9
   },
+
   "crc32c": {
     "type": "uint32",
     "bits": 32,
