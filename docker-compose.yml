@@ -13,46 +13,56 @@ services:
       - influxdb3-data:/var/lib/influxdb3
     restart: unless-stopped
 
+  influxdb-explorer:
+    image: influxdata/influxdb3-ui:latest
+    container_name: influxdb3-explorer
+    environment:
+      BACKEND_URL: http://influxdb:8181     # לא localhost
+    ports:
+      - "8030:80"
+    depends_on:
+      influxdb:
+        condition: service_started
+    restart: unless-stopped
+
   influx-init:
     image: curlimages/curl:8.10.1
     depends_on:
       influxdb:
         condition: service_started
     env_file:
-      - configs/.env
+      - configs/.env                       # טוקן, שם DB, וכו'
+    environment:
+      INFLUX_HOST: http://influxdb:8181    # דריסה בתוך הקונטיינר
+      INFLUX_DATABASE: ${INFLUX_DATABASE:-telecrunch}
+      INFLUX_TELEMETRY_TABLE: ${INFLUX_TELEMETRY_TABLE:-telemetry}
+      INFLUX_LOGGING_TABLE: ${INFLUX_LOGGING_TABLE:-logging}
     entrypoint: ["/bin/sh","-lc"]
     command: >
       set -e
-
-      until curl -sf "${INFLUX_HOST:-http://influxdb:8181}/health" >/dev/null; do
-        echo "waiting for InfluxDB on ${INFLUX_HOST:-http://influxdb:8181} ..."
+      echo "Waiting for InfluxDB health (with token)..."
+      until curl -sf -H "Authorization: Bearer ${INFLUX_TOKEN}" "${INFLUX_HOST}/health" >/dev/null; do
+        echo "waiting for InfluxDB on ${INFLUX_HOST} ..."
         sleep 1
       done
 
-      if [ -z "${INFLUX_TOKEN}" ]; then
-        echo "INFLUX_TOKEN missing - skipping DB/table creation."
-        exit 0
-      fi
-
-      echo "Creating database ${INFLUX_DATABASE:-telecrunch} ..."
-      curl -sf -X POST "${INFLUX_HOST:-http://influxdb:8181}/api/v3/configure/database" \
+      echo "Creating database ${INFLUX_DATABASE} ..."
+      curl -sf -X POST "${INFLUX_HOST}/api/v3/configure/database" \
         -H "Authorization: Bearer ${INFLUX_TOKEN}" \
         -H "Content-Type: application/json" \
-        -d "{\"db\":\"${INFLUX_DATABASE:-telecrunch}\"}" || true
+        -d "{\"db\":\"${INFLUX_DATABASE}\"}" || true
 
-      echo "Creating table ${INFLUX_TELEMETRY_TABLE:-telemetry} ..."
-      curl -sf -X POST "${INFLUX_HOST:-http://influxdb:8181}/api/v3/configure/table" \
+      echo "Creating table ${INFLUX_TELEMETRY_TABLE} ..."
+      curl -sf -X POST "${INFLUX_HOST}/api/v3/configure/table" \
         -H "Authorization: Bearer ${INFLUX_TOKEN}" \
         -H "Content-Type: application/json" \
-        -d "{\"db\":\"${INFLUX_DATABASE:-telecrunch}\",\"table\":\"${INFLUX_TELEMETRY_TABLE:-telemetry}\",\"tags\":[\"device_id\",\"gpu_index\",\"metric_id\",\"scope\",\"developer\"],\"fields\":[{\"name\":\"value\",\"type\":\"float64\"}]}" || true
+        -d "{\"db\":\"${INFLUX_DATABASE}\",\"table\":\"${INFLUX_TELEMETRY_TABLE}\",\"tags\":[\"device_id\",\"gpu_index\",\"metric_id\",\"scope\",\"developer\"],\"fields\":[{\"name\":\"value\",\"type\":\"float64\"}]}" || true
 
-      echo "Creating table ${INFLUX_LOGGING_TABLE:-logging} ..."
-      curl -sf -X POST "${INFLUX_HOST:-http://influxdb:8181}/api/v3/configure/table" \
+      echo "Creating table ${INFLUX_LOGGING_TABLE} ..."
+      curl -sf -X POST "${INFLUX_HOST}/api/v3/configure/table" \
         -H "Authorization: Bearer ${INFLUX_TOKEN}" \
         -H "Content-Type: application/json" \
-        -d "{\"db\":\"${INFLUX_DATABASE:-telecrunch}\",\"table\":\"${INFLUX_LOGGING_TABLE:-logging}\",\"tags\":[\"level\",\"logger\",\"func\",\"developer\"],\"fields\":[{\"name\":\"elapsed_ms\",\"type\":\"float64\"},{\"name\":\"message\",\"type\":\"string\"}]}" || true
-
-      echo "DB + tables ready."
+        -d "{\"db\":\"${INFLUX_DATABASE}\",\"table\":\"${INFLUX_LOGGING_TABLE}\",\"tags\":[\"level\",\"logger\",\"func\",\"developer\"],\"fields\":[{\"name\":\"elapsed_ms\",\"type\":\"float64\"},{\"name\":\"message\",\"type\":\"string\"}]}" || true
     restart: "no"
 
   app:
@@ -61,12 +71,17 @@ services:
       dockerfile: Dockerfile
     env_file:
       - configs/.env
+    environment:
+      INFLUX_HOST: http://influxdb:8181      # דריסה בתוך הקונטיינר
+      INFLUX_DATABASE: ${INFLUX_DATABASE:-telecrunch}
     depends_on:
       influxdb:
         condition: service_started
     ports:
-      - "${APP_PORT:-50052}:50051"
+      - "${APP_PORT:-50053}:50051"
     restart: unless-stopped
 
 volumes:
   influxdb3-data:
+
+
