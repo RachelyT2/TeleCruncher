@@ -148,7 +148,7 @@ class FaultInjector:
                 fault_type=FaultType.MISSING_FIELD,
                 probability=0.01,  # 1%
                 severity="high",
-                exclude_fields=["schema_version", "crc32c"],  # Critical fields
+                exclude_fields=["schema_id", "crc32c"],  # Critical fields
                 parameters={
                     "max_missing_fields": 2,
                     "prefer_optional_fields": True
@@ -173,7 +173,7 @@ class FaultInjector:
                 fault_type=FaultType.NULL_VALUES,
                 probability=0.01,  # 1%
                 severity="medium",
-                exclude_fields=["schema_version", "timestamp_ns"],
+                exclude_fields=["schema_id", "timestamp_ns"],
                 parameters={
                     "null_chance": 0.5,
                     "empty_string_chance": 0.3,

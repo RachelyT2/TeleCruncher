@@ -17,7 +17,7 @@ from .types_and_enums import RecordType, OutputFormat, TelemetryRecord
 from .binary_schema import BinarySchemaProcessor
 from .binary_packer import BinaryRecordPacker
 from .gpu_accelerator import GPUAcceleratedGenerator
-from .data_generators import FaultAwareRecordDataPopulator, RecordDataPopulator
+from .data_generators_2 import FaultAwareRecordDataPopulator, RecordDataPopulator
 from .formatters import OutputFormatter
 from .fault_injector import FaultInjector, FaultType, FaultConfig
 
