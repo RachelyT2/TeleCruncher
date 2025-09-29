@@ -1,53 +1,41 @@
 import os
 import sys
 import time
-import threading
-import queue
 from io import StringIO
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dotenv import load_dotenv
 from influxdb_client_3 import InfluxDBClient3
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
+from src.utils.decorators import log_latency
 
 ENV_PATH = os.path.join(BASE_DIR, "configs", ".env")
 load_dotenv(dotenv_path=ENV_PATH)
+from src.utils.logging_config import setup_logging
+
+logger = setup_logging()
 
 class LPWriterUltraPipeline:
-    def __init__(self, workers=8, batch_size=100_000):
+    def __init__(self, workers=8, batch_size=50_000):
         self.client = InfluxDBClient3(
             host=os.getenv("INFLUXDB_HOST", ""),
             token=os.getenv("INFLUXDB_TOKEN", ""),
-            database="telecruncher"#os.getenv("INFLUXDB_DATABASE", "")
+            database=os.getenv("INFLUXDB_DATABASE", "")
         )
         self.tag1_values = [f"device_id=FIXED{i:02d}" for i in range(1, 6)]
         self.tag2_values = [f"region=R{i}" for i in range(1, 6)]
         self.workers = workers
         self.batch_size = batch_size
-        self.queue = queue.Queue(maxsize=workers * 2)
-        self.stop_event = threading.Event()
 
-    def _worker(self):
-        while not self.stop_event.is_set():
-            try:
-                payload = self.queue.get(timeout=0.2)
-            except queue.Empty:
-                continue
-            if payload is None:
-                break
-            self.client.write(record=payload, no_sync=True)
-            self.queue.task_done()
+    def _write_batch(self, payload: str):
+        self.client.write(record=payload, no_sync=True)
+        return len(payload.splitlines())
 
-    def stream_lp_records(self, num_records: int):
-        start_time = time.time()
+    def generate_batches(self, num_records: int):
         base_ns = time.time_ns()
+        all_batches = []
 
-        # הפעלת סרדים
-        threads = [threading.Thread(target=self._worker, daemon=True) for _ in range(self.workers)]
-        for t in threads:
-            t.start()
-
-        # ייצור batchים
         for i in range(0, num_records, self.batch_size):
             buf = StringIO()
             end_idx = min(i + self.batch_size, num_records)
@@ -59,22 +47,23 @@ class LPWriterUltraPipeline:
                 v3 = (j * 2) % 500
                 v4 = (j * j) % 1000
                 buf.write(
-                    f"perf_test,{t1},{t2} value1={v1},value2={v2},value3={v3},value4={v4} {base_ns + j}\n"
+                    f"test_3,{t1},{t2} value1={v1},value2={v2},value3={v3},value4={v4} {base_ns + j}\n"
                 )
-            self.queue.put(buf.getvalue())
+            all_batches.append(buf.getvalue())
 
-        # סיום
-        self.queue.join()
-        self.stop_event.set()
-        for _ in threads:
-            self.queue.put(None)
-        for t in threads:
-            t.join()
+        return all_batches
 
-        duration = time.time() - start_time
-        print(f"✅ Wrote {num_records} LP lines in {duration:.3f} sec using {self.workers} worker threads")
-
+    @log_latency
+    def write_batches(self, all_batches):
+        with ThreadPoolExecutor(max_workers=self.workers) as executor:
+            futures = [executor.submit(self._write_batch, batch) for batch in all_batches]
+            sum_lines = 0
+            for future in as_completed(futures):
+                sum_lines += future.result()
+        return sum_lines
 
 if __name__ == "__main__":
     writer = LPWriterUltraPipeline(workers=8, batch_size=50_000)
-    writer.stream_lp_records(num_records=1_000_000)
+    batches = writer.generate_batches(num_records=1_000_000)
+    points_written = writer.write_batches(batches)
+    logger.info(f"Wrote {points_written} points to InfluxDB in {writer.write_batches.last_latency:.2f} ms; start={writer.write_batches.last_start_time}")

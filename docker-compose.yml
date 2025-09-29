@@ -1,6 +1,8 @@
+version: "3.9"
+
 services:
   influxdb:
-    image: influxdb:3.0.0-core
+    image: influxdb:3.0.0-core  # Core version available on Docker Hub
     container_name: influxdb3
     command: >
       influxdb3 serve
@@ -8,9 +10,23 @@ services:
       --object-store file
       --data-dir /var/lib/influxdb3
     ports:
-      - "8181:8181"
+      - "8181:8181"   # API and basic UI
     volumes:
       - influxdb3-data:/var/lib/influxdb3
+    restart: unless-stopped
+    env_file:
+      - configs/.env
+
+  influxdb-explorer:
+    image: influxdata/influxdb3-ui:latest
+    container_name: influxdb3-explorer
+    environment:
+      BACKEND_URL: http://influxdb:8181  # Points to Core
+    ports:
+      - "8030:80"  # Access Explorer via browser
+    depends_on:
+      influxdb:
+        condition: service_started
     restart: unless-stopped
 
   influx-init:
@@ -21,38 +37,18 @@ services:
     env_file:
       - configs/.env
     entrypoint: ["/bin/sh","-lc"]
-    command: >
+    command: |
       set -e
-
-      until curl -sf "${INFLUX_HOST:-http://influxdb:8181}/health" >/dev/null; do
-        echo "waiting for InfluxDB on ${INFLUX_HOST:-http://influxdb:8181} ..."
+      echo "Waiting for InfluxDB health..."
+      until curl -sf -H "Authorization: Bearer ${INFLUXDB_TOKEN}" "${INFLUXDB_HOST}/health" >/dev/null; do
+        echo "waiting for InfluxDB on ${INFLUXDB_HOST} ..."
         sleep 1
       done
-
-      if [ -z "${INFLUX_TOKEN}" ]; then
-        echo "INFLUX_TOKEN missing - skipping DB/table creation."
-        exit 0
-      fi
-
-      echo "Creating database ${INFLUX_DATABASE:-telecrunch} ..."
-      curl -sf -X POST "${INFLUX_HOST:-http://influxdb:8181}/api/v3/configure/database" \
-        -H "Authorization: Bearer ${INFLUX_TOKEN}" \
+      echo "Creating database ${INFLUXDB_DATABASE} ..."
+      curl -sf -X POST "${INFLUXDB_HOST}/api/v3/configure/database" \
+        -H "Authorization: Bearer ${INFLUXDB_TOKEN}" \
         -H "Content-Type: application/json" \
-        -d "{\"db\":\"${INFLUX_DATABASE:-telecrunch}\"}" || true
-
-      echo "Creating table ${INFLUX_TELEMETRY_TABLE:-telemetry} ..."
-      curl -sf -X POST "${INFLUX_HOST:-http://influxdb:8181}/api/v3/configure/table" \
-        -H "Authorization: Bearer ${INFLUX_TOKEN}" \
-        -H "Content-Type: application/json" \
-        -d "{\"db\":\"${INFLUX_DATABASE:-telecrunch}\",\"table\":\"${INFLUX_TELEMETRY_TABLE:-telemetry}\",\"tags\":[\"device_id\",\"gpu_index\",\"metric_id\",\"scope\",\"developer\"],\"fields\":[{\"name\":\"value\",\"type\":\"float64\"}]}" || true
-
-      echo "Creating table ${INFLUX_LOGGING_TABLE:-logging} ..."
-      curl -sf -X POST "${INFLUX_HOST:-http://influxdb:8181}/api/v3/configure/table" \
-        -H "Authorization: Bearer ${INFLUX_TOKEN}" \
-        -H "Content-Type: application/json" \
-        -d "{\"db\":\"${INFLUX_DATABASE:-telecrunch}\",\"table\":\"${INFLUX_LOGGING_TABLE:-logging}\",\"tags\":[\"level\",\"logger\",\"func\",\"developer\"],\"fields\":[{\"name\":\"elapsed_ms\",\"type\":\"float64\"},{\"name\":\"message\",\"type\":\"string\"}]}" || true
-
-      echo "DB + tables ready."
+        -d "{\"db\":\"${INFLUXDB_DATABASE}\"}" || true
     restart: "no"
 
   app:
@@ -61,12 +57,33 @@ services:
       dockerfile: Dockerfile
     env_file:
       - configs/.env
+    environment:
+      INFLUXDB_HOST: http://influxdb:8181
+      INFLUXDB_DATABASE: ${INFLUXDB_DATABASE:-TeleCrunch}
     depends_on:
       influxdb:
         condition: service_started
     ports:
-      - "${APP_PORT:-50052}:50051"
+      - "${APP_PORT:-50053}:50051"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./logs.db:/var/lib/grafana/sqlite/logs.db
+      - ./plugins/frser-sqlite-datasource:/var/lib/grafana/plugins/frser-sqlite-datasource
+    depends_on:
+      influxdb:
+        condition: service_started
     restart: unless-stopped
 
 volumes:
   influxdb3-data:
+  grafana-data:

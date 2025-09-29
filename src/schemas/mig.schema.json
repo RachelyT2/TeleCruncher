@@ -5,17 +5,17 @@
   "validation": {
     "crc32c": {
       "algorithm": "crc32c",
-      "range_bits": "0-319",
+      "range_bits": "0-303",
       "field": "crc32c"
     }
   },
   "schema_id": {
-        "type": "uint8",
-        "bits": 8,
-        "pos": "0-7",
-        "const": 2,
-        "desc": "Schema identifier (2 = cache telemetry)"
-      },
+    "type": "uint8",
+    "bits": 8,
+    "pos": "0-7",
+    "const": 3,
+    "desc": "Schema identifier (3 = cache telemetry)"
+  },
   "device_id_ascii": {
     "type": "bytes",
     "bits": 64,
@@ -57,9 +57,11 @@
     "type": "uint8",
     "bits": 8,
     "pos": "192-199",
-        "interpret": {
+    "interpret": {
       "depends_on": "gpu_i_profile"
     },
+    "min": 0,
+    "max": 7,
     "desc": "GPU Instance ID"
   },
   "metric_id": {
@@ -87,7 +89,7 @@
     "type": "uint64",
     "bits": 64,
     "pos": "224-287",
-        "interpret": {
+    "interpret": {
       "depends_on": "value_type"
     },
     "desc": "Raw value payload; parse by value_type (LE)"
@@ -113,6 +115,6 @@
     "type": "uint32",
     "bits": 32,
     "pos": "304-335",
-    "desc": "CRC-32C over bits 0..495, stored little-endian"
+    "desc": "CRC-32C over bits 0..303, stored little-endian"
   }
 }

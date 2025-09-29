@@ -95,7 +95,8 @@ class InfluxWriter:
                 # self.db.write(record=self._buffer)
                 logger.info(f"Start writing {len(self._buffer)} telemetry to DB")
                 self._only_write_buffer_to_db(self._buffer)
-                logger.info(f"Wrote {len(self._buffer)} points to InfluxDB in {self._only_write_buffer_to_db.last_latency:.2f} ms; first_ts={self._only_write_buffer_to_db.last_start_time}, last_ts={self._only_write_buffer_to_db.last_end_time}")
+                logger.info(f"Wrote {len(self._buffer)} points to InfluxDB in {self._only_write_buffer_to_db.last_latency:.2f} ms; start={self._only_write_buffer_to_db.last_start_time}")
+
                 self._buffer.clear()
                 return
             except Exception as e:
