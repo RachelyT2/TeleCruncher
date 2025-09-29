@@ -1,8 +1,8 @@
 import time
+import asyncio
 from functools import wraps
 from src.utils.logging_config import setup_logging
 
-# Global logger
 logger = setup_logging()
 
 import time

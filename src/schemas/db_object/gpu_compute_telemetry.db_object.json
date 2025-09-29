@@ -1,0 +1,47 @@
+{
+    "schema_name": "gpu_compute_efficiency_db_v1",
+  
+    "device_id_ascii": {
+      "type": "bytes",
+      "desc": "4 ASCII chars device id (e.g. A100)"
+    },
+  
+    "gpu_index": {
+      "type": "uint8",
+      "desc": "GPU index in host (0..N-1)",
+      "min": 0,
+      "max": 255
+    },
+  
+    "timestamp_ns": {
+      "type": "uint64",
+      "desc": "Unix time nanoseconds (mapped to DB time column)"
+    },
+  
+    "seq_no": {
+      "type": "uint32",
+      "desc": "Monotonic packet sequence"
+    },
+  
+    "metric_id": {
+      "type": "enum",
+      "values": [
+        "GPU_UTILIZATION_PCT",
+        "SM_OCCUPANCY_PCT",
+        "WARP_EXECUTION_EFFICIENCY_PCT",
+        "SM_CLOCK_MHZ"
+      ],
+      "desc": "Metric kind"
+    },
+  
+    "value_f32": {
+      "type": "float32",
+      "desc": "Decoded metric value"
+    },
+  
+    "unit_code": {
+      "type": "enum",
+      "values": ["%", "MHz"],
+      "desc": "Unit of metric value"
+    }
+  }
