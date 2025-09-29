@@ -83,16 +83,30 @@ class InfluxWriterLP:
 
         field_parts = []
         for k, v in fields.items():
-            point.field(k, v)
+            k_esc = self._escape_key(k)
+            if isinstance(v, str):
+                field_parts.append(f'{k_esc}="{v}"')
+            elif isinstance(v, bool):
+                field_parts.append(f"{k_esc}={str(v).lower()}")
+            elif isinstance(v, int):
+                field_parts.append(f"{k_esc}={v}i")
+            else:
+                field_parts.append(f"{k_esc}={v}")
+        field_str = ",".join(field_parts)
 
-        if timestamp:
-            point.time(timestamp, write_precision="ns")
+        ts = timestamp if timestamp else time_ns()
+        return f"{meas},{tag_str} {field_str} {ts}" if tag_str else f"{meas} {field_str} {ts}"
 
-        return point
+    def _flush_buffer(self):
+        buffer_copy = self._buffer.copy()
+        self._buffer.clear()
+        threading.Thread(target=self._write_buffer_to_db, args=(buffer_copy,), daemon=True).start()
+        self._last_flush = time_ns() / 1e9
+
 
     # @log_latency
-    def _write_buffer_to_db(self):
-        if not self._buffer:
+    def _write_buffer_to_db(self, buffer_lines):
+        if not buffer_lines:
             return
 
         payload = "\n".join(buffer_lines) + "\n"
@@ -112,6 +126,14 @@ class InfluxWriterLP:
         logger.error(f"Failed to write batch after {self.max_retries} retries.")
         self._buffer.clear()
 
+    def _flush_worker(self):
+        """Background thread that flushes buffer every flush_interval_sec seconds"""
+        while not self._stop_event.is_set():
+            sleep(self.flush_interval_sec)
+            with self._lock:
+                if self._buffer:
+                    self._flush_buffer()
+
     @log_latency
     def _only_write_buffer_to_db(self, buffer):
         self.db.write(record=buffer)
@@ -126,6 +148,3 @@ class InfluxWriterLP:
         self._stop_event.set()
         self._thread.join()
         self.flush_remaining()
-        if self._buffer:
-            logger.info(f"Flushing remaining {len(self._buffer)} points to InfluxDB")
-            self._write_buffer_to_db()
