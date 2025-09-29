@@ -210,7 +210,6 @@ class TelemetryCodec:
             return DecodeResult(False, {}, f"Unknown schema_id: {schema_id}")
 
         temp_codec = TelemetryCodec(schema["source_schema_path"])
-        #result = temp_codec.decode_packet(buf[1:])
         result = temp_codec.decode_packet(buf)
 
         if result.ok:

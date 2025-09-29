@@ -4,24 +4,24 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__),".."))
 
 SCHEMA_ROUTES = {
     5: {
-        "source_schema_path": os.path.join(BASE_DIR, "schemas", "telemetry.schema.json"),
-        "target_schema_path":os.path.join(BASE_DIR, "schemas", "db_object.schema.json")
+        "source_schema_path": os.path.join(BASE_DIR, "schemas","schema" ,"telemetry.schema.json"),
+        "target_schema_path":os.path.join(BASE_DIR, "schemas","db_object", "db_object.schema.json")
     },
     2: {
-        "source_schema_path": os.path.join(BASE_DIR,  "schemas", "gpu_cache_telemetry.schema.json"),
-        "target_schema_path":os.path.join(BASE_DIR,  "schemas", "gpu_cache_telemetry.db_object.schema.json")
+        "source_schema_path": os.path.join(BASE_DIR,  "schemas", "schema","gpu_cache_telemetry.schema.json"),
+        "target_schema_path":os.path.join(BASE_DIR,  "schemas","db_object", "gpu_cache_telemetry.db_object.schema.json")
     },
     4:{
-        "source_schema_path": os.path.join(BASE_DIR,  "schemas", "gpu_compute_efficiency_v1.json"),
-        "target_schema_path":os.path.join(BASE_DIR,  "schemas", "gpu_compute_telemetry.db_object.json")
+        "source_schema_path": os.path.join(BASE_DIR,  "schemas","schema", "gpu_compute_efficiency.schema.json"),
+        "target_schema_path":os.path.join(BASE_DIR,  "schemas", "db_object","gpu_compute_telemetry.db_object.json")
     },
     1:{
-        "source_schema_path": os.path.join(BASE_DIR,  "schemas", "gpu_edc_telemetry.schema.json"),
-        "target_schema_path":os.path.join(BASE_DIR,  "schemas", "gpu_edc_telemetry.db_object.json")
+        "source_schema_path": os.path.join(BASE_DIR,  "schemas","schema" ,"gpu_edc_telemetry.schema.json"),
+        "target_schema_path":os.path.join(BASE_DIR,  "schemas","db_object" ,"gpu_edc_telemetry.db_object.json")
     },
     3:{
-        "source_schema_path": os.path.join(BASE_DIR,  "schemas", "gpu_mig_telemetry_v1.schema.json"),
-        "target_schema_path":os.path.join(BASE_DIR,  "schemas", "gpu_mig_telemetry.db_object.json")
+        "source_schema_path": os.path.join(BASE_DIR,  "schemas","schema", "gpu_mig_telemetry.schema.json"),
+        "target_schema_path":os.path.join(BASE_DIR,  "schemas","db_object" ,"gpu_mig_telemetry.db_object.json")
     }
 }
 
