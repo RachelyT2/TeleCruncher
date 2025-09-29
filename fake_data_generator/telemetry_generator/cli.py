@@ -1089,7 +1089,7 @@ def create_fault_config(output_file, fault_rate, include_types, exclude_types, p
                 "fault_type": "null_values", 
                 "probability": 0.005,
                 "severity": "low",
-                "exclude_fields": ["schema_version", "timestamp_ns"],
+                "exclude_fields": ["schema_id", "timestamp_ns"],
                 "parameters": {"null_chance": 0.6}
             }
         ]
@@ -1136,7 +1136,7 @@ def create_fault_config(output_file, fault_rate, include_types, exclude_types, p
                 "fault_type": "null_values",
                 "probability": 0.01,
                 "severity": "medium", 
-                "exclude_fields": ["schema_version"],
+                "exclude_fields": ["schema_id"],
                 "parameters": {"null_chance": 0.5}
             }
         ]

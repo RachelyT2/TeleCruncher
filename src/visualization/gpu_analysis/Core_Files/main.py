@@ -26,16 +26,18 @@ from datetime import datetime
 import traceback
 
 # Import our modules
-from config import ConfigManager, InfluxConfig, AnalysisConfig, VisualizationConfig, OutputConfig
-from data_loader_updated import EnhancedDataLoader  # Updated data loader
-from data_generator import DataGenerationConfig, create_demo_data
-from analyzers import (
+from .config import ConfigManager, InfluxConfig, AnalysisConfig, VisualizationConfig, OutputConfig
+from .data_loader import EnhancedDataLoader  # Updated data loader
+from src.visualization.gpu_analysis.Core_Files.data_generator import DataGenerationConfig, create_demo_data
+from src.visualization.gpu_analysis.Core_Files.analyzers import (
     PerformanceAnalyzer, ScopeAnalyzer, TimingAnalyzer, 
     CorrelationAnalyzer, DataIntegrityAnalyzer, AnomalyDetector
 )
-from visualizers import StaticVisualizer, InteractiveVisualizer, ReportGenerator
-
+from src.visualization.gpu_analysis.Core_Files.visualizers import StaticVisualizer, InteractiveVisualizer, ReportGenerator
+import os
+os.environ['PYTHONIOENCODING'] = 'utf-8'
 logger = logging.getLogger(__name__)
+os.makedirs('demo_results', exist_ok=True)
 
 class GPUAnalysisOrchestrator:
     """
@@ -267,13 +269,13 @@ class GPUAnalysisOrchestrator:
             return True
             
         except Exception as e:
-            logger.error(f"❌ Timing analysis failed: {e}")
+            logger.error(f"[error] Timing analysis failed: {e}")
             logger.debug(traceback.format_exc())
             return False
     
     def run_correlation_analysis(self) -> bool:
         """Run correlation analysis"""
-        logger.info("🔍 Running correlation analysis...")
+        logger.info("[INFO] Running correlation analysis...")
         
         try:
             analyzer = CorrelationAnalyzer(self.data, self.config.analysis)

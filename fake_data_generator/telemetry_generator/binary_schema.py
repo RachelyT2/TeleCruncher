@@ -61,6 +61,7 @@ class BinarySchemaProcessor:
                 "min": field_info.get("min"),
                 "max": field_info.get("max"),
                 "na_value": field_info.get("na_value"),  
+                "na_conditions": field_info.get("na_conditions") if field_info.get("na_conditions") is not None else {},
                 "values": field_info.get("values", []), 
                 "interpret": field_info.get("interpret", {}),  
                 "original_info": field_info

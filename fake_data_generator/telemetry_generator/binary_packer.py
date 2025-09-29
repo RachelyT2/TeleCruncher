@@ -17,16 +17,24 @@ class BinaryRecordPacker:
         self.processor = processor
         self.endian_prefix = '<' if processor.endianness == 'little' else '>'
         
+   
     def pack_record(self, data: Dict[str, Any]) -> bytes:
-        """Pack a record into fixed binary format"""
+        """Pack a record into fixed binary format with padding"""
         try:
+            print(f"Packing record with fields: {list(data.keys())}")
+
             # Create buffer with exact size
             total_bytes = math.ceil(self.processor.total_bits / 8)
             buffer = bytearray(total_bytes)
             
             # Fill the fields
             for field in self.processor.fields:
+                field_name = field["name"]
                 value = data.get(field["name"], 0)
+
+                if field_name in ["schema_version", "schema_id"]:
+                    print(f"Packing {field_name}: {value} (from data: {data.get(field_name, 'MISSING')})")
+            
                 self._pack_field(buffer, field, value)
             
             # Calculate CRC32C if required
@@ -54,7 +62,7 @@ class BinaryRecordPacker:
                         temp_buffer[i] = 0
                     
                     # Calculate CRC on the defined range
-                    crc_data = bytes(temp_buffer[start_byte:min(end_byte, len(temp_buffer))])  # Convert to bytes
+                    crc_data = bytes(temp_buffer[start_byte:min(end_byte, len(temp_buffer))])
                     crc_value = crc32c(crc_data)
                     
                     # Write the CRC to the original buffer
@@ -63,12 +71,23 @@ class BinaryRecordPacker:
                     # Log CRC calculation for debugging
                     logging.debug(f"CRC32C calculated: 0x{crc_value:08X} for {len(crc_data)} bytes")
             
-            return bytes(buffer)
+            # Convert to bytes
+            packed_data = bytes(buffer)
+            
+            # Add padding to fixed size (91 bytes = largest schema)
+            MAX_RECORD_SIZE = 91
+            current_size = len(packed_data)
+            padding_needed = MAX_RECORD_SIZE - current_size
+            
+            if padding_needed > 0:
+                packed_data += b'\x00' * padding_needed
+                logging.debug(f"Added {padding_needed} bytes of padding (from {current_size} to {MAX_RECORD_SIZE} bytes)")
+            
+            return packed_data
             
         except Exception as e:
             logging.error(f"Error packing record: {e}")
             raise
-    
     def _pack_field(self, buffer: bytearray, field: Dict[str, Any], value: Any):
         """Pack a single field into the buffer"""
         try:

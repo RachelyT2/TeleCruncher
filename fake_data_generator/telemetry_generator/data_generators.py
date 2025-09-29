@@ -10,7 +10,175 @@ from typing import Dict, Any, Union, List, Optional, Tuple
 
 from .types_and_enums import RecordType
 from .fault_injector import FaultInjector
+class GPUGenericFieldGenerator:
+    """Generic field generator for GPU telemetry schemas"""
+    
+    _device_id_pool = None
+    _pool_size = 40
 
+    @classmethod
+    def initialize_device_id_pool(cls):
+        if cls._device_id_pool is not None:
+            return
+        cls._device_id_pool = []
+        chars = string.ascii_uppercase + string.digits
+        used_ids = set()
+        while len(cls._device_id_pool) < cls._pool_size:
+            device_id = ''.join(random.choices(chars, k=8))
+            if device_id not in used_ids:
+                cls._device_id_pool.append(device_id)
+                used_ids.add(device_id)
+
+    @staticmethod
+    def generate_device_id() -> str:
+        if GPUGenericFieldGenerator._device_id_pool is None:
+            GPUGenericFieldGenerator.initialize_device_id_pool()
+        return random.choice(GPUGenericFieldGenerator._device_id_pool)
+
+    
+    @staticmethod
+    def generate_field_value(field: Dict[str, Any], context: Dict[str, Any] = None) -> Any:
+        field_name = field.get("name", "").lower()
+        field_type = field.get("type", "")
+        bits = field.get("bits", 8)
+        
+        # 1. בדיקת const בכל המקומות האפשריים
+        if "const" in field:
+            return field["const"]
+        
+        original_info = field.get("original_info", {})
+        if "const" in original_info:
+            return original_info["const"]
+        
+        # 2. בדיקת min/max constraints (חשוב - לפני כל השאר!)
+        min_val = field.get("min")
+        max_val = field.get("max")
+        if min_val is not None and max_val is not None:
+            if "int" in field_type:
+                return random.randint(min_val, max_val)
+            elif "float" in field_type:
+                return round(random.uniform(min_val, max_val), 2)
+        
+        # 3. value_bits עם תלות ב-value_type
+        if "value_bits" in field_name and context:
+            value_type = context.get("value_type", 0)
+            if value_type == 0:  # FLOAT32
+                float_val = random.uniform(-1000, 1000)
+                return struct.unpack('I', struct.pack('f', float_val))[0]
+            elif value_type == 1:  # UINT64
+                return random.randint(0, 1000000)
+            elif value_type == 2:  # INT64
+                return random.randint(-500000, 500000)
+            elif value_type == 3:  # BOOL
+                return random.randint(0, 1)
+        
+        # 4. Reserved fields
+        if "reserved" in field_name:
+            return 0
+        
+        # 5. Enum fields
+        if field.get("values") or field.get("enum"):
+            values = field.get("values", [])
+            if not values and field.get("enum"):
+                values = list(field["enum"].values())
+            return random.randint(0, len(values) - 1) if values else 0
+        
+        # 6. Device ID - גודל משתנה לפי bits
+        if "device_id" in field_name:
+            length = bits // 8
+            chars = string.ascii_uppercase + string.digits
+            return ''.join(random.choices(chars, k=length))
+        
+        # 7. Memory location עם nullable
+        if "memory" in field_name and "location" in field_name:
+            if field.get("nullable") and random.random() < 0.3:
+                return 0
+            return random.randint(0x10000000, 0x7FFFFFFF)
+        
+        # 8. Error count
+        if "error" in field_name and "count" in field_name:
+            return random.randint(1, 100)
+        
+        # 9. Signature/code
+        if "signature" in field_name or "error_code" in field_name:
+            return random.randint(0x1000, 0xFFFF)
+        
+        # 10. Bitfield
+        if field_type == "bitfield" or field.get("original_type") == "bitfield":
+            max_val = (1 << bits) - 1
+            return random.randint(0, min(max_val, 65535))
+        
+        # 11. GPU index
+        if "gpu_index" in field_name:
+            return random.randint(0, 15)
+        
+        # 12. CRC
+        if "crc" in field_name:
+            return 0
+        
+        # 13. Float types
+        if "float" in field_type:
+            return round(random.uniform(0, 100), 2)
+        
+        # 14. Integer types - ברירת מחדל
+        if "uint" in field_type:
+            max_val = min((1 << bits) - 1, 1000000)
+            return random.randint(0, max_val)
+        elif "int" in field_type:
+            max_val = min((1 << (bits-1)) - 1, 500000)
+            return random.randint(-max_val, max_val)
+        
+        # 15. ברירת מחדל כללית
+        return random.randint(0, 255)
+       
+    @staticmethod
+    def generate_constrained_value(field: Dict[str, Any]) -> Any:
+        """Generate value respecting min/max constraints"""
+        field_type = field.get("type", "uint8")
+        bits = field.get("bits", 8)
+        min_val = field.get("min")
+        max_val = field.get("max")
+        
+        # If explicit min/max provided, use them
+        if min_val is not None and max_val is not None:
+            return random.randint(min_val, max_val)
+        
+        # Use single constraint if provided
+        if min_val is not None:
+            max_constraint = min((1 << bits) - 1, 1000000)
+            return random.randint(min_val, max_constraint)
+        
+        if max_val is not None:
+            return random.randint(0, max_val)
+        
+        # Fallback to field value generation
+        return GPUGenericFieldGenerator.generate_field_value(field)
+    
+    @staticmethod
+    def generate_enum_value(field: Dict[str, Any]) -> int:
+        """Generate enum value from values array"""
+        values = field.get("values", [])
+        return random.randint(0, len(values) - 1) if values else 0
+    
+    @staticmethod
+    def generate_value_bits(value_type: int) -> int:
+        """Generate value_bits based on value_type"""
+        if value_type == 0:  # FLOAT32
+            float_val = random.uniform(-1000, 1000)
+            return struct.unpack('I', struct.pack('f', float_val))[0]
+        elif value_type == 1:  # UINT64
+            return random.randint(0, 1000000)
+        elif value_type == 2:  # INT64
+            return random.randint(-500000, 500000)
+        elif value_type == 3:  # BOOL
+            return random.randint(0, 1)
+        else:
+            return random.randint(0, 1000)
+    
+    @staticmethod
+    def generate_generic_field_value(field: Dict[str, Any]) -> Any:
+        """Alias for generate_field_value for backwards compatibility"""
+        return GPUGenericFieldGenerator.generate_field_value(field)
 class FieldDataGenerator:
     """Updated data generator for various field types with new schema support"""
     _device_id_pool = None
@@ -48,17 +216,6 @@ class FieldDataGenerator:
             FieldDataGenerator.initialize_device_id_pool()
         
         return random.choice(FieldDataGenerator._device_id_pool)
-    # @staticmethod
-    # def generate_device_id() -> str:
-    #     """
-    #     Generate 8-character ASCII device ID
-        
-    #     Returns:
-    #         String containing uppercase letters and digits
-    #     """
-    #     chars = string.ascii_uppercase + string.digits
-    #     return ''.join(random.choices(chars, k=8))
-    
     @staticmethod
     def generate_enum_value(field: Dict[str, Any]) -> Union[int, str]:
         """
@@ -250,7 +407,9 @@ class FaultAwareRecordDataPopulator:
             fault_injector: Optional fault injector for error simulation
         """
         self.schema_processor = schema_processor
-        self.field_generator = FieldDataGenerator()
+        # self.field_generator = FieldDataGenerator()
+        self.field_generator = GPUGenericFieldGenerator()
+
         self.fault_injector = fault_injector
         
         # Performance caches
@@ -299,85 +458,31 @@ class FaultAwareRecordDataPopulator:
        
 
     def _generate_clean_data(self, seq_id: int, timestamp: int) -> Dict[str, Any]:
-        """
-        Generate clean data - TRULY reading ALL values from schema
-        """
+        """Generate data using generic approach"""
         data = {}
         
+        # First pass: generate all fields generically
         for field in self.schema_processor.fields:
             field_name = field["name"]
+            data[field_name] = self.field_generator.generate_field_value(field, data)
+        
+        # Second pass: override sequence and timestamp fields  
+        for field in self.schema_processor.fields:
+            field_name = field["name"].lower()
             
-            # Handle specific fields from the new schema
-            if field_name == "schema_version":
-                data[field_name] = 1  # Version 1
-                
-            elif field_name == "device_id_ascii":
-                data[field_name] = self.field_generator.generate_device_id()
-                
-            elif field_name == "gpu_index":
-                # Read constraints directly from schema - no hardcoded values
-                data[field_name] = self.field_generator.generate_constrained_value(field)
-                
-            elif field_name == "seq_no":
-                data[field_name] = seq_id
-                
-            elif field_name == "timestamp_ns":
-                data[field_name] = timestamp
-                
-            elif field_name == "scope":
-                # Use schema-based enum generation
-                data[field_name] = self.field_generator.generate_enum_value(field)
-                
-            elif field_name == "block_id":
-                # GPU hierarchy: block_id relevant only for BLOCK and THREAD scopes
-                scope_value = data.get("scope", 0)
-                if scope_value >= 1:  # BLOCK or THREAD
-                    # Read min/max from schema - NO hardcoded values
-                    data[field_name] = self.field_generator.generate_constrained_value(field)
-                else:
-                    # data[field_name] = 0xFFFF  # N/A for DEVICE scope
-                    data[field_name] = field.get("na_value", 0xFFFF)
-
-            elif field_name == "thread_id":
-                # GPU hierarchy: thread_id relevant only for THREAD scope
-                scope_value = data.get("scope", 0)
-                if scope_value == 2:  # THREAD
-                    # Read min/max from schema - NO hardcoded values
-                    data[field_name] = self.field_generator.generate_constrained_value(field)
-                else:
-                    # data[field_name] = 0xFFFF  # N/A for DEVICE and BLOCK scopes
-                    data[field_name] = field.get("na_value", 0xFFFF)
-
-            elif field_name == "metric_id":
-                # Use schema-based enum generation
-                data[field_name] = self.field_generator.generate_enum_value(field)
-                
-            elif field_name == "value_type":
-                # Use schema-based enum generation
-                data[field_name] = self.field_generator.generate_enum_value(field)
-                
-            elif field_name == "value_bits":
-                # Depends on value_type
-                value_type = data.get("value_type", 0)
-                data[field_name] = self.field_generator.generate_value_bits(value_type)
-                
-            elif field_name == "unit_code":
-                # Use schema-based enum generation
-                data[field_name] = self.field_generator.generate_enum_value(field)
-                
-            elif field_name == "scale_1eN":
-                # Read constraints directly from schema
-                data[field_name] = self.field_generator.generate_constrained_value(field)
-                
-            elif field_name == "crc32c":
-                # Will be calculated during packing
-                data[field_name] = 0
-                
-            else:
-                # Generic generation that respects ALL schema properties
-                data[field_name] = self.field_generator.generate_generic_field_value(field)
+            if "seq" in field_name:
+                data[field["name"]] = seq_id
+            elif "timestamp" in field_name:
+                data[field["name"]] = timestamp
+        
+        # Third pass: resolve dependencies
+        for field in self.schema_processor.fields:
+            if "depends_on" in field.get("interpret", {}):
+                field_name = field["name"]
+                data[field_name] = self.field_generator.generate_field_value(field, data)
         
         return data
+
     def enable_fault_injection(self, fault_injector: FaultInjector):
         """
         Enable fault injection mechanism
