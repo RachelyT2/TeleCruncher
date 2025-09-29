@@ -2,27 +2,23 @@ import sys
 import os
 import asyncio
 import grpc
-
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
-
 from src.telemetry import convert, decode_packet
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
-from src.io.influx_writer import InfluxWriter
+from src.io.influx_writer import InfluxWriterLP
 from src.utils.logging_config import setup_logging
 from src.telemetry.codec import TelemetryCodec
 from src.telemetry.schema_loader import SCHEMA_ROUTES
-
 logger = setup_logging()
-
 
 class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
     def __init__(self, schema_path: str = None):
         self.schema_path = schema_path or os.path.join(
-            BASE_DIR, "src", "schemas", "telemetry.schema.json"
+            BASE_DIR, "src", "schemas","schema", "telemetry.schema.json"
         )
-        self.db = InfluxWriter()
+        self.db = InfluxWriterLP()
         self.codec = TelemetryCodec(schema_path=self.schema_path)
 
     async def IngestStream(self, request_iterator, context):
@@ -94,5 +90,5 @@ async def serve(schema_path: str = None):
 
 
 if __name__ == "__main__":
-    SCHEMA_PATH = os.path.join(BASE_DIR, "src", "schemas", "telemetry.schema.json")
+    SCHEMA_PATH = os.path.join(BASE_DIR, "src", "schemas","schema", "telemetry.schema.json")
     asyncio.run(serve(SCHEMA_PATH))

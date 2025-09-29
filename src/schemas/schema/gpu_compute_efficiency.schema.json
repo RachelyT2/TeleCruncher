@@ -1,0 +1,81 @@
+{
+  "schema_name": "gpu_compute_efficiency_v1",
+  "endianness": "little",
+  "total_bits": 256,
+  "validation": {
+    "crc32c": {
+      "algorithm": "crc32c",
+      "range_bits": "0-191",
+      "field": "crc32c"
+    }
+  },
+  "schema_id": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "0-7",
+    "const": 4,
+    "desc": "Schema identifier"
+  },
+  "device_id_ascii": {
+    "type": "bytes",
+    "bits": 32,
+    "pos": "8-39",
+    "desc": "4 ASCII chars device id"
+  },
+  "gpu_index": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "40-47",
+    "desc": "GPU index in host"
+  },
+  "seq_no": {
+    "type": "uint32",
+    "bits": 32,
+    "pos": "48-79",
+    "desc": "Monotonic packet sequence"
+  },
+  "timestamp_ns": {
+    "type": "uint64",
+    "bits": 64,
+    "pos": "80-143",
+    "desc": "Unix time nanoseconds"
+  },
+  "metric_id": {
+    "type": "enum",
+    "bits": 8,
+    "pos": "144-151",
+    "values": [
+      "GPU_UTILIZATION_PCT",
+      "SM_OCCUPANCY_PCT",
+      "WARP_EXECUTION_EFFICIENCY_PCT",
+      "SM_CLOCK_MHZ"
+    ]
+  },
+  "value_float": {
+    "type": "float32",
+    "bits": 32,
+    "pos": "152-183",
+    "desc": "Metric value"
+  },
+  "unit_code": {
+    "type": "enum",
+    "bits": 8,
+    "pos": "184-191",
+    "values": [
+      "%",
+      "MHz"
+    ]
+  },
+  "crc32c": {
+    "type": "uint32",
+    "bits": 32,
+    "pos": "192-223",
+    "desc": "CRC-32C over bits 0..191"
+  },
+  "reserved": {
+    "type": "uint32",
+    "bits": 32,
+    "pos": "224-255",
+    "desc": "Reserved for future use"
+  }
+}
