@@ -36,12 +36,7 @@ services:
       influxdb:
         condition: service_started
     env_file:
-      - configs/.env                       # טוקן, שם DB, וכו'
-    environment:
-      INFLUX_HOST: http://influxdb:8181    # דריסה בתוך הקונטיינר
-      INFLUX_DATABASE: ${INFLUX_DATABASE:-telecrunch}
-      INFLUX_TELEMETRY_TABLE: ${INFLUX_TELEMETRY_TABLE:-telemetry}
-      INFLUX_LOGGING_TABLE: ${INFLUX_LOGGING_TABLE:-logging}
+      - configs/.env
     entrypoint: ["/bin/sh","-lc"]
     command: |
       set -e
