@@ -2,6 +2,7 @@
   "schema_name": "gpu_mig_telemetry_v1",
   "endianness": "little",
   "total_bits": 336,
+  "total_bits": 336,
   "validation": {
     "crc32c": {
       "algorithm": "crc32c",
@@ -44,6 +45,7 @@
     "type": "enum",
     "bits": 16,
     "pos": "176-191",
+    "pos": "176-191",
     "values": [
       "1g.5gb",
       "2g.10gb",
@@ -68,6 +70,7 @@
     "type": "enum",
     "bits": 16,
     "pos": "200-215",
+    "pos": "200-215",
     "values": [
       "GPU_UTILIZATION",
       "MEMORY_UTILIZATION",
@@ -82,6 +85,7 @@
   "value_type": {
     "type": "enum",
     "bits": 8,
+    "pos": "216-223",
     "pos": "216-223",
     "values": ["FLOAT32", "UINT64", "INT64", "BOOL"]
   },
@@ -98,6 +102,7 @@
     "type": "enum",
     "bits": 8,
     "pos": "288-295",
+    "pos": "288-295",
     "interpret": {
       "depends_on": "value_type"
     },
@@ -106,6 +111,7 @@
   "scale_1eN": {
     "type": "int8",
     "bits": 8,
+    "pos": "296-303",
     "pos": "296-303",
     "desc": "Decimal scale 10^N (e.g., -3=milli)",
     "min": -9,

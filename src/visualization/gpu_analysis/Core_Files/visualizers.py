@@ -1,3 +1,46 @@
+"""
+Visualization Functions for GPU Performance Analysis
+====================================================
+
+This module contains all visualization functions for creating static charts,
+interactive dashboards, and comprehensive visual analysis of GPU performance data.
+
+Author: GPU Analysis Tool
+Version: 1.0
+"""
+
+import matplotlib.pyplot as plt
+import seaborn as sns
+import plotly.graph_objects as go
+import plotly.express as px
+from plotly.subplots import make_subplots
+import plotly.offline as pyo
+import pandas as pd
+import numpy as np
+import logging
+from typing import Dict, List, Optional, Tuple
+import warnings
+from pathlib import Path
+
+warnings.filterwarnings('ignore')
+logger = logging.getLogger(__name__)
+
+class StaticVisualizer:
+    """
+    Creates static visualizations using matplotlib and seaborn
+    """
+    
+    def __init__(self, config):
+        self.config = config
+        self.colors = config.colors
+        self.setup_style()
+    
+    def setup_style(self):
+        """Setup matplotlib and seaborn styling"""
+        plt.style.use(self.config.style)
+        sns.set_palette(self.config.color_palette)
+        
+        # Set default figure parameters
         plt.rcParams['figure.figsize'] = self.config.figure_size
         plt.rcParams['figure.dpi'] = self.config.dpi
         plt.rcParams['savefig.dpi'] = self.config.dpi
@@ -183,7 +226,7 @@
                    facecolor='black', edgecolor='none')
         plt.show()
         
-        logger.info(f"✅ Anomaly chart saved to {output_path}")
+        logger.info(f"Anomaly chart saved to {output_path}")
 
 class InteractiveVisualizer:
     """
@@ -693,70 +736,7 @@ def test_visualizers():
     print("All visualizer tests completed! ✅")
 
 if __name__ == "__main__":
-    test_visualizers()Could not create performance heatmap: {e}")
-            axes[0,0].text(0.5, 0.5, 'Error creating heatmap', ha='center', va='center')
-        
-        # 2. Stability analysis (CV)
-        try:
-            pivot_cv = perf_stats.pivot_table(
-                values='cv', 
-                index=['device_id_ascii', 'gpu_index'], 
-                columns='metric_id'
-            )
-            
-            if not pivot_cv.empty:
-                sns.heatmap(pivot_cv, ax=axes[0,1], cmap='Reds', 
-                          annot=True, fmt='.3f', cbar_kws={'label': 'Coefficient of Variation'})
-                axes[0,1].set_title('Coefficient of Variation (Stability)', 
-                                  fontsize=14, color=self.colors['warning'])
-            else:
-                axes[0,1].text(0.5, 0.5, 'No CV data available', ha='center', va='center')
-                
-        except Exception as e:
-            logger.warning(f"Could not create CV heatmap: {e}")
-            axes[0,1].text(0.5, 0.5, 'Error creating CV heatmap', ha='center', va='center')
-        
-        # 3. CRC failures by device
-        try:
-            crc_summary = perf_stats.groupby(['device_id_ascii', 'gpu_index'])['crc_failures'].sum().reset_index()
-            
-            if not crc_summary.empty and crc_summary['crc_failures'].sum() > 0:
-                sns.barplot(data=crc_summary, x='device_id_ascii', y='crc_failures', 
-                          hue='gpu_index', ax=axes[1,0], palette='Reds')
-                axes[1,0].set_title('CRC32C Failures by Device & GPU', 
-                                  fontsize=14, color=self.colors['danger'])
-                axes[1,0].tick_params(axis='x', rotation=45)
-            else:
-                axes[1,0].text(0.5, 0.5, 'No CRC failures detected', ha='center', va='center')
-                axes[1,0].set_title('CRC32C Failures by Device & GPU', fontsize=14)
-                
-        except Exception as e:
-            logger.warning(f"Could not create CRC chart: {e}")
-            axes[1,0].text(0.5, 0.5, 'Error creating CRC chart', ha='center', va='center')
-        
-        # 4. Performance score distribution
-        try:
-            if 'performance_score' in perf_stats.columns:
-                sns.histplot(data=perf_stats, x='performance_score', bins=20, ax=axes[1,1],
-                           color=self.colors['accent'], alpha=0.7)
-                axes[1,1].set_title('Performance Score Distribution', 
-                                  fontsize=14, color=self.colors['accent'])
-                axes[1,1].axvline(perf_stats['performance_score'].mean(), 
-                                color=self.colors['warning'], linestyle='--', label='Mean')
-                axes[1,1].legend()
-            else:
-                axes[1,1].text(0.5, 0.5, 'No performance scores available', ha='center', va='center')
-                
-        except Exception as e:
-            logger.warning(f"Could not create performance distribution: {e}")
-            axes[1,1].text(0.5, 0.5, 'Error creating distribution', ha='center', va='center')
-        
-        plt.tight_layout()
-        plt.savefig(output_path, dpi=self.config.dpi, bbox_inches='tight', 
-                   facecolor='black', edgecolor='none')
-        plt.show()
-        
-        logger.info(f"✅ Performance chart saved to {output_path}")
+    
     
     def create_scope_chart(self, analysis_results: Dict, output_path: str):
         """
@@ -1179,48 +1159,67 @@ Correlation Summary:
                 axes[0,0].text(0.5, 0.5, 'No anomaly summary', ha='center', va='center')
                 axes[0,0].set_title('Anomaly Rates', fontsize=14)
         except Exception as e:
-            logger.warning(f"#!/usr/bin/env python3
-"""
-Visualization Functions for GPU Performance Analysis
-====================================================
-
-This module contains all visualization functions for creating static charts,
-interactive dashboards, and comprehensive visual analysis of GPU performance data.
-
-Author: GPU Analysis Tool
-Version: 1.0
-"""
-
-import matplotlib.pyplot as plt
-import seaborn as sns
-import plotly.graph_objects as go
-import plotly.express as px
-from plotly.subplots import make_subplots
-import plotly.offline as pyo
-import pandas as pd
-import numpy as np
-import logging
-from typing import Dict, List, Optional, Tuple
-import warnings
-from pathlib import Path
-
-warnings.filterwarnings('ignore')
-logger = logging.getLogger(__name__)
-
-class StaticVisualizer:
-    """
-    Creates static visualizations using matplotlib and seaborn
-    """
-    
-    def __init__(self, config):
-        self.config = config
-        self.colors = config.colors
-        self.setup_style()
-    
-    def setup_style(self):
-        """Setup matplotlib and seaborn styling"""
-        plt.style.use(self.config.style)
-        sns.set_palette(self.config.color_palette)
+            logger.warning(f"#!/usr/bin/env python3 test_visualizers()Could not create performance heatmap: {e}")
+            axes[0,0].text(0.5, 0.5, 'Error creating heatmap', ha='center', va='center')
         
-        # Set default figure parameters
-        plt.rcParams['figure.figsize'] = self.config.figure_
+        # 2. Stability analysis (CV)
+        try:
+            pivot_cv = perf_stats.pivot_table(
+                values='cv', 
+                index=['device_id_ascii', 'gpu_index'], 
+                columns='metric_id'
+            )
+            
+            if not pivot_cv.empty:
+                sns.heatmap(pivot_cv, ax=axes[0,1], cmap='Reds', 
+                          annot=True, fmt='.3f', cbar_kws={'label': 'Coefficient of Variation'})
+                axes[0,1].set_title('Coefficient of Variation (Stability)', 
+                                  fontsize=14, color=self.colors['warning'])
+            else:
+                axes[0,1].text(0.5, 0.5, 'No CV data available', ha='center', va='center')
+                
+        except Exception as e:
+            logger.warning(f"Could not create CV heatmap: {e}")
+            axes[0,1].text(0.5, 0.5, 'Error creating CV heatmap', ha='center', va='center')
+        
+        # 3. CRC failures by device
+        try:
+            crc_summary = perf_stats.groupby(['device_id_ascii', 'gpu_index'])['crc_failures'].sum().reset_index()
+            
+            if not crc_summary.empty and crc_summary['crc_failures'].sum() > 0:
+                sns.barplot(data=crc_summary, x='device_id_ascii', y='crc_failures', 
+                          hue='gpu_index', ax=axes[1,0], palette='Reds')
+                axes[1,0].set_title('CRC32C Failures by Device & GPU', 
+                                  fontsize=14, color=self.colors['danger'])
+                axes[1,0].tick_params(axis='x', rotation=45)
+            else:
+                axes[1,0].text(0.5, 0.5, 'No CRC failures detected', ha='center', va='center')
+                axes[1,0].set_title('CRC32C Failures by Device & GPU', fontsize=14)
+                
+        except Exception as e:
+            logger.warning(f"Could not create CRC chart: {e}")
+            axes[1,0].text(0.5, 0.5, 'Error creating CRC chart', ha='center', va='center')
+        
+        # 4. Performance score distribution
+        try:
+            if 'performance_score' in perf_stats.columns:
+                sns.histplot(data=perf_stats, x='performance_score', bins=20, ax=axes[1,1],
+                           color=self.colors['accent'], alpha=0.7)
+                axes[1,1].set_title('Performance Score Distribution', 
+                                  fontsize=14, color=self.colors['accent'])
+                axes[1,1].axvline(perf_stats['performance_score'].mean(), 
+                                color=self.colors['warning'], linestyle='--', label='Mean')
+                axes[1,1].legend()
+            else:
+                axes[1,1].text(0.5, 0.5, 'No performance scores available', ha='center', va='center')
+                
+        except Exception as e:
+            logger.warning(f"Could not create performance distribution: {e}")
+            axes[1,1].text(0.5, 0.5, 'Error creating distribution', ha='center', va='center')
+        
+        plt.tight_layout()
+        plt.savefig(output_path, dpi=self.config.dpi, bbox_inches='tight', 
+                   facecolor='black', edgecolor='none')
+        plt.show()
+        
+        logger.info(f"✅ Performance chart saved to {output_path}")
