@@ -1,150 +1,138 @@
-<<<<<<< HEAD
 import os
 import sys
 import time
-import random
+from io import StringIO
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dotenv import load_dotenv
-from influxdb_client_3 import Point, InfluxDBClient3
+from influxdb_client_3 import InfluxDBClient3
 
-
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..","..")))
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.append(BASE_DIR)
 from src.utils.decorators import log_latency
 
-# Load environment
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ENV_PATH = os.path.join(BASE_DIR, "..", "..", "configs", ".env")
+ENV_PATH = os.path.join(BASE_DIR, "configs", ".env")
 load_dotenv(dotenv_path=ENV_PATH)
+from src.utils.logging_config import setup_logging
 
-# Initialize InfluxDB client
-client = InfluxDBClient3(
-    host=os.getenv("INFLUXDB_HOST", ""),
-    token=os.getenv("INFLUXDB_TOKEN", ""),
-    database=os.getenv("INFLUXDB_DATABASE", "")
-)
+logger = setup_logging()
 
-def generate_unique_records(num_records: int):
-    """Generate a list of unique telemetry points"""
-    base_ns = time.time_ns()
-    records = []
-    for i in range(num_records):
-        records.append({
-            "schema_version": 1,
-            "device_id_ascii": ''.join(random.choices("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", k=8)),
-            "gpu_index": random.randint(0, 15),
-            "timestamp_ns": base_ns + i,
-            "scope": random.choice(["DEVICE", "BLOCK", "THREAD"]),
-            "block_id": random.randint(0, 65534),
-            "thread_id": random.randint(0, 1023),
-            "metric_id": random.randint(0, 2000),
-            "value_bits": random.randint(0, 100000),
-            "unit_code": random.randint(0, 255),
-            "scale_1eN": str(random.randint(-9, 9))})
-    return records
-def split_fields_tags(records):
-    points = []
-    for record in records:
-        point = Point("tele")
-        # Tags
-        point.tag("device_id_ascii", str(record["device_id_ascii"]))
-        point.tag("scope", str(record["scope"]))
-        point.tag("gpu_index", str(record["gpu_index"]))
-        point.tag("block_id", str(record["block_id"]))
-        point.tag("thread_id", str(record["thread_id"]))
-        point.tag("metric_id", str(record["metric_id"]))
-        point.tag("unit_code", str(record["unit_code"]))
-        # Fields
-        point.field("schema_version", float(record["schema_version"]))
-        point.field("value_bits", float(record["value_bits"]))
-        point.field("scale_1eN", str(record["scale_1eN"]))
-        # Timestamp
-        point.time(record["timestamp_ns"], write_precision="ns")
-        points.append(point)
+class LPWriterUltraPipeline:
+    def __init__(self, workers=8, batch_size=50_000):
+        self.client = InfluxDBClient3(
+            host=os.getenv("INFLUXDB_HOST", ""),
+            token=os.getenv("INFLUXDB_TOKEN", ""),
+            database=os.getenv("INFLUXDB_DATABASE", "")
+        )
+        self.tag1_values = [f"device_id=FIXED{i:02d}" for i in range(1, 6)]
+        self.tag2_values = [f"region=R{i}" for i in range(1, 6)]
+        self.workers = workers
+        self.batch_size = batch_size
 
-    return points
+    def _write_batch(self, payload: str):
+        self.client.write(record=payload, no_sync=True)
+        return len(payload.splitlines())
 
-@log_latency
-def send_records(points, batch_size=50000):
-    # Send in batches
-    for i in range(0, len(points), batch_size):
-        client.write(record=points[i:i+batch_size])
+    def generate_batches(self, num_records: int):
+        base_ns = time.time_ns()
+        all_batches = []
+
+        for i in range(0, num_records, self.batch_size):
+            buf = StringIO()
+            end_idx = min(i + self.batch_size, num_records)
+            for j in range(i, end_idx):
+                t1 = self.tag1_values[j % 5]
+                t2 = self.tag2_values[(j // 5) % 5]
+                v1 = float(j)
+                v2 = j % 100
+                v3 = (j * 2) % 500
+                v4 = (j * j) % 1000
+                buf.write(
+                    f"test_3,{t1},{t2} value1={v1},value2={v2},value3={v3},value4={v4} {base_ns + j}\n"
+                )
+            all_batches.append(buf.getvalue())
+
+        return all_batches
+
+    @log_latency
+    def write_batches(self, all_batches):
+        with ThreadPoolExecutor(max_workers=self.workers) as executor:
+            futures = [executor.submit(self._write_batch, batch) for batch in all_batches]
+            sum_lines = 0
+            for future in as_completed(futures):
+                sum_lines += future.result()
+        return sum_lines
 
 if __name__ == "__main__":
     NUM_RECORDS = 1000000
     telemetry_records = generate_unique_records(NUM_RECORDS)
     points = split_fields_tags(telemetry_records)
-=======
+
 import os
 import sys
 import time
-import random
+from io import StringIO
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dotenv import load_dotenv
-from influxdb_client_3 import Point, InfluxDBClient3
+from influxdb_client_3 import InfluxDBClient3
 
-
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..","..")))
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.append(BASE_DIR)
 from src.utils.decorators import log_latency
 
-# Load environment
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ENV_PATH = os.path.join(BASE_DIR, "..", "..", "configs", ".env")
+ENV_PATH = os.path.join(BASE_DIR, "configs", ".env")
 load_dotenv(dotenv_path=ENV_PATH)
+from src.utils.logging_config import setup_logging
 
-# Initialize InfluxDB client
-client = InfluxDBClient3(
-    host=os.getenv("INFLUXDB_HOST", ""),
-    token=os.getenv("INFLUXDB_TOKEN", ""),
-    database=os.getenv("INFLUXDB_DATABASE", "")
-)
+logger = setup_logging()
 
-def generate_unique_records(num_records: int):
-    """Generate a list of unique telemetry points"""
-    base_ns = time.time_ns()
-    records = []
-    for i in range(num_records):
-        records.append({
-            "schema_version": 1,
-            "device_id_ascii": ''.join(random.choices("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", k=8)),
-            "gpu_index": random.randint(0, 15),
-            "timestamp_ns": base_ns + i,
-            "scope": random.choice(["DEVICE", "BLOCK", "THREAD"]),
-            "block_id": random.randint(0, 65534),
-            "thread_id": random.randint(0, 1023),
-            "metric_id": random.randint(0, 2000),
-            "value_bits": random.randint(0, 100000),
-            "unit_code": random.randint(0, 255),
-            "scale_1eN": str(random.randint(-9, 9))})
-    return records
-def split_fields_tags(records):
-    points = []
-    for record in records:
-        point = Point("tele")
-        # Tags
-        point.tag("device_id_ascii", str(record["device_id_ascii"]))
-        point.tag("scope", str(record["scope"]))
-        point.tag("gpu_index", str(record["gpu_index"]))
-        point.tag("block_id", str(record["block_id"]))
-        point.tag("thread_id", str(record["thread_id"]))
-        point.tag("metric_id", str(record["metric_id"]))
-        point.tag("unit_code", str(record["unit_code"]))
-        # Fields
-        point.field("schema_version", float(record["schema_version"]))
-        point.field("value_bits", float(record["value_bits"]))
-        point.field("scale_1eN", str(record["scale_1eN"]))
-        # Timestamp
-        point.time(record["timestamp_ns"], write_precision="ns")
-        points.append(point)
+class LPWriterUltraPipeline:
+    def __init__(self, workers=8, batch_size=50_000):
+        self.client = InfluxDBClient3(
+            host=os.getenv("INFLUXDB_HOST", ""),
+            token=os.getenv("INFLUXDB_TOKEN", ""),
+            database=os.getenv("INFLUXDB_DATABASE", "")
+        )
+        self.tag1_values = [f"device_id=FIXED{i:02d}" for i in range(1, 6)]
+        self.tag2_values = [f"region=R{i}" for i in range(1, 6)]
+        self.workers = workers
+        self.batch_size = batch_size
 
-    return points
+    def _write_batch(self, payload: str):
+        self.client.write(record=payload, no_sync=True)
+        return len(payload.splitlines())
 
-@log_latency
-def send_records(points, batch_size=50000):
-    # Send in batches
-    for i in range(0, len(points), batch_size):
-        client.write(record=points[i:i+batch_size])
+    def generate_batches(self, num_records: int):
+        base_ns = time.time_ns()
+        all_batches = []
+
+        for i in range(0, num_records, self.batch_size):
+            buf = StringIO()
+            end_idx = min(i + self.batch_size, num_records)
+            for j in range(i, end_idx):
+                t1 = self.tag1_values[j % 5]
+                t2 = self.tag2_values[(j // 5) % 5]
+                v1 = float(j)
+                v2 = j % 100
+                v3 = (j * 2) % 500
+                v4 = (j * j) % 1000
+                buf.write(
+                    f"test_3,{t1},{t2} value1={v1},value2={v2},value3={v3},value4={v4} {base_ns + j}\n"
+                )
+            all_batches.append(buf.getvalue())
+
+        return all_batches
+
+    @log_latency
+    def write_batches(self, all_batches):
+        with ThreadPoolExecutor(max_workers=self.workers) as executor:
+            futures = [executor.submit(self._write_batch, batch) for batch in all_batches]
+            sum_lines = 0
+            for future in as_completed(futures):
+                sum_lines += future.result()
+        return sum_lines
 
 if __name__ == "__main__":
-    NUM_RECORDS = 1000000
-    telemetry_records = generate_unique_records(NUM_RECORDS)
-    points = split_fields_tags(telemetry_records)
->>>>>>> 86874c709507d7cbd01957bdf949cf8a8497a568
-    send_records(points)
+    writer = LPWriterUltraPipeline(workers=8, batch_size=50_000)
+    batches = writer.generate_batches(num_records=1_000_000)
+    points_written = writer.write_batches(batches)
+    logger.info(f"Wrote {points_written} points to InfluxDB in {writer.write_batches.last_latency:.2f} ms; start={writer.write_batches.last_start_time}")

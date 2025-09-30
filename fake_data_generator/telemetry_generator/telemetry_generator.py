@@ -1,8 +1,3 @@
-"""
-telemetry_generator.py
-Main class for advanced telemetry data generation - Updated with Fault Injection
-"""
-
 import json
 import math
 import os
@@ -17,7 +12,7 @@ from .types_and_enums import RecordType, OutputFormat, TelemetryRecord
 from .binary_schema import BinarySchemaProcessor
 from .binary_packer import BinaryRecordPacker
 from .gpu_accelerator import GPUAcceleratedGenerator
-from .data_generators_2 import FaultAwareRecordDataPopulator, RecordDataPopulator
+from .data_generators import FaultAwareRecordDataPopulator, RecordDataPopulator
 from .formatters import OutputFormatter
 from .fault_injector import FaultInjector, FaultType, FaultConfig
 
@@ -203,7 +198,7 @@ class EnhancedTelemetryGeneratorPro:
 
             # Generate data - SIMPLIFIED: Both populators now return tuple
             try:
-                data, fault_details = self.data_populator.populate_record_data(
+                data, fault_details = self.data_populator.populate(
                     seq_id, timestamp, inject_faults
                 )
                         

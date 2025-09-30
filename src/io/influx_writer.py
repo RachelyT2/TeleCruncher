@@ -103,7 +103,7 @@ class InfluxWriterLP:
         threading.Thread(target=self._write_buffer_to_db, args=(buffer_copy,), daemon=True).start()
         self._last_flush = time_ns() / 1e9
 
-    @log_latency
+    # @log_latency
     def _write_buffer_to_db(self, buffer_lines):
         if not buffer_lines:
             return
@@ -111,8 +111,9 @@ class InfluxWriterLP:
         payload = "\n".join(buffer_lines) + "\n"
         for attempt in range(1, self.max_retries + 1):
             try:
-                self.db.write(record=payload, no_sync=True)
-                logger.info(f"✅ Wrote {len(buffer_lines)} LP points to InfluxDB")
+                self._only_write_buffer_to_db(payload)
+                # self.db.write(record=payload, no_sync=True)
+                logger.info(f"Wrote {len(payload.splitlines())} points to InfluxDB in {self._only_write_buffer_to_db.last_latency:.2f} ms; start={self._only_write_buffer_to_db.last_start_time}")
                 return
             except Exception as e:
                 logger.warning(f"Write attempt {attempt} failed: {e}")
@@ -137,3 +138,9 @@ class InfluxWriterLP:
         self._stop_event.set()
         self._thread.join()
         self.flush_remaining()
+
+
+    @log_latency
+    def _only_write_buffer_to_db(self, buffer):
+        self.db.write(record=buffer, no_sync=True)
+
