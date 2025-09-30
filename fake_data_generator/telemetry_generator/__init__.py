@@ -32,9 +32,8 @@ from .gpu_batch_generator import GPUBatchGenerator
 # -------------------------
 # Data Generators
 # -------------------------
-from .data_generators_2 import (
+from .data_generators import (
     FieldDataGenerator, 
-    RecordDataPopulator,          
     FaultAwareRecordDataPopulator, 
     create_clean_populator,
     create_development_populator,
@@ -132,7 +131,6 @@ __all__ = [
     
     # Data generators 
     'FieldDataGenerator',
-    'RecordDataPopulator',           
     'FaultAwareRecordDataPopulator', 
     'create_clean_populator',
     'create_development_populator',

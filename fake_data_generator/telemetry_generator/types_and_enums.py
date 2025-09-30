@@ -1,4 +1,3 @@
-
 """
 types_and_enums.py
 Basic definitions, enums and data types for the telemetry system

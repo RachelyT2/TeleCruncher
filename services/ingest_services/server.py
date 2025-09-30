@@ -18,6 +18,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
         self.schema_path = schema_path or os.path.join(
             BASE_DIR, "src", "schemas","schema", "telemetry.schema.json"
         )
+        print(self.schema_path)
         self.db = InfluxWriterLP()
         self.codec = TelemetryCodec(schema_path=self.schema_path)
 
@@ -30,7 +31,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 if not payload:
                     continue
 
-                logger.info("📥 Telemetry data received")
+                logger.info("Telemetry data received")
                 result = self.codec.decode_packet_with_schema_id(payload)
 
                 if not result.ok:
@@ -41,7 +42,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 route = SCHEMA_ROUTES.get(schema_id)
 
                 if not route:
-                    logger.error(f"❌ No route found for schema_id={schema_id}")
+                    logger.error(f"No route found for schema_id={schema_id}")
                     continue
 
                 data_to_convert = result.data.copy()
@@ -65,7 +66,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
             return
 
         except Exception as e:
-            logger.error(f"❌ Server error: {e}")
+            logger.error(f"Server error: {e}")
             await context.abort(grpc.StatusCode.INTERNAL, f"Server error: {e}")
             return
 
@@ -83,7 +84,7 @@ async def serve(schema_path: str = None):
     listen_addr = "[::]:50051"
     server.add_insecure_port(listen_addr)
 
-    logger.info(f"🚀 gRPC server is running on {listen_addr}")
+    logger.info(f"gRPC server is running on {listen_addr}")
 
     await server.start()
     await server.wait_for_termination()
