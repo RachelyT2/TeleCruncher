@@ -273,7 +273,7 @@ class RollingFileWriter:
             # Binary format with record separator for error recovery
             if generator and hasattr(generator, 'pack_record_enhanced'):
                 binary_data = generator.pack_record_enhanced(record)
-                return binary_data  # הוסף newline אחרי כל רשומה
+                return binary_data       
             else:
                 # Fallback binary serialization
                 fallback_data = self._simple_binary_serialize(record)

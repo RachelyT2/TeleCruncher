@@ -42,7 +42,6 @@ class GPUGenericFieldGenerator:
         field_type = field.get("type", "")
         bits = field.get("bits", 8)
         
-        # 1. בדיקת const בכל המקומות האפשריים
         if "const" in field:
             return field["const"]
         
@@ -50,7 +49,6 @@ class GPUGenericFieldGenerator:
         if "const" in original_info:
             return original_info["const"]
         
-        # 2. בדיקת min/max constraints (חשוב - לפני כל השאר!)
         min_val = field.get("min")
         max_val = field.get("max")
         if min_val is not None and max_val is not None:
@@ -83,13 +81,11 @@ class GPUGenericFieldGenerator:
                 values = list(field["enum"].values())
             return random.randint(0, len(values) - 1) if values else 0
         
-        # 6. Device ID - גודל משתנה לפי bits
         if "device_id" in field_name:
             length = bits // 8
             chars = string.ascii_uppercase + string.digits
             return ''.join(random.choices(chars, k=length))
         
-        # 7. Memory location עם nullable
         if "memory" in field_name and "location" in field_name:
             if field.get("nullable") and random.random() < 0.3:
                 return 0
@@ -120,7 +116,6 @@ class GPUGenericFieldGenerator:
         if "float" in field_type:
             return round(random.uniform(0, 100), 2)
         
-        # 14. Integer types - ברירת מחדל
         if "uint" in field_type:
             max_val = min((1 << bits) - 1, 1000000)
             return random.randint(0, max_val)
@@ -128,7 +123,6 @@ class GPUGenericFieldGenerator:
             max_val = min((1 << (bits-1)) - 1, 500000)
             return random.randint(-max_val, max_val)
         
-        # 15. ברירת מחדל כללית
         return random.randint(0, 255)
        
     @staticmethod
