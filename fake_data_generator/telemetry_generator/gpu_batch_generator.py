@@ -146,10 +146,14 @@ class GPUBatchGenerator:
             populator = RecordDataPopulator(self.schema_processor)
             records = []
             
+
+
             for i in range(batch_size):
                 try:
                     seq_id = next_seq_id + i
+
                     timestamp = time.time_ns() + i
+
                     data = populator.populate_record_data(seq_id, timestamp)
                     
                     record = TelemetryRecord(
