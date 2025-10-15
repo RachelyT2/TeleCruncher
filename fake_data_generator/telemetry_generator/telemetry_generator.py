@@ -186,7 +186,11 @@ class EnhancedTelemetryGeneratorPro:
             if record_type is None:
                 record_type = self.default_record_type
             
-            timestamp = time.time_ns()
+            # Ensure at least 1 second difference between timestamps
+            current_time_ns = time.time_ns()
+            if hasattr(self, '_last_timestamp_ns') and current_time_ns <= self._last_timestamp_ns:
+                current_time_ns = self._last_timestamp_ns + 1_000_000_000  # Add 1 second in nanoseconds
+            self._last_timestamp_ns = current_time_ns
             
             if seq_id is None:
                 seq_id = self._next_seq_id
@@ -199,16 +203,15 @@ class EnhancedTelemetryGeneratorPro:
             # Generate data - SIMPLIFIED: Both populators now return tuple
             try:
                 data, fault_details = self.data_populator.populate(
-                    seq_id, timestamp, inject_faults
+                    seq_id, current_time_ns, inject_faults
                 )
-                        
             except Exception as e:
                 self.logger.error(f"Failed to populate record data: {e}")
                 raise
             
             record = TelemetryRecord(
                 record_type=record_type,
-                timestamp=timestamp,
+                timestamp=current_time_ns,
                 sequence_id=seq_id,
                 data=data
             )
