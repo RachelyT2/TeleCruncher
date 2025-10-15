@@ -32,7 +32,7 @@ plt.title('Throughput per GPU MIG Profile')
 plt.show()
 
 # ---------- Overhead visualization ----------
-threshold = 10  # אחוז שימוש נמוך מ-10% נחשב idle
+threshold = 10  # A usage percentage lower than 10% is considered idle.
 
 def calc_idle_pct(sub_df):
     idle_time = (sub_df['value_bits'] < threshold).sum()
