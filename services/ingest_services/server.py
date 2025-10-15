@@ -18,7 +18,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
         self.schema_path = schema_path or os.path.join(
             BASE_DIR, "src", "schemas","schema", "telemetry.schema.json"
         )
-        print(self.schema_path)
+        print(f"self.schema_path: {self.schema_path}")
         self.db = InfluxWriterLP()
         self.codec = TelemetryCodec(schema_path=self.schema_path)
 

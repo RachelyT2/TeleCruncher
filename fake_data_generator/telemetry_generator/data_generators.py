@@ -87,18 +87,33 @@ class FieldGenerator:
 
     @staticmethod
     def _generate_dependent(field: Dict[str, Any], dependency_value: Any) -> Any:
-        """Generate values with dependencies"""
+        """Generate values with dependencies, honoring min/max if present"""
         fname = field.get("name", "").lower()
+        dep_up = str(dependency_value).upper()
+
+        # extract min/max from schema if defined
+        min_val, max_val = field.get("min"), field.get("max")
+
         if "value" in fname and "bits" in fname:
-            if dependency_value == 0:  # FLOAT
-                float_val = random.uniform(-1000, 1000)
-                return struct.unpack('I', struct.pack('f', float_val))[0]
-            elif dependency_value == 1:  # UINT
-                return random.randint(0, 1000000)
-            elif dependency_value == 2:  # INT
-                return random.randint(-500000, 500000)
-            elif dependency_value == 3:  # BOOL
-                return random.randint(0, 1)
+            if dep_up in ("FLOAT", "FLOAT32", "FLOAT64"):
+                low, high = (min_val, max_val) if min_val is not None and max_val is not None else (-1000, 1000)
+                float_val = random.uniform(low, high)
+                try:
+                    return struct.unpack('I', struct.pack('f', float_val))[0]
+                except struct.error:
+                    return int(round(float_val))
+
+            elif dep_up.startswith("UINT"):
+                low, high = (min_val, max_val) if min_val is not None and max_val is not None else (0, 1000000)
+                return random.randint(low, high)
+
+            elif dep_up.startswith("INT"):
+                low, high = (min_val, max_val) if min_val is not None and max_val is not None else (-500000, 500000)
+                return random.randint(low, high)
+
+            elif dep_up == "BOOL":
+                return 1 if random.random() < 0.5 else 0
+
         return FieldGenerator.generate(field)
 
     @staticmethod
@@ -156,28 +171,41 @@ class RecordDataPopulator:
             data = faulty_record.data
 
         return data, fault_details
-
+    
     def _generate_clean(self, seq_id: int, timestamp: int) -> Dict[str, Any]:
-        """Generate clean (no-fault) record data"""
         data = {}
-        for field in self.schema_processor.fields:
-            data[field["name"]] = self.field_generator.generate(field, data)
+        fields_to_generate = list(self.schema_processor.fields)
 
-        # Override sequence & timestamp
-        for field in self.schema_processor.fields:
-            fname = field["name"].lower()
-            if "seq" in fname or "sequence" in fname:
-                data[field["name"]] = seq_id
-            elif "timestamp" in fname or "time" in fname:
-                if "const" not in field:
-                    data[field["name"]] = timestamp
+        while fields_to_generate:
+            progress = False 
 
-        # Resolve dependencies
-        for field in self.schema_processor.fields:
-            if "depends_on" in field.get("interpret", {}):
-                data[field["name"]] = self.field_generator.generate(field, data)
+            for field in fields_to_generate[:]:  
+                fname = field["name"]
+                depends_on = field.get("depends_on")
+                rules = field.get("rules")
+
+                if not depends_on or depends_on in data:
+                    if depends_on and rules:
+                        dep_value = data[depends_on]
+                        ftype = field.get("type", "").lower()
+                        fvals = field.get("values")
+                        if ftype == "enum" and fvals:
+                            dep_value = fvals[dep_value] if 0 <= dep_value < len(fvals) else None
+
+                        allowed_values = rules.get(dep_value, [])
+                        data[fname] = random.choice(allowed_values) if allowed_values else None
+                    else:
+                        data[fname] = self.field_generator.generate(field, data)
+
+                    fields_to_generate.remove(field)
+                    progress = True
+
+            if not progress:
+                unresolved = [f["name"] for f in fields_to_generate if f.get("depends_on") not in data]
+                raise ValueError(f"Unresolved dependencies: {unresolved}")
 
         return data
+
 
     # Fault injection controls
     def enable_fault_injection(self, fault_injector: FaultInjector):

@@ -1,5 +1,6 @@
 from src.utils.decorators import log_latency
 from .codec import TelemetryCodec, DecodeResult
+from .crc32c import crc32c
 
 def encode_packet(fields: dict, schema_path: str | None = None) -> bytes:
     codec = TelemetryCodec(schema_path)
