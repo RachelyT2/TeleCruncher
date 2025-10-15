@@ -5,10 +5,10 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 
 from src.io.influx_reader import InfluxReader
-# יצירת אובייקט של InfluxReader
+
 reader = InfluxReader()
 
-# ---------- שאילתת SQL לשליפת הנתונים ----------
+
 sql_query = f'''
 SELECT *
 FROM gpu_mig_telemetry_v1'''
