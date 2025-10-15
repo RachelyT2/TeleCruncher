@@ -55,52 +55,29 @@ class OutputFormatter:
             }
            
             # Fields - actual data
-            try:
-                fields = record.data.copy()
-            except AttributeError:
-                fields = dict(record.data) if record.data else {}
-           
-            # Convert timestamp to nanoseconds
-            timestamp = record.timestamp
+            fields = record.data.copy()
            
             # Tags string
-            try:
-                tags_str = ',' + ','.join(f"{k}={v}" for k, v in tags.items()) if tags else ''
-            except Exception as e:
-                raise ValueError(f"Error formatting tags: {e}")
+            tags_str = ',' + ','.join(f"{k}={v}" for k, v in tags.items()) if tags else ''
            
             # Fields string
             field_pairs = []
             for key, value in fields.items():
-                try:
-                    if isinstance(value, str):
-                        # Escape quotes and special characters in string values
-                        escaped_value = value.replace('"', '\\"')
-                        field_pairs.append(f'{key}="{escaped_value}"')
-                    elif isinstance(value, bool):
-                        field_pairs.append(f'{key}={str(value).lower()}')
-                    elif isinstance(value, float):
-                        if not (float('-inf') < value < float('inf')):
-                            raise ValueError(f"Invalid float value for field {key}: {value}")
-                        field_pairs.append(f'{key}={value}')
-                    else:  # int or other numeric types
-                        field_pairs.append(f'{key}={value}i')
-                except Exception as e:
-                    raise ValueError(f"Error formatting field {key} with value {value}: {e}")
+                if isinstance(value, str):
+                    escaped_value = value.replace('"', '\\"')
+                    field_pairs.append(f'{key}="{escaped_value}"')
+                elif isinstance(value, bool):
+                    field_pairs.append(f'{key}={str(value).lower()}')
+                elif isinstance(value, float):
+                    field_pairs.append(f'{key}={value}')
+                else:  # int
+                    field_pairs.append(f'{key}={value}i')
            
-            if not field_pairs:
-                raise ValueError("No valid fields found for InfluxDB line protocol")
+            fields_str = ','.join(field_pairs)
            
-            try:
-                fields_str = ','.join(field_pairs)
-            except Exception as e:
-                raise ValueError(f"Error joining field pairs: {e}")
-           
-            return f"{measurement}{tags_str} {fields_str} {timestamp}\n"
-            
+            # Use nanoseconds for the timestamp
+            return f"{measurement}{tags_str} {fields_str} {record.timestamp}\n"
         except Exception as e:
-            if isinstance(e, (ValueError, RuntimeError)):
-                raise
             raise RuntimeError(f"Unexpected error formatting InfluxDB line: {e}")
    
     def prepare_json_array_data(self, record: TelemetryRecord) -> Dict[str, Any]:
