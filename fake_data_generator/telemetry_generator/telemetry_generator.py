@@ -113,7 +113,7 @@ class EnhancedTelemetryGeneratorPro:
         """Load and validate advanced schema"""
         if not os.path.exists(schema_file):
             raise FileNotFoundError(f"Schema file {schema_file} not found")
-        
+
         try:
             with open(schema_file, "r", encoding='utf-8') as f:
                 self.schema: Dict[str, Any] = json.load(f)
@@ -121,6 +121,46 @@ class EnhancedTelemetryGeneratorPro:
             raise ValueError(f"Invalid JSON schema: {e}")
         except Exception as e:
             raise ValueError(f"Error loading schema file: {e}")
+
+        # Validate ALL fields in schema (both in 'fields' array and root-level objects)
+        fields_to_validate = []
+        
+        # Collect fields from 'fields' array if exists
+        if "fields" in self.schema:
+            fields_to_validate.extend(self.schema.get("fields", []))
+        
+        # Collect root-level field definitions (excluding metadata keys)
+        metadata_keys = {"schema_name", "endianness", "total_bits", "validation", "fields"}
+        for key, value in self.schema.items():
+            if key not in metadata_keys and isinstance(value, dict) and "type" in value:
+                field_def = value.copy()
+                field_def["name"] = key  # Add name for logging
+                fields_to_validate.append(field_def)
+        
+        # Validate each field
+        for field in fields_to_validate:
+            if field.get("type") == "enum":
+                field_name = field.get("name", "unknown")
+                
+                # if "rules" in field:
+                #     self.logger.debug(f"Enum field '{field_name}' has rules - skipping values validation")
+                #     continue
+                
+                enum_name = field.get("enum_name")
+                enum_values = field.get("values", [])
+                
+                if not enum_values and enum_name:
+                    if self.types_file and os.path.exists(self.types_file):
+                        with open(self.types_file, "r", encoding='utf-8') as tf:
+                            types_dict = json.load(tf)
+                            enum_values = types_dict.get(enum_name, [])
+                
+                if not enum_values:
+                    raise ValueError(
+                        f"Enum field '{field_name}' has no values defined and no rules. "
+                        f"Either provide 'values' array, 'enum_name' reference, or 'rules' object."
+                    )
+
 
     def _setup_fault_injection(
         self, 
@@ -174,50 +214,42 @@ class EnhancedTelemetryGeneratorPro:
         self, 
         seq_id: Optional[int] = None, 
         record_type: RecordType = None,
-        inject_faults: bool = None
+        inject_faults: Optional[bool] = None
     ) -> Tuple[TelemetryRecord, List[Dict[str, Any]]]:
         """
-        Generate advanced telemetry record with optional faults
-        
-        Returns:
-            Tuple of (record, fault_details)
+        Generate advanced telemetry record with optional faults.
+        Handles rules-based value selection instead of static values.
         """
+        record_type = record_type or self.default_record_type
+        timestamp = time.time_ns()
+        
+        if seq_id is None:
+            seq_id = self._next_seq_id
+            self._next_seq_id += 1
+
+        inject_faults = self.fault_enabled if inject_faults is None else inject_faults
+
         try:
-            if record_type is None:
-                record_type = self.default_record_type
-            
-            # Ensure at least 1 second difference between timestamps
-            current_time_ns = time.time_ns()
-            if hasattr(self, '_last_timestamp_ns') and current_time_ns <= self._last_timestamp_ns:
-                current_time_ns = self._last_timestamp_ns + 1_000_000_000  # Add 1 second in nanoseconds
-            self._last_timestamp_ns = current_time_ns
-            
-            if seq_id is None:
-                seq_id = self._next_seq_id
-                self._next_seq_id += 1
+            # Pass context to data populator for rules evaluation
+            context = {}
+            if self.add_sequential_id:
+                context[self.id_field_name] = seq_id
 
-            # Determine whether to inject faults
-            if inject_faults is None:
-                inject_faults = self.fault_enabled
+            # Populate data respecting rules
+            data, fault_details = self.data_populator.populate(
+                seq_id=seq_id,
+                timestamp=timestamp,
+                inject_faults=inject_faults,
+            )
 
-            # Generate data - SIMPLIFIED: Both populators now return tuple
-            try:
-                data, fault_details = self.data_populator.populate(
-                    seq_id, current_time_ns, inject_faults
-                )
-            except Exception as e:
-                self.logger.error(f"Failed to populate record data: {e}")
-                raise
-            
             record = TelemetryRecord(
                 record_type=record_type,
                 timestamp=current_time_ns,
                 sequence_id=seq_id,
                 data=data
             )
-            
             return record, fault_details
-            
+
         except Exception as e:
             self.logger.error(f"Failed to generate enhanced record: {e}")
             raise
@@ -365,51 +397,31 @@ class EnhancedTelemetryGeneratorPro:
         self, 
         batch_size: int,
         record_type: RecordType = RecordType.UPDATE,
-        fault_ratio: float = None
+        fault_ratio: Optional[float] = None
     ) -> Tuple[List[TelemetryRecord], List[Dict[str, Any]]]:
-        """
-        Generate batch of records with fault ratio control
-        
-        Args:
-            batch_size: Number of records
-            record_type: Type of records
-            fault_ratio: Fault ratio (None = use global settings)
-        
-        Returns:
-            Tuple of (records_list, all_fault_details)
-        """
-        try:
-            records = []
-            all_fault_details = []
-            
-            for i in range(batch_size):
-                try:
-                    # Determine whether to inject faults for current record
-                    inject_faults = self.fault_enabled
-                    if fault_ratio is not None:
-                        inject_faults = random.random() < fault_ratio
-                    
-                    record, fault_details = self.generate_enhanced_record(
-                        record_type=record_type, 
-                        inject_faults=inject_faults
-                    )
-                    
-                    records.append(record)
-                    if fault_details:
-                        for fault in fault_details:
-                            fault['record_index'] = i
-                            fault['record_seq_id'] = record.sequence_id
-                        all_fault_details.extend(fault_details)
-                        
-                except Exception as e:
-                    self.logger.error(f"Failed to generate record {i} in batch: {e}")
-                    continue
-            
-            return records, all_fault_details
-            
-        except Exception as e:
-            self.logger.error(f"Failed to generate batch: {e}")
-            raise
+        """Generate batch of records with fault ratio control"""
+        records = []
+        all_fault_details = []
+
+        for i in range(batch_size):
+            inject_faults = self.fault_enabled
+            if fault_ratio is not None:
+                inject_faults = random.random() < fault_ratio
+
+            record, fault_details = self.generate_enhanced_record(
+                seq_id=self._next_seq_id,
+                record_type=record_type,
+                inject_faults=inject_faults
+            )
+
+            records.append(record)
+            if fault_details:
+                for fault in fault_details:
+                    fault['record_index'] = i
+                    fault['record_seq_id'] = record.sequence_id
+                all_fault_details.extend(fault_details)
+
+        return records, all_fault_details
 
     def write_records_enhanced(
         self,
