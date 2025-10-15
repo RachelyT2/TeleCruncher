@@ -318,3 +318,4 @@ class BinarySchemaProcessor:
             "has_validation": bool(self.validation),
             "validation_types": list(self.validation.keys()) if self.validation else []
         }
+                    
