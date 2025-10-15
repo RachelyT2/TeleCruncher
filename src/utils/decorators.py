@@ -1,22 +1,63 @@
 import time
+import asyncio
 from functools import wraps
 from src.utils.logging_config import setup_logging
 
-# Global logger
 logger = setup_logging()
+timings = []  # Optional global list to collect timings
 
 def log_latency(func):
     """
-    Log function execution time.
+    Decorator to measure function execution time.
+    Works for both synchronous and asynchronous functions.
+    Stores last_start_time and last_latency on the wrapper.
     """
+    is_coroutine = asyncio.iscoroutinefunction(func)
+
     @wraps(func)
-    def wrapper(*args, **kwargs):
-        start_time = time.perf_counter()  # Start timer
+    async def async_wrapper(*args, **kwargs):
+        cls_name = args[0].__class__.__name__ if args else "Unknown"
+        perf_start = time.perf_counter()
+        real_start = time.time()
         try:
-            return func(*args, **kwargs)  # Run function
+            return await func(*args, **kwargs)
         finally:
-            end_time = time.perf_counter()  # End timer
-            latency_ms = (end_time - start_time) * 1000
-            logger.info(f"[{func.__name__}] executed in {latency_ms:.2f} ms")
-            
-    return wrapper
+            perf_end = time.perf_counter()
+            latency_ms = (perf_end - perf_start) * 1000
+            async_wrapper.last_start_time = real_start
+            async_wrapper.last_latency = latency_ms
+            logger.info(f"[{cls_name}] {func.__name__} executed in {latency_ms:.2f} ms")
+            timings.append({
+                "class": cls_name,
+                "func": func.__name__,
+                "duration_ms": latency_ms
+            })
+
+    @wraps(func)
+    def sync_wrapper(*args, **kwargs):
+        cls_name = args[0].__class__.__name__ if args else "Unknown"
+        perf_start = time.perf_counter()
+        real_start = time.time()
+        try:
+            return func(*args, **kwargs)
+        finally:
+            perf_end = time.perf_counter()
+            latency_ms = (perf_end - perf_start) * 1000
+            sync_wrapper.last_start_time = real_start
+            sync_wrapper.last_latency = latency_ms
+            logger.info(f"[{cls_name}] {func.__name__} executed in {latency_ms:.2f} ms")
+            timings.append({
+                "class": cls_name,
+                "func": func.__name__,
+                "duration_ms": latency_ms
+            })
+
+    # Initialize wrapper attributes with default values
+    if is_coroutine:
+        async_wrapper.last_start_time = None
+        async_wrapper.last_latency = None
+        return async_wrapper
+    else:
+        sync_wrapper.last_start_time = None
+        sync_wrapper.last_latency = None
+        return sync_wrapper

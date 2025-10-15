@@ -2,27 +2,24 @@ import sys
 import os
 import asyncio
 import grpc
-
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
-
 from src.telemetry import convert, decode_packet
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
-from src.io.influx_writer import InfluxWriter
+from src.io.influx_writer import InfluxWriterLP
 from src.utils.logging_config import setup_logging
 from src.telemetry.codec import TelemetryCodec
 from src.telemetry.schema_loader import SCHEMA_ROUTES
-
 logger = setup_logging()
-
 
 class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
     def __init__(self, schema_path: str = None):
         self.schema_path = schema_path or os.path.join(
-            BASE_DIR, "src", "schemas", "telemetry.schema.json"
+            BASE_DIR, "src", "schemas","schema", "telemetry.schema.json"
         )
-        self.db = InfluxWriter()
+        print(self.schema_path)
+        self.db = InfluxWriterLP()
         self.codec = TelemetryCodec(schema_path=self.schema_path)
 
     async def IngestStream(self, request_iterator, context):
@@ -34,7 +31,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 if not payload:
                     continue
 
-                logger.info("📥 Telemetry data received")
+                logger.info("Telemetry data received")
                 result = self.codec.decode_packet_with_schema_id(payload)
 
                 if not result.ok:
@@ -45,7 +42,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 route = SCHEMA_ROUTES.get(schema_id)
 
                 if not route:
-                    logger.error(f"❌ No route found for schema_id={schema_id}")
+                    logger.error(f"No route found for schema_id={schema_id}")
                     continue
 
                 data_to_convert = result.data.copy()
@@ -69,7 +66,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
             return
 
         except Exception as e:
-            logger.error(f"❌ Server error: {e}")
+            logger.error(f"Server error: {e}")
             await context.abort(grpc.StatusCode.INTERNAL, f"Server error: {e}")
             return
 
@@ -87,12 +84,12 @@ async def serve(schema_path: str = None):
     listen_addr = "[::]:50051"
     server.add_insecure_port(listen_addr)
 
-    logger.info(f"🚀 gRPC server is running on {listen_addr}")
+    logger.info(f"gRPC server is running on {listen_addr}")
 
     await server.start()
     await server.wait_for_termination()
 
 
 if __name__ == "__main__":
-    SCHEMA_PATH = os.path.join(BASE_DIR, "src", "schemas", "telemetry.schema.json")
+    SCHEMA_PATH = os.path.join(BASE_DIR, "src", "schemas","schema", "telemetry.schema.json")
     asyncio.run(serve(SCHEMA_PATH))

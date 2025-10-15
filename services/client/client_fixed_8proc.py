@@ -2,7 +2,6 @@ import grpc
 import os
 import sys
 import asyncio
-
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..","..")))
 from multiprocessing import Pool, cpu_count
 from src.utils.decorators import log_latency
@@ -17,19 +16,19 @@ async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
     async with grpc.aio.insecure_channel(server) as channel:
         stub = pb2_grpc.TelemetryIngestStub(channel)
 
-        async def request_iterator():
-            sent = 0
-            with open(file_path, "rb") as f:
-                for line in f:
-                    line = line.rstrip(b"\r\n")
-                    if not line:
-                        continue
+        # async def request_iterator():
+        #     sent = 0
+        #     with open(file_path, "rb") as f:
+        #         for line in f:
+        #             line = line.rstrip(b"\r\n")
+        #             if not line:
+        #                 continue
 
-                    sent += 1
-                    yield pb2.TelemetryChunk(payload=line)
-            print(f"➡️ [{os.path.basename(file_path)}] Sent {sent} chunks")
+        #             sent += 1
+        #             yield pb2.TelemetryChunk(payload=line)
+        #     print(f"➡️ [{os.path.basename(file_path)}] Sent {sent} chunks")
 
-        record_size = 44
+        record_size = 91
         async def request_iterator():
             sent = 0
             with open(file_path, "rb") as f:
