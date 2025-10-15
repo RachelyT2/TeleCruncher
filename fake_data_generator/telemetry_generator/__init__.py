@@ -1,9 +1,29 @@
+import sys
+import os
+
+# -------------------------
+# Add project root to sys.path
+# -------------------------
+# Get the directory of this file
+current_file = os.path.abspath(__file__)
+# fake_data_generator/telemetry_generator/__init__.py
+telemetry_generator_dir = os.path.dirname(current_file)
+# fake_data_generator/
+fake_data_generator_dir = os.path.dirname(telemetry_generator_dir)
+# TeleCruncher/ (project root)
+PROJECT_ROOT = os.path.dirname(fake_data_generator_dir)
+
+print(f"DEBUG: PROJECT_ROOT = {PROJECT_ROOT}")  # הסר את זה אחרי שזה עובד
+
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
 # -------------------------
 # Core types and enums
 # -------------------------
 from .types_and_enums import (
     Number,
-    RecordType, 
+    RecordType,
     OutputFormat,
     TelemetryRecord
 )
@@ -12,16 +32,19 @@ from .types_and_enums import (
 # Schema & Binary Processing
 # -------------------------
 from .binary_schema import BinarySchemaProcessor
-from .binary_packer import BinaryRecordPacker
 
-# -------------------------
-# CRC32C Implementation
-# -------------------------
-from .crc32c import (
-    crc32c,
-    verify_crc32c_installation,
-    get_crc32c_implementation
-)
+# Absolute import from project root
+from src.telemetry.codec import TelemetryCodec as BinaryRecordPacker
+from src.telemetry import crc32c
+
+# # -------------------------
+# # CRC32C Implementation
+# # -------------------------
+# from .crc32c import (
+#     crc32c,
+#     verify_crc32c_installation,
+#     get_crc32c_implementation
+# )
 
 # -------------------------
 # GPU Acceleration
@@ -32,9 +55,8 @@ from .gpu_batch_generator import GPUBatchGenerator
 # -------------------------
 # Data Generators
 # -------------------------
-from .data_generators_2 import (
+from .data_generators import (
     FieldDataGenerator, 
-    RecordDataPopulator,          
     FaultAwareRecordDataPopulator, 
     create_clean_populator,
     create_development_populator,
@@ -127,12 +149,11 @@ __all__ = [
     
     # CRC32C
     'crc32c',
-    'verify_crc32c_installation',
-    'get_crc32c_implementation',
+    # 'verify_crc32c_installation',
+    # 'get_crc32c_implementation',
     
     # Data generators 
     'FieldDataGenerator',
-    'RecordDataPopulator',           
     'FaultAwareRecordDataPopulator', 
     'create_clean_populator',
     'create_development_populator',
@@ -277,26 +298,26 @@ def get_fault_types():
 # -------------------------
 # CRC32C Utilities
 # -------------------------
-def test_crc32c():
-    """Test CRC32C functionality and return status"""
-    try:
-        # Test with known data
-        test_data = b"123456789"
-        expected = 0xE3069283  # Known CRC32C value
-        result = crc32c(test_data)
+# def test_crc32c():
+#     """Test CRC32C functionality and return status"""
+#     try:
+#         # Test with known data
+#         test_data = b"123456789"
+#         expected = 0xE3069283  # Known CRC32C value
+#         result = crc32c(test_data)
         
-        return {
-            "working": result == expected,
-            "implementation": get_crc32c_implementation(),
-            "test_result": f"0x{result:08X}",
-            "expected": f"0x{expected:08X}"
-        }
-    except Exception as e:
-        return {
-            "working": False,
-            "implementation": "error",
-            "error": str(e)
-        }
+#         return {
+#             "working": result == expected,
+#             "implementation": get_crc32c_implementation(),
+#             "test_result": f"0x{result:08X}",
+#             "expected": f"0x{expected:08X}"
+#         }
+#     except Exception as e:
+#         return {
+#             "working": False,
+#             "implementation": "error",
+#             "error": str(e)
+#         }
 
 
 # -------------------------

@@ -8,3 +8,5 @@ __pycache__/
 bin/
 *.bin
 venv/
+logs.db
+plugins/*

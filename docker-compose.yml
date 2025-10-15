@@ -1,4 +1,3 @@
-
 version: "3.9"
 
 services:
@@ -78,6 +77,8 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: admin
     volumes:
       - grafana-data:/var/lib/grafana
+      - ./logs.db:/var/lib/grafana/sqlite/logs.db
+      - ./plugins/frser-sqlite-datasource:/var/lib/grafana/plugins/frser-sqlite-datasource
     depends_on:
       influxdb:
         condition: service_started

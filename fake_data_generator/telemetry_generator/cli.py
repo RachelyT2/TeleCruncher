@@ -14,7 +14,9 @@ from .rolling_writer import RollingFileWriter
 from .rate_control import RateLimiter
 from .load_profiles import LOAD_PROFILES, LoadProfile
 from .fault_injector import FaultType
-from .crc32c import crc32c, verify_crc32c_installation, get_crc32c_implementation
+# from .crc32c import crc32c, verify_crc32c_installation, get_crc32c_implementation
+from . import crc32c
+
 
 # Configure logging
 logging.basicConfig(
@@ -294,14 +296,14 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
         logger.setLevel(logging.WARNING)
     
     # Test CRC32C if verification is requested
-    if verify_crc:
-        if not verify_crc32c_installation():
-            logger.warning("CRC32C verification requested but implementation test failed")
-            if not click.confirm("Continue without CRC verification?"):
-                raise click.ClickException("CRC32C verification failed")
-            verify_crc = False
-        else:
-            logger.info(f"CRC32C verification enabled (sampling rate: {crc_sample_rate:.1%})")
+    # if verify_crc:
+    #     if not verify_crc32c_installation():
+    #         logger.warning("CRC32C verification requested but implementation test failed")
+    #         if not click.confirm("Continue without CRC verification?"):
+    #             raise click.ClickException("CRC32C verification failed")
+    #         verify_crc = False
+    #     else:
+    #         logger.info(f"CRC32C verification enabled (sampling rate: {crc_sample_rate:.1%})")
     
     # Detect and validate schema format
     schema_format = detect_schema_format(schema)
