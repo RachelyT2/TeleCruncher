@@ -106,14 +106,19 @@ class GPUBatchGenerator:
                             data[field_name] = 0
                             continue
                     
+                    # Calculate proper timestamp with microsecond increments
+                    # Add 1 microsecond (1000 nanoseconds) between each record
+                    timestamp_offset = i * 1000  # 1 microsecond spacing
+                    current_timestamp = timestamp_base + timestamp_offset
+                    
                     # Override with specific values
                     seq_id = next_seq_id + i
                     data["seq_no"] = seq_id
-                    data["timestamp_ns"] = timestamp_base + i
+                    data["timestamp_ns"] = current_timestamp
                     
                     record = TelemetryRecord(
                         record_type=record_type,
-                        timestamp=timestamp_base + i,
+                        timestamp=current_timestamp,
                         sequence_id=seq_id,
                         data=data
                     )
@@ -146,10 +151,17 @@ class GPUBatchGenerator:
             populator = RecordDataPopulator(self.schema_processor)
             records = []
             
+            # Get base timestamp once for the entire batch
+            timestamp_base = time.time_ns()
+            
             for i in range(batch_size):
                 try:
                     seq_id = next_seq_id + i
-                    timestamp = time.time_ns() + i
+                    
+                    # Add proper timestamp offset (1 microsecond = 1000 nanoseconds per record)
+                    timestamp_offset = i * 1000
+                    timestamp = timestamp_base + timestamp_offset
+                    
                     data = populator.populate(seq_id, timestamp)
                     
                     record = TelemetryRecord(
