@@ -157,6 +157,14 @@ class RecordDataPopulator:
     ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
         """Populate record data for schema"""
         data = self._generate_clean(seq_id, timestamp)
+        ts = data.get("timestamp", 0)
+        if not ts:
+            ts = data.get("timestamp_ns", 0)
+        from datetime import datetime
+        readable = datetime.fromtimestamp(ts / 1e9)
+        print("Current time:", readable)
+
+
         fault_details: List[Dict[str, Any]] = []
 
         if inject_faults and self.fault_injector:
@@ -203,6 +211,10 @@ class RecordDataPopulator:
             if not progress:
                 unresolved = [f["name"] for f in fields_to_generate if f.get("depends_on") not in data]
                 raise ValueError(f"Unresolved dependencies: {unresolved}")
+        if data.get("timestamp") is not None:
+            data["timestamp"] = timestamp
+        elif data.get("timestamp_ns") is not None:
+            data["timestamp_ns"] = timestamp
 
         return data
 
