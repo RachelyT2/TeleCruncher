@@ -7,8 +7,13 @@ sys.path.append(BASE_DIR)
 
 from src.utils.decorators import log_latency
 
+# --- compute functions with Time Bucket ---
 @log_latency
-def compute_tab1_agg(df_local, metric, gpu, profile=None):
+def compute_tab1_agg(df_local, metric, gpu, profile=None, time_bucket='5s'):
+    df_local = df_local.copy()
+    df_local['time'] = pd.to_datetime(df_local['time'])
+    df_local['time_bucket'] = df_local['time'].dt.floor(time_bucket)
+
     filt = df_local[(df_local['metric_id'] == metric) & (df_local['gpu_index'] == float(gpu))]
     if profile:
         filt = filt[filt['gpu_i_profile'] == profile]
@@ -17,8 +22,6 @@ def compute_tab1_agg(df_local, metric, gpu, profile=None):
     agg = filt.groupby(['time_bucket','instance_key'])['value_numeric'].mean().reset_index().rename(columns={'time_bucket':'time'})
     return agg
 
-
-# --- פונקציה נפרדת לחישוב יעילות ---
 @log_latency
 def compute_tab2_efficiency(df_local, selected_gpu):
     df_eff = df_local.pivot_table(
@@ -35,14 +38,12 @@ def compute_tab2_efficiency(df_local, selected_gpu):
     df_eff['efficiency'] = df_eff['GPU_UTILIZATION'] / df_eff['POWER_USAGE']
     return df_eff
 
-# --- פונקציה נפרדת לאגרגציה עבור Tab 3 ---
 @log_latency
-def compute_tab3_wide(df_local, selected_gpu):
-    df_local = df_local[df_local['gpu_index'] == float(selected_gpu)]
-
-    # Convert to time and round to second resolution
+def compute_tab3_wide(df_local, selected_gpu, time_bucket='1s'):
+    df_local = df_local.copy()
     df_local['time'] = pd.to_datetime(df_local['time'])
-    df_local['time'] = df_local['time'].dt.floor('1s')
+    df_local['time'] = df_local['time'].dt.floor(time_bucket)
+    df_local = df_local[df_local['gpu_index'] == float(selected_gpu)]
 
     df_wide = df_local.pivot_table(
         index=['time', 'gpu_i_profile', 'gpu_i_id'],
@@ -57,14 +58,11 @@ def compute_tab3_wide(df_local, selected_gpu):
     df_wide = df_wide.dropna(subset=['GPU_UTILIZATION','TEMPERATURE'])
     return df_wide
 
-# --- פונקציה נפרדת לאגרגציה עבור Tab 5 ---
 @log_latency
-def compute_tab5_wide(df_local, gpu_index):
-    # Convert to time and round to second resolution
+def compute_tab5_wide(df_local, gpu_index, time_bucket='1s'):
+    df_local = df_local.copy()
     df_local['time'] = pd.to_datetime(df_local['time'])
-    df_local['time'] = df_local['time'].dt.floor('1s')
-
-    # Filter by GPU Index
+    df_local['time'] = df_local['time'].dt.floor(time_bucket)
     df_local = df_local[df_local['gpu_index'] == float(gpu_index)]
 
     df_wide = df_local.pivot_table(
@@ -80,8 +78,6 @@ def compute_tab5_wide(df_local, gpu_index):
     df_wide = df_wide.dropna(subset=['MEMORY_UTILIZATION','POWER_USAGE'])
     return df_wide
 
-
-# --- פונקציה נפרדת לאגרגציה עבור Tab 6 ---
 @log_latency
 def compute_tab6_heatmap(df_local, metric):
     heatmap_df = df_local[df_local['metric_id'] == metric].groupby(
@@ -89,7 +85,6 @@ def compute_tab6_heatmap(df_local, metric):
     )['value_numeric'].mean().reset_index()
     return heatmap_df
 
-# --- פונקציה נפרדת לאגרגציה עבור Tab 7 (Radar Chart) ---
 @log_latency
 def compute_tab7_radar(df_local, selected_gpu):
     df_local = df_local[df_local['gpu_index'] == float(selected_gpu)]
@@ -97,7 +92,6 @@ def compute_tab7_radar(df_local, selected_gpu):
     radar_wide = radar_df.pivot(index='gpu_i_profile', columns='metric_id', values='value_numeric').fillna(0)
     return radar_wide
 
-# --- פונקציה נפרדת לאגרגציה עבור Tab 8 (Box Plot) ---
 @log_latency
 def compute_tab8_box(df_local, metric, gpu):
     filt = df_local[(df_local['metric_id'] == metric) & (df_local['gpu_index'] == float(gpu))]

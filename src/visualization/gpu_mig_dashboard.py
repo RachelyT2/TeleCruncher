@@ -1,3 +1,7 @@
+# --- Global Time Bucket Parameter ---
+TIME_BUCKET = '0.5s'  
+
+# --- Dash / pandas imports ---
 import pandas as pd
 from dash import Dash, dcc, html, Input, Output
 import plotly.express as px
@@ -49,7 +53,19 @@ df['instance_key'] = df['gpu_i_profile'] + "_id_" + df['gpu_i_id']
 available_metrics = sorted(df['metric_id'].dropna().unique())
 available_gpus = sorted(df['gpu_index'].dropna().unique())
 available_profiles = sorted(df['gpu_i_profile'].dropna().unique())
-df['time_bucket'] = df['time'].dt.floor('5s')
+
+# --- Apply global time bucket ---
+df['time_bucket'] = df['time'].dt.floor(TIME_BUCKET)
+
+# --- Pass TIME_BUCKET to compute functions ---
+def compute_tab1_agg_global(df_local, metric, gpu, profile=None):
+    return compute_tab1_agg(df_local, metric, gpu, profile, time_bucket=TIME_BUCKET)
+
+def compute_tab3_wide_global(df_local, selected_gpu):
+    return compute_tab3_wide(df_local, selected_gpu, time_bucket=TIME_BUCKET)
+
+def compute_tab5_wide_global(df_local, gpu_index):
+    return compute_tab5_wide(df_local, gpu_index, time_bucket=TIME_BUCKET)
 
 # --- Dash app ---
 app = Dash(__name__, suppress_callback_exceptions=True)
@@ -234,7 +250,7 @@ def update_tab1_graph(metric, gpu, profile):
         raise PreventUpdate
     
     df_local = df.copy()
-    agg = compute_tab1_agg(df_local, metric, gpu, profile)
+    agg = compute_tab1_agg_global(df_local, metric, gpu, profile)
     
     if agg is None or agg.empty:
         return html.Div("no data found for the selected combination.")
@@ -242,6 +258,55 @@ def update_tab1_graph(metric, gpu, profile):
     fig = px.line(agg, x='time', y='value_numeric', color='instance_key',
                   title=f"{metric} over time — GPU {gpu} {'| profile='+profile if profile else ''}")
     fig.update_layout(hovermode='x unified')
+    return dcc.Graph(figure=fig)
+
+# --- Update Tab 3 graph dynamically ---
+@app.callback(
+    Output("tab3-graph", "children"),
+    Input("tab3-gpu-dropdown", "value")
+)
+def update_tab3_graph(selected_gpu):
+    if selected_gpu is None:
+        raise PreventUpdate
+
+    df_local = df.copy()
+    df_wide = compute_tab3_wide_global(df_local, selected_gpu)
+
+    if df_wide is None or df_wide.empty:
+        return html.Div("Indicators for calculating efficiency are lacking. (GPU_UTILIZATION, TEMPERATURE).")
+
+    fig = px.scatter(
+        df_wide,
+        x='GPU_UTILIZATION',
+        y='TEMPERATURE',
+        color='gpu_i_profile',
+        size_max=10,
+        title=f"Temperature vs GPU Utilization — GPU {selected_gpu}"
+    )
+    return dcc.Graph(figure=fig)
+
+# --- Update Tab 5 graph dynamically ---
+@app.callback(
+    Output("tab5-graph-container", "children"),
+    Input("tab5-gpu-dropdown", "value")
+)
+def update_tab5_graph(gpu_index):
+    if gpu_index is None:
+        raise PreventUpdate
+
+    df_local = df.copy()
+    df_wide = compute_tab5_wide_global(df_local, gpu_index)
+
+    if df_wide is None or df_wide.empty:
+        return html.Div("Indicators for calculating efficiency are lacking. (MEMORY_UTILIZATION, POWER_USAGE).")
+
+    fig = px.scatter(
+        df_wide,
+        x='MEMORY_UTILIZATION',
+        y='POWER_USAGE',
+        color='gpu_i_profile',
+        title=f"Memory vs Power Usage by Profile — GPU {gpu_index}"
+    )
     return dcc.Graph(figure=fig)
 
 @app.callback(
@@ -264,55 +329,6 @@ def update_tab2_graph(selected_gpu):
         color='gpu_i_id',
         barmode='group',
         title=f"Performance per Watt by Profile — GPU {selected_gpu}"
-    )
-    return dcc.Graph(figure=fig)
-
-
-# --- Update Tab 3 graph dynamically ---
-@app.callback(
-    Output("tab3-graph", "children"),
-    Input("tab3-gpu-dropdown", "value")
-)
-def update_tab3_graph(selected_gpu):
-    if selected_gpu is None:
-        raise PreventUpdate
-
-    df_local = df.copy()
-    df_wide = compute_tab3_wide(df_local, selected_gpu)
-
-    if df_wide is None or df_wide.empty:
-        return html.Div("Indicators for calculating efficiency are lacking. (GPU_UTILIZATION, TEMPERATURE).")
-
-    fig = px.scatter(
-        df_wide,
-        x='GPU_UTILIZATION',
-        y='TEMPERATURE',
-        color='gpu_i_profile',
-        size_max=10,
-        title=f"Temperature vs GPU Utilization — GPU {selected_gpu}"
-    )
-    return dcc.Graph(figure=fig)
-
-@app.callback(
-    Output("tab5-graph-container", "children"),
-    Input("tab5-gpu-dropdown", "value")
-)
-def update_tab5_graph(gpu_index):
-    if gpu_index is None:
-        raise PreventUpdate
-
-    df_local = df.copy()
-    df_wide = compute_tab5_wide(df_local, gpu_index)
-
-    if df_wide is None or df_wide.empty:
-        return html.Div("Indicators for calculating efficiency are lacking. (MEMORY_UTILIZATION, POWER_USAGE).")
-
-    fig = px.scatter(
-        df_wide,
-        x='MEMORY_UTILIZATION',
-        y='POWER_USAGE',
-        color='gpu_i_profile',
-        title=f"Memory vs Power Usage by Profile — GPU {gpu_index}"
     )
     return dcc.Graph(figure=fig)
 
