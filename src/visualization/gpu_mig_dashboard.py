@@ -5,6 +5,7 @@ import plotly.graph_objects as go
 from dash.exceptions import PreventUpdate
 import os, sys
 import plotly.colors as pc
+from mig_aggregation import *
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
@@ -231,13 +232,13 @@ def render_tab(tab):
 def update_tab1_graph(metric, gpu, profile):
     if metric is None or gpu is None:
         raise PreventUpdate
+    
     df_local = df.copy()
-    filt = df_local[(df_local['metric_id'] == metric) & (df_local['gpu_index'] == float(gpu))]
-    if profile:
-        filt = filt[filt['gpu_i_profile'] == profile]
-    if filt.empty:
+    agg = compute_tab1_agg(df_local, metric, gpu, profile)
+    
+    if agg is None or agg.empty:
         return html.Div("no data found for the selected combination.")
-    agg = filt.groupby(['time_bucket','instance_key'])['value_numeric'].mean().reset_index().rename(columns={'time_bucket':'time'})
+
     fig = px.line(agg, x='time', y='value_numeric', color='instance_key',
                   title=f"{metric} over time — GPU {gpu} {'| profile='+profile if profile else ''}")
     fig.update_layout(hovermode='x unified')
@@ -251,19 +252,10 @@ def update_tab2_graph(selected_gpu):
     if selected_gpu is None:
         raise PreventUpdate
 
-    df_local = df[df['gpu_index'] == float(selected_gpu)]
-    df_eff = df_local.pivot_table(
-        index=['gpu_i_profile','gpu_i_id'],
-        values=['value_numeric'],
-        columns=['metric_id'],
-        aggfunc='mean'
-    ).reset_index()
+    df_eff = compute_tab2_efficiency(df.copy(), selected_gpu)
 
-    if 'GPU_UTILIZATION' not in df_eff.columns.get_level_values(1) or 'POWER_USAGE' not in df_eff.columns.get_level_values(1):
+    if df_eff is None or df_eff.empty:
         return html.Div("Indicators for calculating efficiency are lacking")
-
-    df_eff.columns = ['gpu_i_profile','gpu_i_id'] + [c[1] for c in df_eff.columns[2:]]
-    df_eff['efficiency'] = df_eff['GPU_UTILIZATION'] / df_eff['POWER_USAGE']
 
     fig = px.bar(
         df_eff,
@@ -286,23 +278,10 @@ def update_tab3_graph(selected_gpu):
         raise PreventUpdate
 
     df_local = df.copy()
-    df_local = df_local[df_local['gpu_index'] == float(selected_gpu)]
+    df_wide = compute_tab3_wide(df_local, selected_gpu)
 
-    # Convert to time and round to second resolution
-    df_local['time'] = pd.to_datetime(df_local['time'])
-    df_local['time'] = df_local['time'].dt.floor('1s')
-
-    df_wide = df_local.pivot_table(
-        index=['time', 'gpu_i_profile', 'gpu_i_id'],
-        columns='metric_id',
-        values='value_numeric',
-        aggfunc='mean'
-    ).reset_index()
-
-    if not {'GPU_UTILIZATION','TEMPERATURE'}.issubset(df_wide.columns):
+    if df_wide is None or df_wide.empty:
         return html.Div("Indicators for calculating efficiency are lacking. (GPU_UTILIZATION, TEMPERATURE).")
-
-    df_wide = df_wide.dropna(subset=['GPU_UTILIZATION','TEMPERATURE'])
 
     fig = px.scatter(
         df_wide,
@@ -322,24 +301,11 @@ def update_tab5_graph(gpu_index):
     if gpu_index is None:
         raise PreventUpdate
 
-    # Convert to time and round to second resolution
-    df['time'] = pd.to_datetime(df['time'])
-    df['time'] = df['time'].dt.floor('1s')
+    df_local = df.copy()
+    df_wide = compute_tab5_wide(df_local, gpu_index)
 
-    # Filter by GPU Index
-    df_local = df[df['gpu_index'] == float(gpu_index)]
-
-    df_wide = df_local.pivot_table(
-        index=['time','gpu_i_profile','gpu_i_id'],
-        columns='metric_id',
-        values='value_numeric',
-        aggfunc='mean'
-    ).reset_index()
-
-    if not {'MEMORY_UTILIZATION','POWER_USAGE'}.issubset(df_wide.columns):
+    if df_wide is None or df_wide.empty:
         return html.Div("Indicators for calculating efficiency are lacking. (MEMORY_UTILIZATION, POWER_USAGE).")
-
-    df_wide = df_wide.dropna(subset=['MEMORY_UTILIZATION','POWER_USAGE'])
 
     fig = px.scatter(
         df_wide,
@@ -359,9 +325,7 @@ def update_tab6_heatmap(metric):
     if metric is None:
         raise PreventUpdate
 
-    heatmap_df = df[df['metric_id'] == metric].groupby(
-        ['gpu_index', 'gpu_i_profile']
-    )['value_numeric'].mean().reset_index()
+    heatmap_df = compute_tab6_heatmap(df.copy(), metric)
 
     fig = px.density_heatmap(
         heatmap_df,
@@ -384,10 +348,7 @@ def update_tab7_radar(selected_gpu):
     if selected_gpu is None:
         raise PreventUpdate
 
-    # Filter the data by selected GPU
-    df_local = df[df['gpu_index'] == float(selected_gpu)]
-    radar_df = df_local.groupby(['gpu_i_profile','metric_id'])['value_numeric'].mean().reset_index()
-    radar_wide = radar_df.pivot(index='gpu_i_profile', columns='metric_id', values='value_numeric').fillna(0)
+    radar_wide = compute_tab7_radar(df.copy(), selected_gpu)
 
     if radar_wide.empty:
         return html.Div("Indicators for calculating efficiency are lacking.")
@@ -430,18 +391,21 @@ def update_tab8_graph(selected_metric, selected_gpu):
     if selected_metric is None or selected_gpu is None:
         raise PreventUpdate
 
-    df_local = df[(df['metric_id'] == selected_metric) & (df['gpu_index'] == float(selected_gpu))]
-    if df_local.empty:
+    df_local = df.copy()
+    filt = compute_tab8_box(df_local, selected_metric, selected_gpu)
+
+    if filt.empty:
         return html.Div("no data found for the selected combination.")
 
     fig = px.box(
-        df_local,
+        filt,
         x='gpu_i_profile',
         y='value_numeric',
         points='outliers',
         title=f"{selected_metric} Variability per Profile — GPU {selected_gpu}"
     )
     return dcc.Graph(figure=fig)
+
 
 
 if __name__ == "__main__":
