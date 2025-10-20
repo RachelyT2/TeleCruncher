@@ -1,5 +1,5 @@
 {
-    "schema_name": "gpu_compute_efficiency_db_v1",
+    "schema_name": "gpu_compute_efficiency_v1",
   
     "device_id_ascii": {
       "type": "bytes",
@@ -34,7 +34,7 @@
       "desc": "Metric kind"
     },
   
-    "value_f32": {
+    "value_float": {
       "type": "float32",
       "desc": "Decoded metric value"
     },

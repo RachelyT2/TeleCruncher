@@ -244,7 +244,7 @@ class EnhancedTelemetryGeneratorPro:
 
             record = TelemetryRecord(
                 record_type=record_type,
-                timestamp=current_time_ns,
+                timestamp=timestamp,
                 sequence_id=seq_id,
                 data=data
             )

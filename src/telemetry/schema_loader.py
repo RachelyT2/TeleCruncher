@@ -37,14 +37,48 @@ SCHEMA_METADATA = {
     },
     4:{
         "tags": ["device_id","gpu_index","metric_id","scope"],
-        "fields": ["valvalue_float","unit_code"]
+        "fields": ["value_float","unit_code"]
     },
     1: {
         "tags": ["schema_id","device_id_ascii","gpu_index","error_category","error_severity","recovery_action"],
-        "fields": ["timestamp_ns","memory_location","error_count","affected_component","error_signature","reserved",]
+        "fields": ["memory_location","error_count","affected_component","error_signature","reserved",]
     },
     3:{
         "tags": ["device_id_ascii", "gpu_index","gpu_i_profile", "gpu_i_id", "metric_id"],
         "fields": ["value_bits"]
+    }
+}
+
+
+SCHEMA_AGG = {
+    1: {
+        "name": "gpu_edc_telemetry_agg",
+        "group_by": ["error_category"],
+        # "group_by": ["error_category", "error_severity", "gpu_index"],
+        "agg_fields": ["error_count"]
+    },
+    2: {
+        "name": "gpu_cache_telemetry_agg",
+        "group_by": ["device_id_ascii"],
+        # "group_by": ["device_id_ascii", "gpu_index", "scope"],
+        "agg_fields": [ "l2_bytes","l2_evictions","l2_misses","l2_hits","l1_bytes","l1_evictions","l1_misses","l1_hits"]
+    },
+    3: {
+        "name": "gpu_mig_telemetry_agg",
+        "group_by": ["metric_id", "gpu_i_id"],
+        # "group_by": ["metric_id", "gpu_i_id", "gpu_i_profile","gpu_index"],
+        "agg_fields": ["value_bits"]
+    },
+    4: {
+        "name": "gpu_compute_efficiency_agg",
+        # "group_by": ["device_id_ascii", "core_index", "metric_id"],
+        "group_by": ["device_id_ascii"],
+        "agg_fields": ["value_float"]
+    },
+    5: {
+        "name": "telemetry_agg",
+        "group_by": ["metric_id"],
+        # "group_by": ["metric_id", "gpu_index","device_id_ascii"],
+        "agg_fields": ["value_bits"]
     }
 }
