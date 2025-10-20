@@ -51,7 +51,7 @@ class TelemetryAggregator:
             df = pd.DataFrame(recs)
             schema_meta = SCHEMA_AGG.get(schema_id, {})
             name = schema_meta.get("name", f"schema_{schema_id}_agg")
-            group_by = schema_meta.get("group_by", ["device_id_ascii", "metric_id"])
+            group_by = schema_meta.get("group_by", [])
             agg_fields = schema_meta.get("agg_fields", [])
 
             for f in agg_fields:
@@ -60,6 +60,7 @@ class TelemetryAggregator:
 
             group_cols = group_by + ["_bucket_start_ns"]
             agg_dict = {f: ["count", "mean", "min", "max", "sum"] for f in agg_fields}
+            
             grouped = df.groupby(group_cols).agg(agg_dict)
             grouped.columns = [f"{col}_{stat}" for col, stat in grouped.columns]
             grouped = grouped.reset_index()
