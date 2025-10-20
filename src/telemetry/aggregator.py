@@ -4,7 +4,6 @@ import pandas as pd
 from collections import defaultdict
 from src.telemetry.schema_loader import SCHEMA_AGG
 
-
 class TelemetryAggregator:
     def __init__(self, db_writer, flush_interval: int = 60, bucket_seconds: int = 60):
         self.db_writer = db_writer
