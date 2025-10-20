@@ -26,6 +26,8 @@
     "type": "uint8",
     "bits": 8,
     "pos": "72-79",
+    "min": 0,
+    "max": 15,
     "desc": "GPU index in host (0..N-1)"
   },
   "seq_no": {
@@ -65,6 +67,7 @@
       "4g.20gb": [0,1,2,3],
       "7g.40gb": [0,1,2,3,4,5,6,7]
     },
+    "values": [0,1,2,3,4,5,6,7],
     "desc": "GPU Instance ID"
   },
   "metric_id": {
@@ -92,8 +95,8 @@
       "MEMORY_UTILIZATION": [0],
       "POWER_USAGE": [0],
       "TEMPERATURE": [0],
-      "TENSOR_CORE_ACTIVE": [1],
-      "DRAM_ACTIVE": [1],
+      "TENSOR_CORE_ACTIVE": [0],
+      "DRAM_ACTIVE": [0],
       "GRAPHICS_ENGINE_ACTIVE": [0]
     },
     "values": ["UINT64", "BOOL"]
