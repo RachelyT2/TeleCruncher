@@ -38,7 +38,7 @@ class BinarySchemaProcessor:
         self.fields_by_name = {}
         
         for field_name, field_info in schema.items():
-            if field_name in ["schema_name", "endianness", "total_bits", "validation"]:
+            if field_name in ["schema_name", "endianness", "total_bits", "validation"]:#, "timestamp", "timestamp_ns"]:
                 continue
                 
             # Parse bit position

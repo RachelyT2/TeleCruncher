@@ -67,6 +67,7 @@ class InfluxWriterLP:
                 logger.debug(f"No SCHEMA_METADATA found for schema_id={schema_id}; falling back to schema-based classification.")
 
         tags, fields, timestamp = SplitTagsAndFields.split_tags_and_fields(data, self.schema, schema_meta)
+
         lp_line = self._build_lp_line(measurement, tags, fields, timestamp)
 
         with self._lock:
@@ -94,7 +95,7 @@ class InfluxWriterLP:
                 field_parts.append(f"{k_esc}={v}")
         field_str = ",".join(field_parts)
 
-        ts = timestamp if timestamp else time_ns()
+        ts = timestamp # if timestamp else time_ns()
         return f"{meas},{tag_str} {field_str} {ts}" if tag_str else f"{meas} {field_str} {ts}"
 
     def _flush_buffer(self):
@@ -142,5 +143,6 @@ class InfluxWriterLP:
 
     @log_latency
     def _only_write_buffer_to_db(self, buffer):
-        self.db.write(record=buffer, no_sync=True)
+        self.db.write(record=buffer, no_sync=True, write_precision="ns")
+
 

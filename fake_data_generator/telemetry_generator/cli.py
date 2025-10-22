@@ -24,6 +24,7 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger('telegen')
+logger.setLevel(logging.DEBUG)
 
 def parse_size(size_str: str) -> int:
     """Parse size string like '512MB' to bytes"""
@@ -868,6 +869,8 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
                     try:
                         if test_faults:
                             record, fault_details = generator.generate_enhanced_record()
+                            # print("DATA BEFORE PACK:", record.data)
+
                             if fault_details:
                                 fault_summary["faulty"] += 1
                                 for fault in fault_details:
@@ -880,6 +883,8 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
                             fault_summary["clean"] += 1
                         
                         binary_data = generator.pack_record_enhanced(record)
+                        # print("BINARY LEN:", len(binary_data), "DATA:", binary_data.hex())
+
                         test_data.append((record, binary_data))
                         sizes.append(len(binary_data))
                         
