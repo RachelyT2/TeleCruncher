@@ -54,31 +54,31 @@ SCHEMA_AGG = {
     1: {
         "name": "gpu_edc_telemetry_agg",
         "group_by": ["error_category"],
-        # "group_by": ["error_category", "error_severity", "gpu_index"],
+        #"group_by": ["error_category", "error_severity", "gpu_index"],
         "agg_fields": ["error_count"]
     },
     2: {
         "name": "gpu_cache_telemetry_agg",
         "group_by": ["device_id_ascii"],
-        # "group_by": ["device_id_ascii", "gpu_index", "scope"],
+        #"group_by": ["device_id_ascii", "gpu_index", "scope"],
         "agg_fields": [ "l2_bytes","l2_evictions","l2_misses","l2_hits","l1_bytes","l1_evictions","l1_misses","l1_hits"]
     },
     3: {
         "name": "gpu_mig_telemetry_agg",
         "group_by": ["metric_id", "gpu_i_id"],
-        # "group_by": ["metric_id", "gpu_i_id", "gpu_i_profile","gpu_index"],
+        #"group_by": ["metric_id", "gpu_i_id", "gpu_i_profile","gpu_index"],
         "agg_fields": ["value_bits"]
     },
     4: {
         "name": "gpu_compute_efficiency_agg",
-        # "group_by": ["device_id_ascii", "core_index", "metric_id"],
+        #"group_by": ["device_id_ascii", "core_index", "metric_id"],
         "group_by": ["device_id_ascii"],
         "agg_fields": ["value_float"]
     },
     5: {
         "name": "telemetry_agg",
         "group_by": ["metric_id"],
-        # "group_by": ["metric_id", "gpu_index","device_id_ascii"],
+        #"group_by": ["metric_id", "gpu_index","device_id_ascii"],
         "agg_fields": ["value_bits"]
     }
 }
