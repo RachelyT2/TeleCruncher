@@ -33,44 +33,12 @@ class GPUBatchGenerator:
                 return self._generate_batch_fallback(batch_size, record_type, next_seq_id)
             
             records = []
-            timestamp_base = time.time_ns()
+            timestamp_base_ns = time.time_ns()
             
-            # Calculate number of fields of each type
-            int_fields = []
-            float_fields = []
-            
-            try:
-                for field in self.schema_processor.fields:
-                    field_type = field.get("type", "")
-                    if "int" in field_type or "uint" in field_type:
-                        int_fields.append(field)
-                    elif "float" in field_type:
-                        float_fields.append(field)
-            except (AttributeError, KeyError) as e:
-                raise ValueError(f"Invalid schema field structure: {e}")
-            
-            # Generate batches with GPU
-            int_batch = []
-            float_batch = []
-            
-            try:
-                if int_fields:
-                    max_bits = max(field.get("bits", 32) for field in int_fields)
-                    int_batch = self.gpu_generator.generate_batch_int(
-                        batch_size, len(int_fields), max_bits
-                    )
-                
-                if float_fields:
-                    float_batch = self.gpu_generator.generate_batch_float(
-                        batch_size, len(float_fields)
-                    )
-            except Exception as e:
-                raise RuntimeError(f"GPU batch generation failed: {e}")
-            
-            # Assemble records
             for i in range(batch_size):
                 try:
-                    data = {}
+                    # Ensure at least 1 second difference between timestamps
+                    timestamp_ns = timestamp_base_ns + i * 1_000_000_000
                     
                     # Integer and float field indices
                     int_idx = 0
@@ -123,7 +91,6 @@ class GPUBatchGenerator:
                         data=data
                     )
                     records.append(record)
-                    
                 except Exception as e:
                     # Log error but continue with next record
                     continue

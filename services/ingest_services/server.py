@@ -3,8 +3,11 @@ import os
 import asyncio
 import json
 import grpc
+from time import time_ns
+
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
+
 from src.telemetry import convert, decode_packet
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
@@ -12,15 +15,19 @@ from src.io.influx_writer import InfluxWriterLP
 from src.utils.logging_config import setup_logging
 from src.telemetry.codec import TelemetryCodec
 from src.telemetry.schema_loader import SCHEMA_ROUTES
+from src.telemetry.aggregator import TelemetryAggregator
+
 logger = setup_logging()
 
 class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
     def __init__(self, schema_path: str = None):
         self.schema_path = schema_path or os.path.join(
-            BASE_DIR, "src", "schemas","schema", "telemetry.schema.json"
+            BASE_DIR, "src", "schemas", "schema", "telemetry.schema.json"
         )
         print(f"self.schema_path: {self.schema_path}")
+
         self.db = InfluxWriterLP()
+        self.aggregator = TelemetryAggregator(self.db)
         self.codec = TelemetryCodec(schema_path=self.schema_path)
 
     async def IngestStream(self, request_iterator, context):
@@ -55,9 +62,20 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                     data=data_to_convert,
                 )
 
+                if "timestamp_ns" not in record:
+                    record["timestamp_ns"] = int(time_ns())
+
                 try:
                     self.db.write(table_name, record, schema_id=schema_id)
                     received_count += 1
+
+                    agg_table_name = f"{table_name}_agg"
+                    try:
+                        agg_record = record.copy()
+                        self.aggregator.add_record(agg_table_name, agg_record, schema_id)
+                        logger.debug(f"Added record to aggregator for {agg_table_name}")
+                    except Exception as agg_err:
+                        logger.warning(f"Aggregator add_record failed: {agg_err}")
 
                 except Exception as db_err:
                     logger.error(f"Failed to write to DB: {db_err}")
@@ -92,5 +110,5 @@ async def serve(schema_path: str = None):
 
 
 if __name__ == "__main__":
-    SCHEMA_PATH = os.path.join(BASE_DIR, "src", "schemas","schema", "telemetry.schema.json")
+    SCHEMA_PATH = os.path.join(BASE_DIR, "src", "schemas", "schema", "telemetry.schema.json")
     asyncio.run(serve(SCHEMA_PATH))
