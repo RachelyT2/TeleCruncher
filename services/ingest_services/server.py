@@ -1,10 +1,8 @@
 import sys
 import os
 import asyncio
-import json
 import grpc
 from time import time_ns
-
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 
@@ -16,7 +14,8 @@ from src.utils.logging_config import setup_logging
 from src.telemetry.codec import TelemetryCodec
 from src.telemetry.schema_loader import SCHEMA_ROUTES
 from src.telemetry.aggregator import TelemetryAggregator
-
+from src.utils.redis_client import test_connection
+from src.telemetry.redis_tag_stats import RedisTagStats
 logger = setup_logging()
 
 class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
@@ -68,7 +67,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 try:
                     self.db.write(table_name, record, schema_id=schema_id)
                     received_count += 1
-
+                    RedisTagStats.update_tag_frequencies(schema_id, record)
                     agg_table_name = f"{table_name}_agg"
                     try:
                         agg_record = record.copy()
