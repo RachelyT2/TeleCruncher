@@ -1,0 +1,202 @@
+backend,function,params,run,elapsed_sec
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': None}",1,0.0017442999960621819
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '1g.5gb'}",1,0.0004965999978594482
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '2g.10gb'}",1,0.0004458999974303879
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '3g.20gb'}",1,0.00041619999683462083
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '4g.20gb'}",1,0.000287499999103602
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '7g.40gb'}",1,0.0003625999961514026
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': None}",1,0.0002812000020639971
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': '1g.5gb'}",1,0.0002840000015567057
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': '2g.10gb'}",1,0.0002714000002015382
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': '3g.20gb'}",1,0.0002103000006172806
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': None}",2,0.0002840000015567057
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '1g.5gb'}",2,0.00023629999486729503
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '2g.10gb'}",2,0.0002690999972401187
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '3g.20gb'}",2,0.0002539000051910989
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '4g.20gb'}",2,0.0002131000001099892
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '7g.40gb'}",2,0.00030419999529840425
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': None}",2,0.0002721999990171753
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': '1g.5gb'}",2,0.0003004000027431175
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': '2g.10gb'}",2,0.00042890000622719526
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': '3g.20gb'}",2,0.0005559999990509823
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': None}",3,0.0005547999971895479
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '1g.5gb'}",3,0.00034130000130971894
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '2g.10gb'}",3,0.00044880000496050343
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '3g.20gb'}",3,0.000283800000033807
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '4g.20gb'}",3,0.0004054000019095838
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0), 'profile': '7g.40gb'}",3,0.00038270000368356705
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': None}",3,0.00038579999818466604
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': '1g.5gb'}",3,0.0003488000002107583
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': '2g.10gb'}",3,0.0004310000003897585
+Polars,tab1_agg,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1), 'profile': '3g.20gb'}",3,0.0012662000008276664
+Polars,tab2_efficiency,{'selected_gpu': np.int64(0)},1,0.005738499996368773
+Polars,tab2_efficiency,{'selected_gpu': np.int64(1)},1,0.0023724999991827644
+Polars,tab2_efficiency,{'selected_gpu': np.int64(2)},1,0.0019474999935482629
+Polars,tab2_efficiency,{'selected_gpu': np.int64(3)},1,0.0019153000030200928
+Polars,tab2_efficiency,{'selected_gpu': np.int64(4)},1,0.0022023999990778975
+Polars,tab2_efficiency,{'selected_gpu': np.int64(5)},1,0.003173800003423821
+Polars,tab2_efficiency,{'selected_gpu': np.int64(6)},1,0.003689400000439491
+Polars,tab2_efficiency,{'selected_gpu': np.int64(7)},1,0.0037309000035747886
+Polars,tab2_efficiency,{'selected_gpu': np.int64(8)},1,0.0021418000033008866
+Polars,tab2_efficiency,{'selected_gpu': np.int64(9)},1,0.0020542999991448596
+Polars,tab2_efficiency,{'selected_gpu': np.int64(0)},2,0.002135000002454035
+Polars,tab2_efficiency,{'selected_gpu': np.int64(1)},2,0.00413480000133859
+Polars,tab2_efficiency,{'selected_gpu': np.int64(2)},2,0.003829499997664243
+Polars,tab2_efficiency,{'selected_gpu': np.int64(3)},2,0.0026390999992145225
+Polars,tab2_efficiency,{'selected_gpu': np.int64(4)},2,0.0021635999946738593
+Polars,tab2_efficiency,{'selected_gpu': np.int64(5)},2,0.002037500002188608
+Polars,tab2_efficiency,{'selected_gpu': np.int64(6)},2,0.002049099995929282
+Polars,tab2_efficiency,{'selected_gpu': np.int64(7)},2,0.0045596999989356846
+Polars,tab2_efficiency,{'selected_gpu': np.int64(8)},2,0.0030184999995981343
+Polars,tab2_efficiency,{'selected_gpu': np.int64(9)},2,0.0021110000016051345
+Polars,tab2_efficiency,{'selected_gpu': np.int64(0)},3,0.0021111999958520755
+Polars,tab2_efficiency,{'selected_gpu': np.int64(1)},3,0.0021807999946759082
+Polars,tab2_efficiency,{'selected_gpu': np.int64(2)},3,0.0023819999987608753
+Polars,tab2_efficiency,{'selected_gpu': np.int64(3)},3,0.0037716000006184913
+Polars,tab2_efficiency,{'selected_gpu': np.int64(4)},3,0.003583099998650141
+Polars,tab2_efficiency,{'selected_gpu': np.int64(5)},3,0.0026218999992124736
+Polars,tab2_efficiency,{'selected_gpu': np.int64(6)},3,0.0021828000026289374
+Polars,tab2_efficiency,{'selected_gpu': np.int64(7)},3,0.0021018999977968633
+Polars,tab2_efficiency,{'selected_gpu': np.int64(8)},3,0.002002699999138713
+Polars,tab2_efficiency,{'selected_gpu': np.int64(9)},3,0.003583899997465778
+Polars,tab3_wide,{'selected_gpu': np.int64(0)},1,0.0006314999991445802
+Polars,tab3_wide,{'selected_gpu': np.int64(1)},1,0.0005562999940593727
+Polars,tab3_wide,{'selected_gpu': np.int64(2)},1,0.00046999999904073775
+Polars,tab3_wide,{'selected_gpu': np.int64(3)},1,0.000629100002697669
+Polars,tab3_wide,{'selected_gpu': np.int64(4)},1,0.0005725000009988435
+Polars,tab3_wide,{'selected_gpu': np.int64(5)},1,0.0004285000031813979
+Polars,tab3_wide,{'selected_gpu': np.int64(6)},1,0.0005260999969323166
+Polars,tab3_wide,{'selected_gpu': np.int64(7)},1,0.0006094000054872595
+Polars,tab3_wide,{'selected_gpu': np.int64(8)},1,0.0003804000007221475
+Polars,tab3_wide,{'selected_gpu': np.int64(9)},1,0.00030890000198269263
+Polars,tab3_wide,{'selected_gpu': np.int64(0)},2,0.0004495000030146912
+Polars,tab3_wide,{'selected_gpu': np.int64(1)},2,0.00035370000114198774
+Polars,tab3_wide,{'selected_gpu': np.int64(2)},2,0.00037590000283671543
+Polars,tab3_wide,{'selected_gpu': np.int64(3)},2,0.00039399999513989314
+Polars,tab3_wide,{'selected_gpu': np.int64(4)},2,0.0003877000053762458
+Polars,tab3_wide,{'selected_gpu': np.int64(5)},2,0.00035910000588046387
+Polars,tab3_wide,{'selected_gpu': np.int64(6)},2,0.0003038000068045221
+Polars,tab3_wide,{'selected_gpu': np.int64(7)},2,0.00040040000021690503
+Polars,tab3_wide,{'selected_gpu': np.int64(8)},2,0.0004380999962450005
+Polars,tab3_wide,{'selected_gpu': np.int64(9)},2,0.00037940000038361177
+Polars,tab3_wide,{'selected_gpu': np.int64(0)},3,0.00041539999801898375
+Polars,tab3_wide,{'selected_gpu': np.int64(1)},3,0.00031370000215247273
+Polars,tab3_wide,{'selected_gpu': np.int64(2)},3,0.000359799996658694
+Polars,tab3_wide,{'selected_gpu': np.int64(3)},3,0.00035629999911179766
+Polars,tab3_wide,{'selected_gpu': np.int64(4)},3,0.0003632000007200986
+Polars,tab3_wide,{'selected_gpu': np.int64(5)},3,0.00036160000308882445
+Polars,tab3_wide,{'selected_gpu': np.int64(6)},3,0.00035339999885763973
+Polars,tab3_wide,{'selected_gpu': np.int64(7)},3,0.0003571999986888841
+Polars,tab3_wide,{'selected_gpu': np.int64(8)},3,0.00039939999987836927
+Polars,tab3_wide,{'selected_gpu': np.int64(9)},3,0.0003251000016462058
+Polars,tab5_wide,{'gpu_index': np.int64(0)},1,0.00040920000174082816
+Polars,tab5_wide,{'gpu_index': np.int64(1)},1,0.0004056000034324825
+Polars,tab5_wide,{'gpu_index': np.int64(2)},1,0.0005884999991394579
+Polars,tab5_wide,{'gpu_index': np.int64(3)},1,0.0004981999954907224
+Polars,tab5_wide,{'gpu_index': np.int64(4)},1,0.0003798000034294091
+Polars,tab5_wide,{'gpu_index': np.int64(5)},1,0.0003820000056293793
+Polars,tab5_wide,{'gpu_index': np.int64(6)},1,0.00047729999641887844
+Polars,tab5_wide,{'gpu_index': np.int64(7)},1,0.0005409000004874542
+Polars,tab5_wide,{'gpu_index': np.int64(8)},1,0.0005340999996406026
+Polars,tab5_wide,{'gpu_index': np.int64(9)},1,0.0004988000000594184
+Polars,tab5_wide,{'gpu_index': np.int64(0)},2,0.0005922000054852106
+Polars,tab5_wide,{'gpu_index': np.int64(1)},2,0.000643700004729908
+Polars,tab5_wide,{'gpu_index': np.int64(2)},2,0.0004910999996354803
+Polars,tab5_wide,{'gpu_index': np.int64(3)},2,0.0005067000020062551
+Polars,tab5_wide,{'gpu_index': np.int64(4)},2,0.0003618000046117231
+Polars,tab5_wide,{'gpu_index': np.int64(5)},2,0.00029889999859733507
+Polars,tab5_wide,{'gpu_index': np.int64(6)},2,0.00038889999996172264
+Polars,tab5_wide,{'gpu_index': np.int64(7)},2,0.00034410000080242753
+Polars,tab5_wide,{'gpu_index': np.int64(8)},2,0.0003679000001284294
+Polars,tab5_wide,{'gpu_index': np.int64(9)},2,0.00032479999936185777
+Polars,tab5_wide,{'gpu_index': np.int64(0)},3,0.0003020000003743917
+Polars,tab5_wide,{'gpu_index': np.int64(1)},3,0.00030079999851295725
+Polars,tab5_wide,{'gpu_index': np.int64(2)},3,0.00033659999462543055
+Polars,tab5_wide,{'gpu_index': np.int64(3)},3,0.0005504000000655651
+Polars,tab5_wide,{'gpu_index': np.int64(4)},3,0.0004991000023437664
+Polars,tab5_wide,{'gpu_index': np.int64(5)},3,0.00036410000029718503
+Polars,tab5_wide,{'gpu_index': np.int64(6)},3,0.00038440000207629055
+Polars,tab5_wide,{'gpu_index': np.int64(7)},3,0.0005039000025135465
+Polars,tab5_wide,{'gpu_index': np.int64(8)},3,0.0003695999985211529
+Polars,tab5_wide,{'gpu_index': np.int64(9)},3,0.0003358999965712428
+Polars,tab6_heatmap,{'metric': 'DRAM_ACTIVE'},1,0.002741500000411179
+Polars,tab6_heatmap,{'metric': 'GPU_UTILIZATION'},1,0.004684200001065619
+Polars,tab6_heatmap,{'metric': 'GRAPHICS_ENGINE_ACTIVE'},1,0.005034900001192
+Polars,tab6_heatmap,{'metric': 'MEMORY_UTILIZATION'},1,0.004135100003622938
+Polars,tab6_heatmap,{'metric': 'POWER_USAGE'},1,0.0035170000046491623
+Polars,tab6_heatmap,{'metric': 'TEMPERATURE'},1,0.00497709999763174
+Polars,tab6_heatmap,{'metric': 'TENSOR_CORE_ACTIVE'},1,0.004448500003491063
+Polars,tab6_heatmap,{'metric': 'DRAM_ACTIVE'},2,0.003652999999758322
+Polars,tab6_heatmap,{'metric': 'GPU_UTILIZATION'},2,0.0034116000024368986
+Polars,tab6_heatmap,{'metric': 'GRAPHICS_ENGINE_ACTIVE'},2,0.00408410000090953
+Polars,tab6_heatmap,{'metric': 'MEMORY_UTILIZATION'},2,0.004392800001369324
+Polars,tab6_heatmap,{'metric': 'POWER_USAGE'},2,0.003492699994239956
+Polars,tab6_heatmap,{'metric': 'TEMPERATURE'},2,0.0038531000027433038
+Polars,tab6_heatmap,{'metric': 'TENSOR_CORE_ACTIVE'},2,0.003784499996982049
+Polars,tab6_heatmap,{'metric': 'DRAM_ACTIVE'},3,0.004653200005122926
+Polars,tab6_heatmap,{'metric': 'GPU_UTILIZATION'},3,0.0035137999948346987
+Polars,tab6_heatmap,{'metric': 'GRAPHICS_ENGINE_ACTIVE'},3,0.0035690000004251488
+Polars,tab6_heatmap,{'metric': 'MEMORY_UTILIZATION'},3,0.003770200004510116
+Polars,tab6_heatmap,{'metric': 'POWER_USAGE'},3,0.004827199998544529
+Polars,tab6_heatmap,{'metric': 'TEMPERATURE'},3,0.005285799998091534
+Polars,tab6_heatmap,{'metric': 'TENSOR_CORE_ACTIVE'},3,0.003529400004481431
+Polars,tab7_radar,{'selected_gpu': np.int64(0)},1,0.003988900003605522
+Polars,tab7_radar,{'selected_gpu': np.int64(1)},1,0.004399399993417319
+Polars,tab7_radar,{'selected_gpu': np.int64(2)},1,0.00291060000017751
+Polars,tab7_radar,{'selected_gpu': np.int64(3)},1,0.003289499996753875
+Polars,tab7_radar,{'selected_gpu': np.int64(4)},1,0.0029276999994181097
+Polars,tab7_radar,{'selected_gpu': np.int64(5)},1,0.0035351000042282976
+Polars,tab7_radar,{'selected_gpu': np.int64(6)},1,0.004054400000313763
+Polars,tab7_radar,{'selected_gpu': np.int64(7)},1,0.002905000001192093
+Polars,tab7_radar,{'selected_gpu': np.int64(8)},1,0.002620999999635387
+Polars,tab7_radar,{'selected_gpu': np.int64(9)},1,0.0024405999938608147
+Polars,tab7_radar,{'selected_gpu': np.int64(0)},2,0.002532699996663723
+Polars,tab7_radar,{'selected_gpu': np.int64(1)},2,0.0038373999996110797
+Polars,tab7_radar,{'selected_gpu': np.int64(2)},2,0.002488899997842964
+Polars,tab7_radar,{'selected_gpu': np.int64(3)},2,0.002231200000096578
+Polars,tab7_radar,{'selected_gpu': np.int64(4)},2,0.0024543999970774166
+Polars,tab7_radar,{'selected_gpu': np.int64(5)},2,0.0024253000010503456
+Polars,tab7_radar,{'selected_gpu': np.int64(6)},2,0.0024617999952170067
+Polars,tab7_radar,{'selected_gpu': np.int64(7)},2,0.003751700001885183
+Polars,tab7_radar,{'selected_gpu': np.int64(8)},2,0.0032850999996298924
+Polars,tab7_radar,{'selected_gpu': np.int64(9)},2,0.0023112999988370575
+Polars,tab7_radar,{'selected_gpu': np.int64(0)},3,0.0020913999978802167
+Polars,tab7_radar,{'selected_gpu': np.int64(1)},3,0.0022368999998434447
+Polars,tab7_radar,{'selected_gpu': np.int64(2)},3,0.0021381999977165833
+Polars,tab7_radar,{'selected_gpu': np.int64(3)},3,0.002834499995515216
+Polars,tab7_radar,{'selected_gpu': np.int64(4)},3,0.0035896000044886023
+Polars,tab7_radar,{'selected_gpu': np.int64(5)},3,0.0025272999992012046
+Polars,tab7_radar,{'selected_gpu': np.int64(6)},3,0.002091300004394725
+Polars,tab7_radar,{'selected_gpu': np.int64(7)},3,0.0021037999977124855
+Polars,tab7_radar,{'selected_gpu': np.int64(8)},3,0.0023695999989286065
+Polars,tab7_radar,{'selected_gpu': np.int64(9)},3,0.002527599994209595
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",1,0.0007207000016933307
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",1,0.0007748999996692874
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",1,0.0007866000014473684
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",1,0.0035205000021960586
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",1,0.0006971000038902275
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",1,0.003641500006779097
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",1,0.000953099995967932
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",1,0.0035898999994969927
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",1,0.000876600002811756
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",1,0.0007207999951788224
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",2,0.004037899998365901
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",2,0.0009506000060355291
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",2,0.003187099995557219
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",2,0.003162299995892681
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",2,0.0008501999982399866
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",2,0.003687999997055158
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",2,0.0008242000039899722
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",2,0.004890000003797468
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",2,0.0035802999991574325
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",2,0.0008497000017086975
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",3,0.0007815999997546896
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",3,0.003448000003118068
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",3,0.0006847999975434504
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",3,0.00512160000653239
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",3,0.0015697999988333322
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(0)}",3,0.003529800000251271
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",3,0.0009993999992730096
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",3,0.0007039000047370791
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",3,0.003452999997534789
+Polars,tab8_box,"{'metric': 'DRAM_ACTIVE', 'gpu': np.int64(1)}",3,0.004185599995253142

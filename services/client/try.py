@@ -83,7 +83,7 @@ ENV_PATH = os.path.join(BASE_DIR, "configs", ".env")
 load_dotenv(dotenv_path=ENV_PATH)
 from src.utils.logging_config import setup_logging
 
-logger = setup_logging()
+logger = setup_logging(source="client")
 
 class LPWriterUltraPipeline:
     def __init__(self, workers=8, batch_size=50_000):

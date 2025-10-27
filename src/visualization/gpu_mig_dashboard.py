@@ -9,11 +9,13 @@ import plotly.graph_objects as go
 from dash.exceptions import PreventUpdate
 import os, sys
 import plotly.colors as pc
-from mig_aggregation import *
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 from src.io.influx_reader import InfluxReader
+from src.visualization.aggregations.simple_aggregation import *
+
+aggregations = SimpleAggregations()
 
 # --- Read data ---
 reader = InfluxReader()
@@ -59,13 +61,13 @@ df['time_bucket'] = df['time'].dt.floor(TIME_BUCKET)
 
 # --- Pass TIME_BUCKET to compute functions ---
 def compute_tab1_agg_global(df_local, metric, gpu, profile=None):
-    return compute_tab1_agg(df_local, metric, gpu, profile, time_bucket=TIME_BUCKET)
+    return aggregations.compute_tab1_agg(df_local, metric, gpu, profile, time_bucket=TIME_BUCKET)
 
 def compute_tab3_wide_global(df_local, selected_gpu):
-    return compute_tab3_wide(df_local, selected_gpu, time_bucket=TIME_BUCKET)
+    return aggregations.compute_tab3_wide(df_local, selected_gpu, time_bucket=TIME_BUCKET)
 
 def compute_tab5_wide_global(df_local, gpu_index):
-    return compute_tab5_wide(df_local, gpu_index, time_bucket=TIME_BUCKET)
+    return aggregations.compute_tab5_wide(df_local, gpu_index, time_bucket=TIME_BUCKET)
 
 # --- Dash app ---
 app = Dash(__name__, suppress_callback_exceptions=True)
@@ -317,7 +319,7 @@ def update_tab2_graph(selected_gpu):
     if selected_gpu is None:
         raise PreventUpdate
 
-    df_eff = compute_tab2_efficiency(df.copy(), selected_gpu)
+    df_eff = aggregations.compute_tab2_efficiency(df.copy(), selected_gpu)
 
     if df_eff is None or df_eff.empty:
         return html.Div("Indicators for calculating efficiency are lacking")
@@ -341,7 +343,7 @@ def update_tab6_heatmap(metric):
     if metric is None:
         raise PreventUpdate
 
-    heatmap_df = compute_tab6_heatmap(df.copy(), metric)
+    heatmap_df = aggregations.compute_tab6_heatmap(df.copy(), metric)
 
     fig = px.density_heatmap(
         heatmap_df,
@@ -364,7 +366,7 @@ def update_tab7_radar(selected_gpu):
     if selected_gpu is None:
         raise PreventUpdate
 
-    radar_wide = compute_tab7_radar(df.copy(), selected_gpu)
+    radar_wide = aggregations.compute_tab7_radar(df.copy(), selected_gpu)
 
     if radar_wide.empty:
         return html.Div("Indicators for calculating efficiency are lacking.")
@@ -408,7 +410,7 @@ def update_tab8_graph(selected_metric, selected_gpu):
         raise PreventUpdate
 
     df_local = df.copy()
-    filt = compute_tab8_box(df_local, selected_metric, selected_gpu)
+    filt = aggregations.compute_tab8_box(df_local, selected_metric, selected_gpu)
 
     if filt.empty:
         return html.Div("no data found for the selected combination.")

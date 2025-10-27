@@ -10,3 +10,4 @@ bin/
 venv/
 logs.db
 plugins/*
+venv_linux/
