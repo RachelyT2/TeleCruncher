@@ -17,6 +17,17 @@ from .fault_injector import FaultType
 # from .crc32c import crc32c, verify_crc32c_installation, get_crc32c_implementation
 from . import crc32c
 
+PROJECT_ROOT = Path(__file__).parent.parent.parent  
+BASE_DIR = PROJECT_ROOT
+DEFAULT_CSV_DIR = os.path.join(os.path.dirname(__file__),'..', 'custom_input_csv')
+
+SCHEMA_ROUTES = {
+    1: {"source_schema_path": str(PROJECT_ROOT / "src/schemas/schema/gpu_edc_telemetry.schema.json")},
+    2: {"source_schema_path": str(PROJECT_ROOT / "src/schemas/schema/gpu_cache_telemetry.schema.json")},
+    3: {"source_schema_path": str(PROJECT_ROOT / "src/schemas/schema/gpu_mig_telemetry.schema.json")},
+    4: {"source_schema_path": str(PROJECT_ROOT / "src/schemas/schema/gpu_compute_efficiency.schema.json")},
+    5: {"source_schema_path": str(PROJECT_ROOT / "src/schemas/schema/telemetry.schema.json")},
+}
 
 # Configure logging
 logging.basicConfig(
@@ -25,6 +36,109 @@ logging.basicConfig(
 )
 logger = logging.getLogger('telegen')
 logger.setLevel(logging.DEBUG)
+
+def csv_to_records(csv_path: str, schema_processor, logger):
+    """
+    Convert CSV to structured TelemetryRecord objects (auto CRC calculated later).
+    Handles:
+      - Enums (via 'values' list)
+      - Strings and bytes (ASCII-safe)
+      - Integers and floats
+      - Fixed-length fields (with space padding instead of nulls)
+      - Removes non-ASCII and trailing junk to avoid '?' in DB
+    """
+    import csv, os
+    from .types_and_enums import TelemetryRecord, RecordType
+
+    records = []
+
+    with open(csv_path, 'r', newline='', encoding='utf-8') as f:
+        reader = csv.DictReader(f)
+
+        for row in reader:
+            data = {}
+
+            for field in schema_processor.fields:
+                fname = field['name']
+
+                # Skip CRC (calculated later)
+                if fname == 'crc32c':
+                    continue
+
+                if fname not in row:
+                    continue
+
+                val = row[fname]
+                ftype = str(field.get('type', '')).strip().lower()
+                bits = field.get('bits', 8)
+                byte_len = bits // 8
+
+                try:
+                    # --- ENUM ---
+                    if ftype == 'enum' or ('values' in field and isinstance(field['values'], list) and field['values']):
+                        values = field.get('values', [])
+                        val_str = str(val).strip()
+                        if val_str.isdigit():
+                            data[fname] = int(val_str)
+                        elif val_str in values:
+                            data[fname] = values.index(val_str)
+                        else:
+                            logger.warning(f"{fname}: unknown enum '{val_str}', defaulting to 0")
+                            data[fname] = 0
+
+                    # --- Integers ---
+                    elif 'int' in ftype or 'uint' in ftype:
+                        try:
+                            data[fname] = int(val)
+                        except ValueError:
+                            logger.warning(f"{fname}: invalid int '{val}', defaulting to 0")
+                            data[fname] = 0
+
+                    # --- Floats ---
+                    elif 'float' in ftype:
+                        try:
+                            data[fname] = float(val)
+                        except ValueError:
+                            logger.warning(f"{fname}: invalid float '{val}', defaulting to 0.0")
+                            data[fname] = 0.0
+
+                    # --- Bytes / ASCII ---
+                    elif 'bytes' in ftype or 'ascii' in ftype:
+                        if isinstance(val, str):
+                            # Keep only printable ASCII chars
+                            val_clean = ''.join(c for c in val if 32 <= ord(c) <= 126)
+                            val_bytes = val_clean.encode('ascii', errors='ignore')
+                        elif isinstance(val, (bytes, bytearray)):
+                            val_bytes = bytes(val).rstrip(b'\x00')
+                        else:
+                            val_bytes = str(val).encode('ascii', errors='ignore')
+
+                        # Ensure fixed length (pad with spaces instead of nulls)
+                        val_bytes = val_bytes[:byte_len]
+                        val_bytes = val_bytes.ljust(byte_len, b' ')
+                        data[fname] = val_bytes
+
+                    # --- Default string ---
+                    else:
+                        val_str = str(val).strip()
+                        val_str = ''.join(c for c in val_str if 32 <= ord(c) <= 126)
+                        data[fname] = val_str
+
+                except Exception as e:
+                    logger.error(f"Error processing field {fname}='{val}': {e}")
+                    data[fname] = 0 if 'int' in ftype else str(val)
+
+            # --- Create TelemetryRecord ---
+            record = TelemetryRecord(
+                record_type=RecordType.UPDATE,
+                timestamp=int(data.get('timestamp_ns', 0)),
+                sequence_id=int(data.get('seq_no', len(records) + 1)),
+                data=data
+            )
+            records.append(record)
+
+    logger.info(f"Loaded {len(records)} records from {os.path.basename(csv_path)}")
+    return records
 
 def parse_size(size_str: str) -> int:
     """Parse size string like '512MB' to bytes"""
@@ -228,7 +342,7 @@ def test_crc32c():
     return all_passed
 
 @cli.command()
-@click.option('--schema', '-s', required=True, type=click.Path(exists=True),
+@click.option('--schema', '-s', required=False, type=click.Path(exists=True),
               help='Path to binary JSON schema file')
 @click.option('--types', '-t', type=click.Path(exists=True),
               help='Path to types mapping JSON file')
@@ -281,15 +395,24 @@ def test_crc32c():
               help='Verify CRC32C checksums after generation')
 @click.option('--crc-sample-rate', default=0.01, type=float,
               help='Fraction of records to verify CRC (default: 0.01 = 1%)')
+@click.option('--use-csv', is_flag=True,
+              help='Use custom CSV files from default directory instead of generating')
 def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed, 
             load_profile, compress, batch_size, prefix, workers, quiet, 
             verbose, gpu, record_type_ratio, measurement_name,
             # NEW: Fault injection parameters
             enable_faults, fault_rate, fault_types, fault_config, fault_profile, save_fault_report,
             # NEW: CRC validation parameters
-            verify_crc, crc_sample_rate):
+            verify_crc, crc_sample_rate,use_csv):
     """Generate telemetry data with binary schema format and optional fault injection"""
 
+    if not use_csv and not schema:
+        raise click.ClickException("--schema is required unless using --use-csv")
+    
+        
+    if use_csv and not os.path.exists(DEFAULT_CSV_DIR):
+        raise click.ClickException(f"CSV directory not found: {DEFAULT_CSV_DIR}")
+    
     # Set logging level
     if verbose:
         logger.setLevel(logging.DEBUG)
@@ -305,7 +428,138 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
     #         verify_crc = False
     #     else:
     #         logger.info(f"CRC32C verification enabled (sampling rate: {crc_sample_rate:.1%})")
-    
+    if use_csv:
+        logger.info("CSV MODE: Processing custom CSV files")
+
+        csv_dir = DEFAULT_CSV_DIR
+        if not os.path.exists(csv_dir):
+            raise click.ClickException(f"CSV directory not found: {csv_dir}")
+
+        csv_files = sorted([f for f in os.listdir(csv_dir) if f.endswith('.csv')])
+        if not csv_files:
+            raise click.ClickException(f"No CSV files found in {csv_dir}")
+
+        logger.info(f"Found {len(csv_files)} CSV files")
+        try:
+            max_file_size = parse_size(rotate_size)
+            logger.info(f"Max file size: {max_file_size:,} bytes ({max_file_size/(1024*1024):.1f} MB)")
+        except ValueError as e:
+            raise click.ClickException(f"Invalid rotate-size value: {rotate_size}. Error: {e}")
+        # Initialize writer
+        writer = RollingFileWriter(
+            base_path=os.path.join(out_dir, prefix),
+            max_size_bytes=max_file_size,
+            format=format,
+            compress=compress,
+            logger=logger
+        )
+
+        try:
+            import csv as csv_module
+            records_by_schema = {}
+
+            # Process each CSV file
+            for csv_file in csv_files:
+                csv_path = os.path.join(csv_dir, csv_file)
+                logger.info(f"Processing: {csv_file}")
+
+                # Peek first row to get schema_id
+                with open(csv_path, 'r') as f:
+                    reader = csv_module.DictReader(f)
+                    first_row = next(reader, None)
+                    if not first_row:
+                        logger.warning(f"Empty CSV: {csv_file}")
+                        continue
+
+                    schema_id = int(first_row.get('schema_id', 0))
+
+                    # Load schema for this ID
+                    if schema_id not in SCHEMA_ROUTES:
+                        logger.warning(f"Unknown schema_id {schema_id}, skipping")
+                        continue
+
+                    schema_path = SCHEMA_ROUTES[schema_id]['source_schema_path']
+
+                    if not os.path.exists(schema_path):
+                        logger.error(f"Schema file not found: {schema_path}")
+                        continue
+
+                    # Create generator for this schema
+                    temp_generator = EnhancedTelemetryGeneratorPro(
+                        schema_file=schema_path,
+                        types_file=types,
+                        output_dir=out_dir,
+                        logger=logger
+                    )
+
+                    # Load all records from CSV
+                    records = csv_to_records(csv_path, temp_generator.schema_processor, logger)
+
+                    if schema_id not in records_by_schema:
+                        records_by_schema[schema_id] = {
+                            'generator': temp_generator,
+                            'records': []
+                        }
+
+                    records_by_schema[schema_id]['records'].extend(records)
+
+            # Write all records
+            total_records = sum(len(data['records']) for data in records_by_schema.values())
+            logger.info(f"Total: {total_records:,} records across {len(records_by_schema)} schemas")
+
+            crc_verified = 0
+            crc_failed = 0
+
+            with click.progressbar(length=total_records, label='Converting CSV→Binary') as bar:
+                for schema_id, data in records_by_schema.items():
+                    gen = data['generator']
+                    for record in data['records']:
+                        writer.write_record(record, gen)
+
+                        # Optional CRC verification
+                        if verify_crc and random.random() < crc_sample_rate:
+                            try:
+                                binary_data = gen.pack_record_enhanced(record)
+                                if hasattr(gen, 'binary_packer') and gen.binary_packer:
+                                    if gen.binary_packer.verify_crc32c(binary_data):
+                                        crc_verified += 1
+                                    else:
+                                        crc_failed += 1
+                            except Exception as e:
+                                crc_failed += 1
+                                if verbose:
+                                    logger.warning(f"CRC error: {e}")
+
+                        bar.update(1)
+
+            writer.close()
+
+            # Final summary
+            click.echo(f"\n{'='*70}")
+            click.echo(f"CSV PROCESSING COMPLETE")
+            click.echo(f"{'='*70}")
+            click.echo(f"CSV files:          {len(csv_files)}")
+            click.echo(f"Records converted:  {total_records:,}")
+            click.echo(f"Output files:       {writer.file_count}")
+            click.echo(f"Total size:         {writer.total_bytes_written/(1024*1024):.1f} MB")
+
+            if verify_crc:
+                total_crc = crc_verified + crc_failed
+                if total_crc > 0:
+                    click.echo(f"\nCRC VERIFICATION:")
+                    click.echo(f"  Checked:          {total_crc:,}")
+                    click.echo(f"  Passed:           {crc_verified:,}")
+                    click.echo(f"  Failed:           {crc_failed:,}")
+                    click.echo(f"  Success rate:     {100*crc_verified/total_crc:.1f}%")
+
+            click.echo(f"{'='*70}")
+            return  # <<<< EXIT HERE - CSV mode complete!
+
+        except Exception as e:
+            logger.error(f"CSV processing failed: {e}")
+            if writer:
+                writer.close()
+            raise click.ClickException(str(e))
     # Detect and validate schema format
     schema_format = detect_schema_format(schema)
     if schema_format == "binary":
@@ -413,7 +667,8 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
         max_file_size = parse_size(rotate_size)
         logger.info(f"Max file size: {max_file_size:,} bytes ({max_file_size/(1024*1024):.1f} MB)")
     except ValueError as e:
-        raise click.ClickException(str(e))
+        raise click.ClickException(f"Invalid rotate-size value: {rotate_size}. Error: {e}")
+
     
     # Map format strings to OutputFormat enum
     format_map = {
@@ -459,7 +714,11 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
     # Initialize resources
     writer = None
     rate_limiter = None
-    
+
+    if use_csv:
+        total_records = 0  # Will be calculated from CSV
+    else:
+        total_records = rate * duration
     # Calculate total records and estimate storage
     total_records = rate * duration
     
@@ -541,32 +800,81 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
         rate_limiter = RateLimiter(rate, batch_size=batch_size, logger=logger)
         rate_limiter.start()
         
-        with progress_bar:
-            while records_generated < total_records:
-                batch_records = min(batch_size, total_records - records_generated)
+        if use_csv:
+            csv_dir = DEFAULT_CSV_DIR
+            if not os.path.exists(csv_dir):
+                raise click.ClickException(f"CSV directory not found: {csv_dir}")
+            
+            csv_files = sorted([f for f in os.listdir(csv_dir) if f.endswith('.csv')])
+            if not csv_files:
+                raise click.ClickException(f"No CSV files found in {csv_dir}")
+            
+            logger.info(f"CSV MODE: Found {len(csv_files)} files in {csv_dir}")
+            
+            # Group records by schema_id
+            records_by_schema = {}
+            
+            for csv_file in csv_files:
+                csv_path = os.path.join(csv_dir, csv_file)
                 
-                # Generate batch of records with fault injection
-                if gpu and generator.gpu_generator:
-                    # Use GPU acceleration if available (currently doesn't support fault injection)
-                    rand_val = random.random()
-                    cumulative = 0
-                    record_type = RecordType.UPDATE
-                    for rtype, ratio in ratio_dict.items():
-                        cumulative += ratio
-                        if rand_val <= cumulative:
-                            record_type = rtype
-                            break
+                # Peek first row to get schema_id
+                with open(csv_path, 'r') as f:
+                    reader = csv.DictReader(f)
+                    first_row = next(reader, None)
+                    if not first_row:
+                        continue
                     
-                    records = generator.generate_batch_gpu_accelerated(
-                        batch_records, record_type
+                    schema_id = int(first_row.get('schema_id', 0))
+                    
+                    # Load schema for this ID
+                    if schema_id not in SCHEMA_ROUTES:
+                        logger.warning(f"Unknown schema_id {schema_id} in {csv_file}, skipping")
+                        continue
+                    
+                    schema_path = SCHEMA_ROUTES[schema_id]['source_schema_path']
+                    
+                    # Create generator for this schema
+                    temp_generator = EnhancedTelemetryGeneratorPro(
+                        schema_file=schema_path,
+                        types_file=types,
+                        output_dir=out_dir,
+                        logger=logger
                     )
-                    fault_details = []  # GPU mode doesn't support faults yet
-                else:
-                    # Regular generation with fault support
-                    records = []
-                    batch_fault_details = []
                     
-                    for _ in range(batch_records):
+                    # Load all records from CSV
+                    records = csv_to_records(csv_path, temp_generator.schema_processor, logger)
+                    
+                    if schema_id not in records_by_schema:
+                        records_by_schema[schema_id] = {
+                            'generator': temp_generator,
+                            'records': []
+                        }
+                    
+                    records_by_schema[schema_id]['records'].extend(records)
+            
+            # Write all records
+            total_records = sum(len(data['records']) for data in records_by_schema.values())
+            logger.info(f"Total records from CSV: {total_records:,} across {len(records_by_schema)} schemas")
+            
+            with progress_bar:
+                for schema_id, data in records_by_schema.items():
+                    gen = data['generator']
+                    for record in data['records']:
+                        writer.write_record(record, gen)
+                        records_generated += 1
+                        progress_bar.update(1)
+                        
+                        if rate_limiter:
+                            rate_limiter.wait_if_needed(1)
+        else:
+
+            with progress_bar:
+                while records_generated < total_records:
+                    batch_records = min(batch_size, total_records - records_generated)
+                    
+                    # Generate batch of records with fault injection
+                    if gpu and generator.gpu_generator:
+                        # Use GPU acceleration if available (currently doesn't support fault injection)
                         rand_val = random.random()
                         cumulative = 0
                         record_type = RecordType.UPDATE
@@ -576,69 +884,88 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
                                 record_type = rtype
                                 break
                         
-                        record, fault_details = generator.generate_enhanced_record(
-                            record_type=record_type
+                        records = generator.generate_batch_gpu_accelerated(
+                            batch_records, record_type
                         )
-                        records.append(record)
+                        fault_details = []  # GPU mode doesn't support faults yet
+                    else:
+                        # Regular generation with fault support
+                        records = []
+                        batch_fault_details = []
                         
-                        if fault_details:
-                            batch_fault_details.extend(fault_details)
-                            faulty_records += 1
+                        for _ in range(batch_records):
+                            rand_val = random.random()
+                            cumulative = 0
+                            record_type = RecordType.UPDATE
+                            for rtype, ratio in ratio_dict.items():
+                                cumulative += ratio
+                                if rand_val <= cumulative:
+                                    record_type = rtype
+                                    break
+                            
+                            record, fault_details = generator.generate_enhanced_record(
+                                record_type=record_type
+                            )
+                            records.append(record)
+                            
+                            if fault_details:
+                                batch_fault_details.extend(fault_details)
+                                faulty_records += 1
+                        
+                        all_fault_details.extend(batch_fault_details)
                     
-                    all_fault_details.extend(batch_fault_details)
-                
-                # Write records with optional CRC verification
-                for record in records:
-                    writer.write_record(record, generator)
+                    # Write records with optional CRC verification
+                    for record in records:
+                        writer.write_record(record, generator)
+                        
+                        # Optional CRC verification
+                        if verify_crc and random.random() < crc_sample_rate:
+                            try:
+                                binary_data = generator.pack_record_enhanced(record)
+                                if hasattr(generator, 'binary_packer') and generator.binary_packer:
+                                    if generator.binary_packer.verify_crc32c(binary_data):
+                                        crc_verified += 1
+                                    else:
+                                        crc_failed += 1
+                                        if verbose:
+                                            logger.warning(f"CRC verification failed for record {record.sequence_id}")
+                            except Exception as e:
+                                crc_failed += 1
+                                if verbose:
+                                    logger.warning(f"CRC verification error for record {record.sequence_id}: {e}")
                     
-                    # Optional CRC verification
-                    if verify_crc and random.random() < crc_sample_rate:
-                        try:
-                            binary_data = generator.pack_record_enhanced(record)
-                            if hasattr(generator, 'binary_packer') and generator.binary_packer:
-                                if generator.binary_packer.verify_crc32c(binary_data):
-                                    crc_verified += 1
-                                else:
-                                    crc_failed += 1
-                                    if verbose:
-                                        logger.warning(f"CRC verification failed for record {record.sequence_id}")
-                        except Exception as e:
-                            crc_failed += 1
-                            if verbose:
-                                logger.warning(f"CRC verification error for record {record.sequence_id}: {e}")
-                
-                records_generated += batch_records
-                progress_bar.update(batch_records)
-                
-                # Rate limiting
-                rate_limiter.wait_if_needed(batch_records)
-                
-                # Progress reporting
-                current_time = time.time()
-                if verbose and (current_time - last_report_time) >= report_interval:
-                    elapsed = current_time - start_time
-                    actual_rate = records_generated / elapsed if elapsed > 0 else 0
+                    records_generated += batch_records
+                    progress_bar.update(batch_records)
                     
-                    logger.debug(
-                        f"Progress: {records_generated:,}/{total_records:,} records "
-                        f"({100*records_generated/total_records:.1f}%)"
-                    )
-                    logger.debug(
-                        f"Rate: target={rate:,}, actual={actual_rate:.1f} rec/s"
-                    )
-                    logger.debug(
-                        f"Files: {writer.file_count}, Size: {writer.total_bytes_written:,} bytes "
-                        f"({writer.total_bytes_written/(1024*1024):.1f} MB)"
-                    )
+                    # Rate limiting
+                    rate_limiter.wait_if_needed(batch_records)
                     
-                    if enable_faults:
-                        fault_rate_actual = (faulty_records / records_generated * 100) if records_generated > 0 else 0
-                        logger.debug(f"Faults: {faulty_records:,} records ({fault_rate_actual:.1f}%)")
-                    
-                    if verify_crc:
-                        logger.debug(f"CRC: {crc_verified:,} verified, {crc_failed:,} failed")
-                    
-                    last_report_time = current_time
+                    # Progress reporting
+                    current_time = time.time()
+                    if verbose and (current_time - last_report_time) >= report_interval:
+                        elapsed = current_time - start_time
+                        actual_rate = records_generated / elapsed if elapsed > 0 else 0
+                        
+                        logger.debug(
+                            f"Progress: {records_generated:,}/{total_records:,} records "
+                            f"({100*records_generated/total_records:.1f}%)"
+                        )
+                        logger.debug(
+                            f"Rate: target={rate:,}, actual={actual_rate:.1f} rec/s"
+                        )
+                        logger.debug(
+                            f"Files: {writer.file_count}, Size: {writer.total_bytes_written:,} bytes "
+                            f"({writer.total_bytes_written/(1024*1024):.1f} MB)"
+                        )
+                        
+                        if enable_faults:
+                            fault_rate_actual = (faulty_records / records_generated * 100) if records_generated > 0 else 0
+                            logger.debug(f"Faults: {faulty_records:,} records ({fault_rate_actual:.1f}%)")
+                        
+                        if verify_crc:
+                            logger.debug(f"CRC: {crc_verified:,} verified, {crc_failed:,} failed")
+                        
+                        last_report_time = current_time
         
         # Flush writer b
         # efore cleanup
