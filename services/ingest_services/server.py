@@ -2,11 +2,11 @@ import logging
 import sys
 import os
 import asyncio
-import json
 import grpc
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
+
 
 from src.telemetry import convert, decode_packet
 import protos.telemetry_ingest_pb2 as pb2
@@ -24,9 +24,11 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
     def __init__(self, schema_path: str = None):
         self.schema_path = schema_path or os.path.join(
             BASE_DIR, "src", "schemas", "schema", "telemetry.schema.json"
+            BASE_DIR, "src", "schemas", "schema", "telemetry.schema.json"
         )
         logger.info(f"Initializing servicer with schema: {self.schema_path}")
         self.db = InfluxWriterLP()
+        self.aggregator = TelemetryAggregator(self.db)
         self.codec = TelemetryCodec(schema_path=self.schema_path)
 
     @log_latency 
@@ -71,9 +73,20 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                     data=data_to_convert,
                 )
 
+                if "timestamp_ns" not in record:
+                    record["timestamp_ns"] = int(time_ns())
+
                 try:
                     self.db.write(table_name, record, schema_id=schema_id)
                     received_count += 1
+                    RedisTagStats.update_tag_frequencies(schema_id, record)
+                    agg_table_name = f"{table_name}_agg"
+                    try:
+                        agg_record = record.copy()
+                        self.aggregator.add_record(agg_table_name, agg_record, schema_id)
+                        logger.debug(f"Added record to aggregator for {agg_table_name}")
+                    except Exception as agg_err:
+                        logger.warning(f"Aggregator add_record failed: {agg_err}")
 
                 except Exception as db_err:
                     logger.error(f"Failed to write to DB: {db_err}", exc_info=True)

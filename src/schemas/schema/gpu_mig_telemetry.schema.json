@@ -100,7 +100,6 @@
       "GRAPHICS_ENGINE_ACTIVE": [0]
     },
     "values": ["UINT64", "BOOL"]
-
   },
   "value_bits": {
     "type": "uint64",
@@ -113,7 +112,7 @@
   "scale_1eN": {
     "type": "int8",
     "bits": 8,
-    "pos": "296-303",
+    "pos": "288-295",
     "desc": "Decimal scale 10^N",
     "min": -9,
     "max": 9
@@ -121,7 +120,13 @@
   "crc32c": {
     "type": "uint32",
     "bits": 32,
-    "pos": "304-335",
+    "pos": "296-327",
     "desc": "CRC-32C over bits 0..303"
+  },
+  "reserved": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "328-335",
+    "desc": "Reserved for future use"
   }
 }
