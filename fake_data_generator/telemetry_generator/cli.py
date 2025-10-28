@@ -14,7 +14,6 @@ from .rolling_writer import RollingFileWriter
 from .rate_control import RateLimiter
 from .load_profiles import LOAD_PROFILES, LoadProfile
 from .fault_injector import FaultType
-# from .crc32c import crc32c, verify_crc32c_installation, get_crc32c_implementation
 from . import crc32c
 
 PROJECT_ROOT = Path(__file__).parent.parent.parent  
@@ -38,33 +37,20 @@ logger = logging.getLogger('telegen')
 logger.setLevel(logging.DEBUG)
 
 def csv_to_records(csv_path: str, schema_processor, logger):
-    """
-    Convert CSV to structured TelemetryRecord objects (auto CRC calculated later).
-    Handles:
-      - Enums (via 'values' list)
-      - Strings and bytes (ASCII-safe)
-      - Integers and floats
-      - Fixed-length fields (with space padding instead of nulls)
-      - Removes non-ASCII and trailing junk to avoid '?' in DB
-    """
-    import csv, os
+    import csv
     from .types_and_enums import TelemetryRecord, RecordType
 
     records = []
 
     with open(csv_path, 'r', newline='', encoding='utf-8') as f:
         reader = csv.DictReader(f)
-
         for row in reader:
             data = {}
 
             for field in schema_processor.fields:
                 fname = field['name']
-
-                # Skip CRC (calculated later)
                 if fname == 'crc32c':
                     continue
-
                 if fname not in row:
                     continue
 
@@ -74,7 +60,6 @@ def csv_to_records(csv_path: str, schema_processor, logger):
                 byte_len = bits // 8
 
                 try:
-                    # --- ENUM ---
                     if ftype == 'enum' or ('values' in field and isinstance(field['values'], list) and field['values']):
                         values = field.get('values', [])
                         val_str = str(val).strip()
@@ -86,7 +71,6 @@ def csv_to_records(csv_path: str, schema_processor, logger):
                             logger.warning(f"{fname}: unknown enum '{val_str}', defaulting to 0")
                             data[fname] = 0
 
-                    # --- Integers ---
                     elif 'int' in ftype or 'uint' in ftype:
                         try:
                             data[fname] = int(val)
@@ -94,7 +78,6 @@ def csv_to_records(csv_path: str, schema_processor, logger):
                             logger.warning(f"{fname}: invalid int '{val}', defaulting to 0")
                             data[fname] = 0
 
-                    # --- Floats ---
                     elif 'float' in ftype:
                         try:
                             data[fname] = float(val)
@@ -102,10 +85,8 @@ def csv_to_records(csv_path: str, schema_processor, logger):
                             logger.warning(f"{fname}: invalid float '{val}', defaulting to 0.0")
                             data[fname] = 0.0
 
-                    # --- Bytes / ASCII ---
                     elif 'bytes' in ftype or 'ascii' in ftype:
                         if isinstance(val, str):
-                            # Keep only printable ASCII chars
                             val_clean = ''.join(c for c in val if 32 <= ord(c) <= 126)
                             val_bytes = val_clean.encode('ascii', errors='ignore')
                         elif isinstance(val, (bytes, bytearray)):
@@ -113,12 +94,10 @@ def csv_to_records(csv_path: str, schema_processor, logger):
                         else:
                             val_bytes = str(val).encode('ascii', errors='ignore')
 
-                        # Ensure fixed length (pad with spaces instead of nulls)
                         val_bytes = val_bytes[:byte_len]
                         val_bytes = val_bytes.ljust(byte_len, b' ')
                         data[fname] = val_bytes
 
-                    # --- Default string ---
                     else:
                         val_str = str(val).strip()
                         val_str = ''.join(c for c in val_str if 32 <= ord(c) <= 126)
@@ -128,7 +107,6 @@ def csv_to_records(csv_path: str, schema_processor, logger):
                     logger.error(f"Error processing field {fname}='{val}': {e}")
                     data[fname] = 0 if 'int' in ftype else str(val)
 
-            # --- Create TelemetryRecord ---
             record = TelemetryRecord(
                 record_type=RecordType.UPDATE,
                 timestamp=int(data.get('timestamp_ns', 0)),

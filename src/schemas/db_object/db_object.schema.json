@@ -1,10 +1,6 @@
 {
     "schema_name": "gpu_telemetry_flat_v1",
-    "schema_version": {
-      "type": "uint8",
-      "min": 0,
-      "desc": "Schema version"
-    },
+
     "device_id_ascii": {
       "type": "bytes",
       "desc": "8 ASCII chars device id"

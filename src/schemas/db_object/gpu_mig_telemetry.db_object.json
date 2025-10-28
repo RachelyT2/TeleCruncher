@@ -1,27 +1,30 @@
 {
   "schema_name": "gpu_mig_telemetry_v1",
+
   "device_id_ascii": {
     "type": "bytes",
-    "bits": 64,
-    "pos": "8-71",
     "desc": "8 ASCII chars device id"
   },
+
   "gpu_index": {
     "type": "uint8",
-    "bits": 8,
-    "pos": "72-79",
+    "min": 0,
+    "max": 15,
     "desc": "GPU index in host (0..N-1)"
   },
+
+  "seq_no": {
+    "type": "uint32",
+    "desc": "Monotonic packet sequence"
+  },
+
   "timestamp_ns": {
     "type": "uint64",
-    "bits": 64,
-    "pos": "112-175",
     "desc": "Unix time nanoseconds"
   },
+
   "gpu_i_profile": {
     "type": "enum",
-    "bits": 16,
-    "pos": "304-319",
     "values": [
       "1g.5gb",
       "2g.10gb",
@@ -31,19 +34,16 @@
     ],
     "desc": "MIG profile"
   },
+
   "gpu_i_id": {
     "type": "uint8",
-    "bits": 8,
-    "pos": "320-327",
-        "interpret": {
-      "depends_on": "gpu_i_profile"
-    },
-    "desc": "GPU Instance ID"
+    "min": 0,
+    "max": 7,
+    "desc": "GPU Instance ID (depends on gpu_i_profile)"
   },
+
   "metric_id": {
     "type": "enum",
-    "bits": 16,
-    "pos": "392-407",
     "values": [
       "GPU_UTILIZATION",
       "MEMORY_UTILIZATION",
@@ -55,13 +55,22 @@
     ],
     "desc": "Catalog id of metric"
   },
+
+  "value_type": {
+    "type": "enum",
+    "values": ["UINT64", "BOOL"],
+    "desc": "Defines how to interpret value_bits"
+  },
+
   "value_bits": {
     "type": "uint64",
-    "bits": 64,
-    "pos": "416-479",
-        "interpret": {
-      "depends_on": "value_type"
-    },
-    "desc": "Raw value payload; parse by value_type (LE)"
+    "desc": "Raw value payload; parse according to value_type"
+  },
+
+  "scale_1eN": {
+    "type": "int8",
+    "min": -9,
+    "max": 9,
+    "desc": "Decimal scale 10^N (e.g., -3 = milli)"
   }
 }

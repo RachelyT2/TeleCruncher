@@ -12,6 +12,7 @@ from src.utils.decorators import log_latency
 from influxdb_client_3 import InfluxDBClient3
 from src.utils.logging_config import setup_logging
 from src.telemetry.Split_tags_and_fields import SplitTagsAndFields
+from src.telemetry.schema_loader import COMPOSITE_TAG_FIELDS 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.normpath(os.path.join(BASE_DIR, "..", "..", "configs", ".env"))
@@ -72,10 +73,20 @@ class InfluxWriterLP:
             return
 
         schema_meta = SCHEMA_METADATA.get(schema_id) if schema_id else None
-        tags, fields, timestamp = SplitTagsAndFields.split_tags_and_fields(data, self.schema, schema_meta)
+        tags, fields, timestamp = SplitTagsAndFields.split_tags_and_fields(
+            data, self.schema, schema_meta
+        )
 
-        # ✅ ensure valid timestamp (ns)
         timestamp = int(timestamp or time_ns())
+
+        if not measurement.endswith("_agg") and schema_id in COMPOSITE_TAG_FIELDS:
+            tag_fields = COMPOSITE_TAG_FIELDS[schema_id]
+            composite_values = [
+                str(tags.get(field, "None")) if tags.get(field) is not None else "None"
+                for field in tag_fields
+            ]
+            composite_tag_value = "-".join(composite_values)
+            tags["composite_tag"] = composite_tag_value
 
         lp_line = self._build_lp_line(measurement, tags, fields, timestamp)
 

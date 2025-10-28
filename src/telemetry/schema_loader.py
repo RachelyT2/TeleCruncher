@@ -82,3 +82,41 @@ SCHEMA_AGG = {
         "agg_fields": ["value_bits"]
     }
 }
+
+
+COMPOSITE_TAG_FIELDS = {
+    1: [ 
+        "schema_id",
+        "device_id_ascii",
+        "gpu_index",
+        "error_category",
+        "error_severity",
+        "recovery_action",
+    ],
+    2: [  
+        "device_id_ascii",
+        "gpu_index",
+        "scope",
+    ],
+    3: [ 
+        "device_id_ascii",
+        "gpu_index",
+        "gpu_i_profile",
+        "gpu_i_id",
+        "metric_id",
+    ],
+    4: [  
+        "device_id",
+        "gpu_index",
+        "metric_id",
+        "scope",
+    ],
+    5: [ 
+        "device_id_ascii",
+        "gpu_index",
+        "scope",
+        "block_id",
+        "thread_id",
+        "metric_id",
+    ],
+}

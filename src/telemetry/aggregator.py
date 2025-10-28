@@ -70,7 +70,6 @@ class TelemetryAggregator:
                 record = row.to_dict()
                 record["bucket_start_ns"] = record.pop("_bucket_start_ns", None)
                 record = {k: v for k, v in record.items() if v is not None and not (isinstance(v, float) and pd.isna(v))}
-                print("🔥 LINE TO INFLUX:", record, " f " ,schema_id)
                 self.db_writer.write(name, record, schema_id=schema_id)
                 total += len(grouped)
 
