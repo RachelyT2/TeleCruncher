@@ -144,7 +144,7 @@ def measure_performance(func):
         except (KeyError, TypeError):
             p50 = p95 = p99 = None
 
-        # ✅ Safe class name extraction
+        # Safe class name extraction
         cls_name = "Global"
         source = "unknown"
         
@@ -167,6 +167,7 @@ def measure_performance(func):
         try:
             for handler in logging.getLogger().handlers:
                 if isinstance(handler, SQLiteLoggingHandler):
+                    # In decorator
                     handler.insert_record("metrics", {
                         "source": source,
                         "class": cls_name,

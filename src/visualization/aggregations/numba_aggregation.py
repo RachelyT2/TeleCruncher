@@ -7,50 +7,71 @@ from numba import njit, prange
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 from src.visualization.aggregations.mig_aggregations import MigAggregations
-from src.utils.decorators import log_latency
+from src.utils.decorators import measure_performance
 
 
-# === פונקציות עזר ממואצות ב־Numba ===
-@njit(parallel=True, nogil=True)
-def mean_by_key(time_buckets, instance_keys, values):
-    """
-    ממוצע לפי (time_bucket, instance_key)
-    מניח שכל המערכים באורך זהה וממוינים באותו סדר.
-    """
+import numpy as np
+from numba import njit, typed, float64, int64
+
+from numba import njit
+import numpy as np
+
+from numba import njit
+import numpy as np
+
+@njit
+def mean_by_key_safe(time_buckets, instance_keys, values):
+    n = len(time_buckets)
+    # יוצרים מערך אינדקסים
+    idx = np.arange(n)
+
+    # מיון ידני לפי time_bucket ואז instance_key (simple bubble sort, אפשר לשפר)
+    for i in range(n):
+        for j in range(0, n-i-1):
+            if (time_buckets[idx[j]] > time_buckets[idx[j+1]]) or \
+               (time_buckets[idx[j]] == time_buckets[idx[j+1]] and instance_keys[idx[j]] > instance_keys[idx[j+1]]):
+                idx[j], idx[j+1] = idx[j+1], idx[j]
+
+    # מערכים לממוצע וספירה
     unique_keys = []
     sums = []
     counts = []
 
-    for i in prange(len(values)):
-        key = (time_buckets[i], instance_keys[i])
-        found = False
-        for j in range(len(unique_keys)):
-            if unique_keys[j] == key:
-                sums[j] += values[i]
-                counts[j] += 1
-                found = True
-                break
-        if not found:
-            unique_keys.append(key)
-            sums.append(values[i])
-            counts.append(1)
+    if n == 0:
+        return np.array(unique_keys, dtype=np.int64), np.array(sums, dtype=np.float64), np.array(counts, dtype=np.int64)
 
-    out_time = np.empty(len(unique_keys), dtype=np.float64)
-    out_instance = np.empty(len(unique_keys), dtype=np.float64)
-    out_mean = np.empty(len(unique_keys), dtype=np.float64)
+    # התחלת ערכים ראשוניים
+    current_key = instance_keys[idx[0]]
+    current_sum = values[idx[0]]
+    current_count = 1
 
-    for i in prange(len(unique_keys)):
-        out_time[i] = unique_keys[i][0]
-        out_instance[i] = unique_keys[i][1]
-        out_mean[i] = sums[i] / counts[i]
+    for i in range(1, n):
+        key = instance_keys[idx[i]]
+        val = values[idx[i]]
+        if key == current_key:
+            current_sum += val
+            current_count += 1
+        else:
+            unique_keys.append(current_key)
+            sums.append(current_sum / current_count)
+            counts.append(current_count)
 
-    return out_time, out_instance, out_mean
+            current_key = key
+            current_sum = val
+            current_count = 1
+
+    # הוספה אחרונה
+    unique_keys.append(current_key)
+    sums.append(current_sum / current_count)
+    counts.append(current_count)
+
+    return np.array(unique_keys, dtype=np.int64), np.array(sums, dtype=np.float64), np.array(counts, dtype=np.int64)
+
 
 
 class NumbaAggregations(MigAggregations):
 
-    # --- compute functions with Time Bucket ---
-    @log_latency
+    @measure_performance
     def compute_tab1_agg(self, df_local, metric, gpu, profile=None, time_bucket='5s'):
         df_local = df_local.copy()
         df_local['time'] = pd.to_datetime(df_local['time'])
@@ -62,23 +83,22 @@ class NumbaAggregations(MigAggregations):
         if filt.empty:
             return None
 
-        # --- תיקון כאן: instance_key הוא טקסטואלי, ניצור מיפוי נומרי זמני ---
+        # המרה של instance_key למספרים שלמים
         instance_map = {k: i for i, k in enumerate(filt['instance_key'].unique())}
-        filt = filt.copy()  # יוצרים עותק כדי להימנע מה-warning
-        filt.loc[:, 'instance_numeric'] = filt['instance_key'].map(instance_map)
+        filt = filt.copy()
+        filt['instance_numeric'] = filt['instance_key'].map(instance_map)
 
-
-        # המרת הנתונים ל־NumPy arrays נומריים בלבד
         tb = filt['time_bucket'].astype('int64').to_numpy()
-        ik = filt['instance_numeric'].astype('float64').to_numpy()
-        vals = filt['value_numeric'].astype('float64').to_numpy()
+        ik = filt['instance_numeric'].to_numpy()
+        vals = filt['value_numeric'].to_numpy()
 
-        # חישוב ממוצעים ממואץ
-        out_time, out_instance, out_mean = mean_by_key(tb, ik, vals)
+        out_key, out_mean, out_count = mean_by_key_safe(tb, ik, vals)
 
-        # החזרה למפתחות מקוריים
+        # פירוק key חזרה ל־time_bucket ו־instance
+        out_time = out_key // 10**8
+        out_instance_idx = out_key % 10**8
         reverse_map = {v: k for k, v in instance_map.items()}
-        instance_names = [reverse_map[int(i)] for i in out_instance]
+        instance_names = [reverse_map[i] for i in out_instance_idx]
 
         agg = pd.DataFrame({
             'time': pd.to_datetime(out_time),
@@ -87,7 +107,8 @@ class NumbaAggregations(MigAggregations):
         })
         return agg
 
-    @log_latency
+
+    @measure_performance
     def compute_tab2_efficiency(self, df_local, selected_gpu):
         df_eff = df_local.pivot_table(
             index=['gpu_i_profile','gpu_i_id'],
@@ -103,7 +124,7 @@ class NumbaAggregations(MigAggregations):
         df_eff['efficiency'] = df_eff['GPU_UTILIZATION'] / df_eff['POWER_USAGE']
         return df_eff
 
-    @log_latency
+    @measure_performance
     def compute_tab3_wide(self, df_local, selected_gpu, time_bucket='1s'):
         df_local = df_local.copy()
         df_local['time'] = pd.to_datetime(df_local['time'])
@@ -123,7 +144,7 @@ class NumbaAggregations(MigAggregations):
         df_wide = df_wide.dropna(subset=['GPU_UTILIZATION','TEMPERATURE'])
         return df_wide
 
-    @log_latency
+    @measure_performance
     def compute_tab5_wide(self, df_local, gpu_index, time_bucket='1s'):
         df_local = df_local.copy()
         df_local['time'] = pd.to_datetime(df_local['time'])
@@ -143,21 +164,21 @@ class NumbaAggregations(MigAggregations):
         df_wide = df_wide.dropna(subset=['MEMORY_UTILIZATION','POWER_USAGE'])
         return df_wide
 
-    @log_latency
+    @measure_performance
     def compute_tab6_heatmap(self, df_local, metric):
         heatmap_df = df_local[df_local['metric_id'] == metric].groupby(
             ['gpu_index', 'gpu_i_profile']
         )['value_numeric'].mean().reset_index()
         return heatmap_df
 
-    @log_latency
+    @measure_performance
     def compute_tab7_radar(self, df_local, selected_gpu):
         df_local = df_local[df_local['gpu_index'] == float(selected_gpu)]
         radar_df = df_local.groupby(['gpu_i_profile','metric_id'])['value_numeric'].mean().reset_index()
         radar_wide = radar_df.pivot(index='gpu_i_profile', columns='metric_id', values='value_numeric').fillna(0)
         return radar_wide
 
-    @log_latency
+    @measure_performance
     def compute_tab8_box(self, df_local, metric, gpu):
         filt = df_local[(df_local['metric_id'] == metric) & (df_local['gpu_index'] == float(gpu))]
         return filt

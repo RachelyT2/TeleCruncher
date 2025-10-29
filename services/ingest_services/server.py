@@ -7,7 +7,7 @@ import grpc
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 
-
+from src.telemetry.aggregator import TelemetryAggregator
 from src.telemetry import convert, decode_packet
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
@@ -23,7 +23,6 @@ logger = setup_logging(level=logging.INFO, source="server")
 class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
     def __init__(self, schema_path: str = None):
         self.schema_path = schema_path or os.path.join(
-            BASE_DIR, "src", "schemas", "schema", "telemetry.schema.json"
             BASE_DIR, "src", "schemas", "schema", "telemetry.schema.json"
         )
         logger.info(f"Initializing servicer with schema: {self.schema_path}")

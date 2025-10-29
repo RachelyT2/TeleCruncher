@@ -11,9 +11,14 @@ class PolarsAggregations(MigAggregations):
     # --- compute functions with Time Bucket ---
     @measure_performance
     def compute_tab1_agg(self, df_local: pl.DataFrame, metric: str, gpu: float, profile: str | None = None, time_bucket: str = '5s'):
+        # Ensure time column is datetime type
+        if df_local['time'].dtype != pl.Datetime:
+            df_local = df_local.with_columns(
+                pl.col("time").cast(pl.Datetime('ns'))
+            )
+        
         df_local = df_local.with_columns(
-            pl.col("time").str.strptime(pl.Datetime, "%Y-%m-%d %H:%M:%S%.f", strict=False)
-                .dt.truncate(time_bucket).alias("time_bucket")
+            pl.col("time").dt.truncate(time_bucket).alias("time_bucket")
         )
 
         filt = df_local.filter(
@@ -35,8 +40,12 @@ class PolarsAggregations(MigAggregations):
 
     @measure_performance
     def compute_tab2_efficiency(self, df_local: pl.DataFrame, selected_gpu: float):
+        df_filtered = df_local.filter(pl.col("gpu_index") == float(selected_gpu))
+        if df_filtered.is_empty():
+            return None
+
         df_eff = (
-            df_local.group_by(["gpu_i_profile", "gpu_i_id", "metric_id"])
+            df_filtered.group_by(["gpu_i_profile", "gpu_i_id", "metric_id"])
             .agg(pl.col("value_numeric").mean())
             .pivot(
                 values="value_numeric",
@@ -45,7 +54,8 @@ class PolarsAggregations(MigAggregations):
             )
         )
 
-        if not {"GPU_UTILIZATION", "POWER_USAGE"}.issubset(set(df_eff.columns)):
+        required_cols = {"GPU_UTILIZATION", "POWER_USAGE"}
+        if not required_cols.issubset(set(df_eff.columns)):
             return None
 
         df_eff = df_eff.with_columns(
@@ -56,16 +66,18 @@ class PolarsAggregations(MigAggregations):
 
     @measure_performance
     def compute_tab3_wide(self, df_local: pl.DataFrame, selected_gpu: float, time_bucket: str = '1s'):
-        df_local = (
-            df_local.with_columns(
-                pl.col("time").str.strptime(pl.Datetime, "%Y-%m-%d %H:%M:%S%.f", strict=False)
-                    .dt.truncate(time_bucket)
-            )
+        if df_local['time'].dtype != pl.Datetime:
+            df_local = df_local.with_columns(pl.col("time").cast(pl.Datetime('ns')))
+
+        df_filtered = (
+            df_local.with_columns(pl.col("time").dt.truncate(time_bucket))
             .filter(pl.col("gpu_index") == float(selected_gpu))
         )
+        if df_filtered.is_empty():
+            return None
 
         df_wide = (
-            df_local.group_by(["time", "gpu_i_profile", "gpu_i_id", "metric_id"])
+            df_filtered.group_by(["time", "gpu_i_profile", "gpu_i_id", "metric_id"])
             .agg(pl.col("value_numeric").mean())
             .pivot(
                 values="value_numeric",
@@ -74,25 +86,27 @@ class PolarsAggregations(MigAggregations):
             )
         )
 
-        if not {"GPU_UTILIZATION", "TEMPERATURE"}.issubset(set(df_wide.columns)):
+        required_cols = {"GPU_UTILIZATION", "TEMPERATURE"}
+        if not required_cols.issubset(set(df_wide.columns)):
             return None
 
-        df_wide = df_wide.drop_nulls(subset=["GPU_UTILIZATION", "TEMPERATURE"])
-        return df_wide
+        return df_wide.drop_nulls(subset=list(required_cols))
 
 
     @measure_performance
     def compute_tab5_wide(self, df_local: pl.DataFrame, gpu_index: float, time_bucket: str = '1s'):
-        df_local = (
-            df_local.with_columns(
-                pl.col("time").str.strptime(pl.Datetime, "%Y-%m-%d %H:%M:%S%.f", strict=False)
-                    .dt.truncate(time_bucket)
-            )
+        if df_local['time'].dtype != pl.Datetime:
+            df_local = df_local.with_columns(pl.col("time").cast(pl.Datetime('ns')))
+
+        df_filtered = (
+            df_local.with_columns(pl.col("time").dt.truncate(time_bucket))
             .filter(pl.col("gpu_index") == float(gpu_index))
         )
+        if df_filtered.is_empty():
+            return None
 
         df_wide = (
-            df_local.group_by(["time", "gpu_i_profile", "gpu_i_id", "metric_id"])
+            df_filtered.group_by(["time", "gpu_i_profile", "gpu_i_id", "metric_id"])
             .agg(pl.col("value_numeric").mean())
             .pivot(
                 values="value_numeric",
@@ -101,11 +115,12 @@ class PolarsAggregations(MigAggregations):
             )
         )
 
-        if not {"MEMORY_UTILIZATION", "POWER_USAGE"}.issubset(set(df_wide.columns)):
+        required_cols = {"MEMORY_UTILIZATION", "POWER_USAGE"}
+        if not required_cols.issubset(set(df_wide.columns)):
             return None
 
-        df_wide = df_wide.drop_nulls(subset=["MEMORY_UTILIZATION", "POWER_USAGE"])
-        return df_wide
+        return df_wide.drop_nulls(subset=list(required_cols))
+
 
 
     @measure_performance
@@ -119,10 +134,14 @@ class PolarsAggregations(MigAggregations):
 
 
     @measure_performance
-    def compute_tab7_radar(self, df_local: pl.DataFrame, selected_gpu: float):
-        df_local = df_local.filter(pl.col("gpu_index") == float(selected_gpu))
+    def compute_tab7_radar(self, df_local: pl.DataFrame, selected_gpu: float):                
+        df_filtered = df_local.filter(pl.col("gpu_index") == float(selected_gpu))
+                
+        if df_filtered.is_empty():
+            return None
+            
         radar_df = (
-            df_local.group_by(["gpu_i_profile", "metric_id"])
+            df_filtered.group_by(["gpu_i_profile", "metric_id"])
             .agg(pl.col("value_numeric").mean())
             .pivot(
                 values="value_numeric",
