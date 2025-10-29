@@ -4,6 +4,7 @@ import pandas as pd
 from collections import defaultdict
 from src.telemetry.schema_loader import SCHEMA_AGG
 
+
 class TelemetryAggregator:
     def __init__(self, db_writer, flush_interval: int = 60, bucket_seconds: int = 60):
         self.db_writer = db_writer
@@ -21,6 +22,7 @@ class TelemetryAggregator:
         ts_s = ts_ns // 1_000_000_000
         bucket_time = (ts_s // self.bucket_seconds) * self.bucket_seconds
         key = (table_name, schema_id, bucket_time)
+
         with self._lock:
             record["_bucket_start_ns"] = int(bucket_time * 1_000_000_000)
             self.buckets[key].append(record)
@@ -59,7 +61,7 @@ class TelemetryAggregator:
 
             group_cols = group_by + ["_bucket_start_ns"]
             agg_dict = {f: ["count", "mean", "min", "max", "sum"] for f in agg_fields}
-            
+
             grouped = df.groupby(group_cols).agg(agg_dict)
             grouped.columns = [f"{col}_{stat}" for col, stat in grouped.columns]
             grouped = grouped.reset_index()
@@ -67,9 +69,11 @@ class TelemetryAggregator:
             for _, row in grouped.iterrows():
                 record = row.to_dict()
                 record["bucket_start_ns"] = record.pop("_bucket_start_ns", None)
-                self.db_writer.write(name, record, schema_id=None)
+                record = {k: v for k, v in record.items() if v is not None and not (isinstance(v, float) and pd.isna(v))}
+                print("🔥 LINE TO INFLUX:", record, " f " ,schema_id)
+                self.db_writer.write(name, record, schema_id=schema_id)
+                total += len(grouped)
 
-            total += len(grouped)
         return total
 
     def stop(self):
