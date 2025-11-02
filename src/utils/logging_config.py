@@ -2,7 +2,7 @@ import logging
 from .influx_logging_handler import InfluxLoggingHandler
 from src.io.sqlite_logging_handler import SQLiteLoggingHandler 
 
-def setup_logging(level=logging.INFO, enable_influx=True, enable_sqlite=True):
+def setup_logging(level=logging.INFO, enable_influx=False, enable_sqlite=True):
     """
     Configure logging to console, InfluxDB, and/or SQLite.
     """
