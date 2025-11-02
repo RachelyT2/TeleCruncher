@@ -7,7 +7,8 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 
 from src.visualization.aggregations.mig_aggregations import MigAggregations
-from src.utils.decorators import measure_performance
+from src.utils.decorators import measure_performance_streaming, auto_streaming_wrapper
+
 
 
 class DaskAggregations(MigAggregations):
@@ -25,7 +26,8 @@ class DaskAggregations(MigAggregations):
         return df
 
     # --- compute functions with Time Bucket ---
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab1_agg(self, df_local, metric, gpu, profile=None, time_bucket='5s'):
         df = self._to_ddf(df_local)
         df['time'] = dd.to_datetime(df['time']) if isinstance(df, dd.DataFrame) else pd.to_datetime(df['time'])
@@ -54,7 +56,8 @@ class DaskAggregations(MigAggregations):
             )
         return agg
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab2_efficiency(self, df_local, selected_gpu):
         df = self._to_ddf(df_local)
         pivot = df.pivot_table(
@@ -73,7 +76,8 @@ class DaskAggregations(MigAggregations):
         pivot['efficiency'] = pivot['GPU_UTILIZATION'] / pivot['POWER_USAGE']
         return pivot
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab3_wide(self, df_local, selected_gpu, time_bucket='1s'):
         df = self._to_ddf(df_local)
         df['time'] = dd.to_datetime(df['time']) if isinstance(df, dd.DataFrame) else pd.to_datetime(df['time'])
@@ -96,7 +100,8 @@ class DaskAggregations(MigAggregations):
         df_wide = df_wide.dropna(subset=['GPU_UTILIZATION', 'TEMPERATURE'])
         return df_wide
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab5_wide(self, df_local, gpu_index, time_bucket='1s'):
         df = self._to_ddf(df_local)
         df['time'] = dd.to_datetime(df['time']) if isinstance(df, dd.DataFrame) else pd.to_datetime(df['time'])
@@ -119,14 +124,16 @@ class DaskAggregations(MigAggregations):
         df_wide = df_wide.dropna(subset=['MEMORY_UTILIZATION', 'POWER_USAGE'])
         return df_wide
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab6_heatmap(self, df_local, metric):
         df = self._to_ddf(df_local)
         filt = df[df['metric_id'] == metric]
         result = filt.groupby(['gpu_index', 'gpu_i_profile'])['value_numeric'].mean().reset_index()
         return result.compute() if isinstance(result, dd.DataFrame) else result
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab7_radar(self, df_local, selected_gpu):
         df = self._to_ddf(df_local)
         df = df[df['gpu_index'] == float(selected_gpu)]
@@ -138,7 +145,8 @@ class DaskAggregations(MigAggregations):
         radar_wide = grouped.pivot(index='gpu_i_profile', columns='metric_id', values='value_numeric').fillna(0)
         return radar_wide
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab8_box(self, df_local, metric, gpu):
         df = self._to_ddf(df_local)
         filt = df[(df['metric_id'] == metric) & (df['gpu_index'] == float(gpu))]

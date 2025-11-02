@@ -19,7 +19,7 @@ if __name__ == "__main__":
         "value_bits": int.from_bytes(struct.pack("<f", 73.5), "little"),
         "unit_code": "%",
         "scale_1eN": 0,
-        "crc32c": 0,  # placeholder; encode יחשב את CRC בפועל
+        "crc32c": 0,  # placeholder; encode will calculate the actual CRC
     }
 
     # Encode/decode demo

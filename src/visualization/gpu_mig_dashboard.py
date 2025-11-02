@@ -46,6 +46,13 @@ def convert_value_bits(val):
     try: return float(val)
     except: return None
 
+def unwrap_streaming_result(result):
+    """Unwrap tuple (stats, dataframe) returned by streaming decorators."""
+    if isinstance(result, tuple):
+        # Return the last element (usually the dataframe)
+        return result[0]
+    return result
+
 df['value_numeric'] = df['value_bits'].apply(convert_value_bits)
 df['gpu_index'] = pd.to_numeric(df.get('gpu_index'), errors='coerce')
 df['gpu_i_profile'] = df.get('gpu_i_profile').astype(str)
@@ -61,13 +68,39 @@ df['time_bucket'] = df['time'].dt.floor(TIME_BUCKET)
 
 # --- Pass TIME_BUCKET to compute functions ---
 def compute_tab1_agg_global(df_local, metric, gpu, profile=None):
-    return aggregations.compute_tab1_agg(df_local, metric, gpu, profile, time_bucket=TIME_BUCKET)
+    agg = aggregations.compute_tab1_agg(df_local, metric, gpu, profile)
+    agg = unwrap_streaming_result(agg)
+    return agg
+
+def compute_tab2_efficiency_global(df_local, selected_gpu):
+    agg = aggregations.compute_tab2_efficiency(df_local, selected_gpu)
+    agg = unwrap_streaming_result(agg)
+    return agg
 
 def compute_tab3_wide_global(df_local, selected_gpu):
-    return aggregations.compute_tab3_wide(df_local, selected_gpu, time_bucket=TIME_BUCKET)
+    agg = aggregations.compute_tab3_wide(df_local, selected_gpu, time_bucket=TIME_BUCKET)
+    agg = unwrap_streaming_result(agg)
+    return agg
 
 def compute_tab5_wide_global(df_local, gpu_index):
-    return aggregations.compute_tab5_wide(df_local, gpu_index, time_bucket=TIME_BUCKET)
+    agg = aggregations.compute_tab5_wide(df_local, gpu_index, time_bucket=TIME_BUCKET)
+    agg = unwrap_streaming_result(agg)
+    return agg
+
+def compute_tab6_heatmap_global(df_local, metric):
+    agg = aggregations.compute_tab6_heatmap(df_local, metric)
+    agg = unwrap_streaming_result(agg)
+    return agg
+
+def compute_tab7_radar_global(df_local, selected_gpu):
+    agg = aggregations.compute_tab7_radar(df_local, selected_gpu)
+    agg = unwrap_streaming_result(agg)
+    return agg
+
+def compute_tab8_box_global(df_local, selected_metric, selected_gpu):
+    agg = aggregations.compute_tab8_box(df_local, selected_metric, selected_gpu)
+    agg = unwrap_streaming_result(agg)
+    return agg
 
 # --- Dash app ---
 app = Dash(__name__, suppress_callback_exceptions=True)
@@ -319,7 +352,7 @@ def update_tab2_graph(selected_gpu):
     if selected_gpu is None:
         raise PreventUpdate
 
-    df_eff = aggregations.compute_tab2_efficiency(df.copy(), selected_gpu)
+    df_eff = compute_tab2_efficiency_global(df.copy(), selected_gpu)
 
     if df_eff is None or df_eff.empty:
         return html.Div("Indicators for calculating efficiency are lacking")
@@ -343,7 +376,7 @@ def update_tab6_heatmap(metric):
     if metric is None:
         raise PreventUpdate
 
-    heatmap_df = aggregations.compute_tab6_heatmap(df.copy(), metric)
+    heatmap_df = compute_tab6_heatmap_global(df.copy(), metric)
 
     fig = px.density_heatmap(
         heatmap_df,
@@ -366,7 +399,7 @@ def update_tab7_radar(selected_gpu):
     if selected_gpu is None:
         raise PreventUpdate
 
-    radar_wide = aggregations.compute_tab7_radar(df.copy(), selected_gpu)
+    radar_wide = compute_tab7_radar_global(df.copy(), selected_gpu)
 
     if radar_wide.empty:
         return html.Div("Indicators for calculating efficiency are lacking.")
@@ -410,7 +443,7 @@ def update_tab8_graph(selected_metric, selected_gpu):
         raise PreventUpdate
 
     df_local = df.copy()
-    filt = aggregations.compute_tab8_box(df_local, selected_metric, selected_gpu)
+    filt = compute_tab8_box_global(df_local, selected_metric, selected_gpu)
 
     if filt.empty:
         return html.Div("no data found for the selected combination.")

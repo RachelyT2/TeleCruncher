@@ -1,6 +1,6 @@
 import pandas as pd
 from concurrent.futures import ThreadPoolExecutor
-from src.utils.decorators import measure_performance
+from src.utils.decorators import measure_performance_streaming, auto_streaming_wrapper
 from src.utils.redis_client import redis_client
 from src.telemetry.schema_loader import SCHEMA_METADATA
 from typing import Dict, Any
@@ -26,7 +26,7 @@ class CachedData:
 
 class SystemAggregations(MigAggregations):
     def __init__(self, cached_data_or_df, schema_id: int):
-        # אם מקבלים DataFrame, עטוף ב-CachedData
+        # If you get a DataFrame, wrap it in CachedData
         if isinstance(cached_data_or_df, pd.DataFrame):
             self.cached_data = CachedData(cached_data_or_df)
         else:
@@ -34,7 +34,8 @@ class SystemAggregations(MigAggregations):
         self.schema_id = schema_id
 
     # --- compute functions with Time Bucket ---
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab1_agg(self, df_local, metric, gpu, profile=None, time_bucket='5s'):
         """
         Fixed version: accepts df_local as parameter for thread safety
@@ -59,7 +60,8 @@ class SystemAggregations(MigAggregations):
                    .reset_index().rename(columns={bucket_col:'time'})
         return agg
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab2_efficiency(self, df_local, selected_gpu):
         """
         Fixed version: properly handles pivot_table columns
@@ -84,7 +86,8 @@ class SystemAggregations(MigAggregations):
         df_eff['efficiency'] = df_eff['GPU_UTILIZATION'] / df_eff['POWER_USAGE'].replace(0, 1)
         return df_eff
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab3_wide(self, df_local, selected_gpu, time_bucket='1s'):
         """
         Fixed version: thread-safe copy and proper column handling
@@ -114,7 +117,8 @@ class SystemAggregations(MigAggregations):
         df_wide = df_wide.dropna(subset=['GPU_UTILIZATION','TEMPERATURE'])
         return df_wide
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab5_wide(self, df_local, gpu_index, time_bucket='1s'):
         """
         Fixed version: thread-safe
@@ -141,7 +145,8 @@ class SystemAggregations(MigAggregations):
         df_wide = df_wide.dropna(subset=['MEMORY_UTILIZATION','POWER_USAGE'])
         return df_wide
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab6_heatmap(self, df_local, metric):
         """
         Fixed version: accepts df_local parameter
@@ -151,7 +156,8 @@ class SystemAggregations(MigAggregations):
         )['value_numeric'].mean().reset_index()
         return heatmap_df
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab7_radar(self, df_local, selected_gpu):
         """
         Fixed version: proper df_local assignment before filtering
@@ -162,7 +168,8 @@ class SystemAggregations(MigAggregations):
         radar_wide = radar_df.pivot(index='gpu_i_profile', columns='metric_id', values='value_numeric').fillna(0)
         return radar_wide
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab8_box(self, df_local, metric, gpu):
         """
         Fixed version: accepts df_local parameter

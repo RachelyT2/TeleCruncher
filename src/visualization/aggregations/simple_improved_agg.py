@@ -5,7 +5,7 @@ import sys
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 from src.visualization.aggregations.mig_aggregations import MigAggregations
-from src.utils.decorators import measure_performance
+from src.utils.decorators import measure_performance_streaming, auto_streaming_wrapper
 
 
 class SimpleImprovedAggregations(MigAggregations):
@@ -40,7 +40,8 @@ class SimpleImprovedAggregations(MigAggregations):
 
     # --- compute functions with Time Bucket ---
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab1_agg(self, df_local, metric, gpu, profile=None, time_bucket='5s'):
         df_local = self._prepare_df(df_local, time_bucket)
         filt = df_local[(df_local['metric_id'] == metric) & (df_local['gpu_index'] == float(gpu))]
@@ -59,7 +60,8 @@ class SimpleImprovedAggregations(MigAggregations):
         )
         return agg
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab2_efficiency(self, df_local, selected_gpu):
         df_local = self._prepare_df(df_local)
         df_eff = (
@@ -81,7 +83,8 @@ class SimpleImprovedAggregations(MigAggregations):
         df_eff['efficiency'] = df_eff['GPU_UTILIZATION'] / df_eff['POWER_USAGE']
         return df_eff
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab3_wide(self, df_local, selected_gpu, time_bucket='1s'):
         df_local = self._prepare_df(df_local, time_bucket)
         df_local = df_local[df_local['gpu_index'] == float(selected_gpu)]
@@ -102,7 +105,8 @@ class SimpleImprovedAggregations(MigAggregations):
 
         return df_wide.dropna(subset=['GPU_UTILIZATION', 'TEMPERATURE'])
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab5_wide(self, df_local, gpu_index, time_bucket='1s'):
         df_local = self._prepare_df(df_local, time_bucket)
         df_local = df_local[df_local['gpu_index'] == float(gpu_index)]
@@ -123,7 +127,8 @@ class SimpleImprovedAggregations(MigAggregations):
 
         return df_wide.dropna(subset=['MEMORY_UTILIZATION', 'POWER_USAGE'])
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab6_heatmap(self, df_local, metric):
         df_local = self._prepare_df(df_local)
         heatmap_df = (
@@ -134,7 +139,8 @@ class SimpleImprovedAggregations(MigAggregations):
         )
         return heatmap_df
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab7_radar(self, df_local, selected_gpu):
         df_local = self._prepare_df(df_local)
         df_local = df_local[df_local['gpu_index'] == float(selected_gpu)]
@@ -151,7 +157,8 @@ class SimpleImprovedAggregations(MigAggregations):
         )
         return radar_wide
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab8_box(self, df_local, metric, gpu):
         df_local = self._prepare_df(df_local)
         filt = df_local[

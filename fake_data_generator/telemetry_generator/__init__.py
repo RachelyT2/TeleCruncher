@@ -13,7 +13,6 @@ fake_data_generator_dir = os.path.dirname(telemetry_generator_dir)
 # TeleCruncher/ (project root)
 PROJECT_ROOT = os.path.dirname(fake_data_generator_dir)
 
-print(f"DEBUG: PROJECT_ROOT = {PROJECT_ROOT}")  # הסר את זה אחרי שזה עובד
 
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)

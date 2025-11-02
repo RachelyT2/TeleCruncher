@@ -122,7 +122,7 @@ available_metrics = sorted(df_pd['metric_id'].dropna().unique())
 available_gpus = sorted(df_pd['gpu_index'].dropna().unique())
 available_profiles = sorted(df_pd['gpu_i_profile'].dropna().unique())
 
-logger.info(f"📊 Found {len(available_metrics)} metrics, {len(available_gpus)} GPUs, {len(available_profiles)} profiles")
+logger.info(f"Found {len(available_metrics)} metrics, {len(available_gpus)} GPUs, {len(available_profiles)} profiles")
 
 # === functions metadata ===
 AGG_FUNCS = {
@@ -252,7 +252,7 @@ with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
 
         for params in param_combinations:
             for run_idx in range(NUM_RUNS):
-                # לכל קומבינציה של פרמטרים, שלח את כל המימושים במקביל
+                # For each combination of parameters, send all implementations in parallel
                 for cls in CLASSES_TO_TEST:
                     instance = cls() if cls != SystemAggregations else cls(df_pd, schema_id=0)
                     instance.source = "benchmark"
@@ -272,10 +272,10 @@ with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
                             )
                         )
 
-    # איסוף תוצאות
+    # Collect results as they complete
     results = [f.result() for f in as_completed(futures)]
 
-logger.info(f"✅ All {total_tasks} tasks completed")
+logger.info(f"All {total_tasks} tasks completed")
 
 # === save results ===
 results_df = pd.DataFrame(results)
@@ -288,12 +288,12 @@ failed = len([r for r in results if not r['success']])
 # Summary statistics
 if successful > 0:
     avg_time = results_df[results_df['success']]['elapsed_sec'].mean()
-    logger.info(f"📊 Average execution time: {avg_time*1000:.2f} ms")
+    logger.info(f"Average execution time: {avg_time*1000:.2f} ms")
 
-logger.info(f"✅ Results saved to {output_csv}")
-logger.info(f"✅ Successful runs: {successful}")
-logger.info(f"⚠️ Failed runs: {failed}")
-logger.info(f"📊 SQLite metrics database: logs.db")
+logger.info(f"Results saved to {output_csv}")
+logger.info(f"Successful runs: {successful}")
+logger.info(f"Failed runs: {failed}")
+logger.info(f"SQLite metrics database: logs.db")
 
 # Show sample of results
 print("\n" + "="*60)

@@ -8,7 +8,8 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 
 from src.visualization.aggregations.mig_aggregations import MigAggregations
-from src.utils.decorators import measure_performance
+from src.utils.decorators import measure_performance_streaming, auto_streaming_wrapper
+
 
 
 class DaskPolarsAggregations(MigAggregations):
@@ -33,7 +34,8 @@ class DaskPolarsAggregations(MigAggregations):
         return pl.concat(computed, rechunk=True) if computed else pl.DataFrame()
 
     # --- compute functions with Time Bucket ---
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab1_agg(self, df_local, metric, gpu, profile=None, time_bucket='5s'):
         def polars_func(df, metric, gpu, profile, time_bucket):
             df = df.with_columns(pl.col("time").cast(pl.Datetime))
@@ -51,7 +53,8 @@ class DaskPolarsAggregations(MigAggregations):
         result = self._dask_polars_apply(df_local, polars_func, metric, gpu, profile, time_bucket)
         return result if not result.is_empty() else None
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab2_efficiency(self, df_local, selected_gpu):
         def polars_func(df):
             df_wide = df.pivot(
@@ -69,7 +72,8 @@ class DaskPolarsAggregations(MigAggregations):
         return result if not result.is_empty() else None
 
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab3_wide(self, df_local, selected_gpu, time_bucket='1s'):
         def polars_func(df, selected_gpu, time_bucket):
             df = df.with_columns(pl.col("time").cast(pl.Datetime))
@@ -90,7 +94,8 @@ class DaskPolarsAggregations(MigAggregations):
         result = self._dask_polars_apply(df_local, polars_func, selected_gpu, time_bucket)
         return result if not result.is_empty() else None
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab5_wide(self, df_local, gpu_index, time_bucket='1s'):
         def polars_func(df, gpu_index, time_bucket):
             df = df.with_columns(pl.col("time").cast(pl.Datetime))
@@ -111,7 +116,8 @@ class DaskPolarsAggregations(MigAggregations):
         result = self._dask_polars_apply(df_local, polars_func, gpu_index, time_bucket)
         return result if not result.is_empty() else None
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab6_heatmap(self, df_local, metric):
         def polars_func(df, metric):
             filt = df.filter(pl.col("metric_id") == metric)
@@ -121,7 +127,8 @@ class DaskPolarsAggregations(MigAggregations):
         result = self._dask_polars_apply(df_local, polars_func, metric)
         return result if not result.is_empty() else None
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab7_radar(self, df_local, selected_gpu):
         def polars_func(df, selected_gpu):
             df = df.filter(pl.col("gpu_index") == float(selected_gpu))
@@ -131,7 +138,8 @@ class DaskPolarsAggregations(MigAggregations):
         result = self._dask_polars_apply(df_local, polars_func, selected_gpu)
         return result if not result.is_empty() else None
 
-    @measure_performance
+    @measure_performance_streaming
+    @auto_streaming_wrapper
     def compute_tab8_box(self, df_local, metric, gpu):
         def polars_func(df, metric, gpu):
             return df.filter((pl.col("metric_id") == metric) & (pl.col("gpu_index") == float(gpu)))

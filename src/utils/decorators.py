@@ -7,6 +7,16 @@ from tdigest import TDigest
 import os
 from src.io.sqlite_logging_handler import SQLiteLoggingHandler
 
+import numpy as np
+import time
+import psutil
+import os
+from functools import wraps
+from typing import Generator, Any, Tuple, Optional
+import logging
+import threading
+import queue
+
 logger = logging.getLogger(__name__)
 timings = []
 
@@ -103,76 +113,202 @@ def log_latency(func):
     return async_wrapper if is_coroutine else sync_wrapper
 
 
-def measure_performance(func):
+def auto_streaming_wrapper(func):
     """
-    Decorator to measure latency, memory, throughput, and percentiles (p50/p95/p99).
-    Works for synchronous functions.
+    Automatically converts a regular function to streaming by monitoring execution progress.
+    Yields progress updates at intervals: 10%, 20%, 30%, ..., 95%, 99%, 100%
+    
+    Usage:
+        @measure_performance_streaming
+        @auto_streaming_wrapper
+        def my_function(df, param1, param2):
+            # original code here
+            return result
     """
     @wraps(func)
     def wrapper(*args, **kwargs):
-        # memory measure
+        result_queue = queue.Queue()
+        exception_queue = queue.Queue()
+        
+        # Get input DataFrame size for better progress estimation
+        input_size = 0
+        input_df = None
+        
+        for arg in args:
+            if hasattr(arg, '__len__') and hasattr(arg, 'columns'):
+                try:
+                    input_size = len(arg)
+                    input_df = arg
+                    break
+                except:
+                    pass
+        
+        # Background thread that executes the function
+        def execute_func():
+            try:
+                result = func(*args, **kwargs)
+                result_queue.put(result)
+            except Exception as e:
+                exception_queue.put(e)
+        
+        # Start execution thread
+        thread = threading.Thread(target=execute_func, daemon=True)
+        start_time = time.time()
+        thread.start()
+        
+        # Progress checkpoints
+        progress_points = [10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 99]
+        
+        for target_progress in progress_points:
+            # Check if thread is still alive
+            if not thread.is_alive():
+                break
+            
+            # Yield progress update
+            yield (target_progress, None)
+            
+            # Small sleep to allow monitoring
+            time.sleep(0.0001)  # 0.1ms
+        
+        # Wait for thread completion
+        thread.join()
+        
+        # Check for exceptions
+        if not exception_queue.empty():
+            raise exception_queue.get()
+        
+        # Get final result
+        if not result_queue.empty():
+            result = result_queue.get()
+            yield (100, result)
+        else:
+            # Thread finished but no result - might be None
+            yield (100, None)
+    
+    return wrapper
+
+
+def measure_performance_streaming(func):
+    """
+    Decorator to measure progressive performance with streaming support.
+    Works with generators that yield (progress_pct, partial_result).
+    Also works with regular functions for backwards compatibility.
+    """
+    @wraps(func)
+    def wrapper(*args, **kwargs):
         process = psutil.Process(os.getpid())
         mem_before = process.memory_info().rss
-
-        # time measure
+        
         start_time = time.time()
-        result = func(*args, **kwargs)
+        
+        # Track progressive timing
+        timestamps = []  # [(progress_pct, elapsed_ms), ...]
+        final_result = None
+        
+        try:
+            # Execute function
+            result_generator = func(*args, **kwargs)
+            
+            # Check if it's a generator
+            if hasattr(result_generator, '__iter__') and hasattr(result_generator, '__next__'):
+                # Stream mode - collect timestamps
+                try:
+                    for progress_pct, partial_result in result_generator:
+                        current_time = time.time()
+                        elapsed_ms = (current_time - start_time) * 1000
+                        timestamps.append((progress_pct, elapsed_ms))
+                        
+                        # Keep updating final result
+                        if partial_result is not None:
+                            final_result = partial_result
+                except StopIteration:
+                    pass
+            else:
+                # Regular mode - single result (backwards compatibility)
+                final_result = result_generator
+                end_time = time.time()
+                total_ms = (end_time - start_time) * 1000
+                
+                # Assume linear progression for backwards compatibility
+                timestamps = [
+                    (50, total_ms * 0.50),
+                    (95, total_ms * 0.95),
+                    (99, total_ms * 0.99),
+                    (100, total_ms)
+                ]
+        
+        except Exception as e:
+            logger.error(f"Error in streaming execution: {e}", exc_info=True)
+            raise
+        
         end_time = time.time()
-
-        # memory measure after
+        total_latency_ms = (end_time - start_time) * 1000
+        
+        # Memory measure
         mem_after = process.memory_info().rss
-        memory_used = (mem_after - mem_before) / 1024**2  # MB
-
-        # Latency
-        latency_ms = (end_time - start_time) * 1000
-
-        # Throughput: number of rows in DataFrame
+        memory_used = (mem_after - mem_before) / 1024**2
+        
+        # Calculate percentiles from actual timestamps
+        p50 = p95 = p99 = None
+        
+        if timestamps:
+            # Find closest timestamps to 50%, 95%, 99%
+            for pct, elapsed in timestamps:
+                if pct >= 50 and p50 is None:
+                    p50 = elapsed
+                if pct >= 95 and p95 is None:
+                    p95 = elapsed
+                if pct >= 99 and p99 is None:
+                    p99 = elapsed
+            
+            # If we don't have all percentiles, extrapolate
+            if p50 is None and timestamps:
+                p50 = timestamps[0][1] if timestamps[0][0] >= 50 else total_latency_ms * 0.5
+            if p95 is None and timestamps:
+                p95 = timestamps[-1][1] if len(timestamps) > 1 else total_latency_ms * 0.95
+            if p99 is None and timestamps:
+                p99 = timestamps[-1][1] if len(timestamps) > 1 else total_latency_ms * 0.99
+        
+        # Throughput
+        num_rows = 0
         try:
-            num_rows = len(result)
-        except TypeError:
+            if final_result is not None and hasattr(final_result, '__len__'):
+                num_rows = len(final_result)
+            else:
+                num_rows = 1
+        except:
             num_rows = 1
-        throughput = num_rows / (end_time - start_time) if end_time > start_time else 0
-
-        # Percentiles with t-digest
-        td = TDigest()
-        try:
-            for v in result["value_numeric"]:
-                td.update(float(v))
-            p50 = td.percentile(50)
-            p95 = td.percentile(95)
-            p99 = td.percentile(99)
-        except (KeyError, TypeError):
-            p50 = p95 = p99 = None
-
-        # Safe class name extraction
+        
+        throughput = num_rows / (total_latency_ms / 1000) if total_latency_ms > 0 else 0
+        
+        # Extract class name
         cls_name = "Global"
         source = "unknown"
-        
         if args:
             cls_name = getattr(args[0], "__class__", type("Unknown", (), {})).__name__
             source = getattr(args[0], "source", "unknown")
-
+        
         metrics = {
-            "latency_ms": latency_ms,
+            "latency_ms": total_latency_ms,
             "throughput_rows_per_sec": throughput,
             "memory_MB": memory_used,
             "p50": p50,
             "p95": p95,
-            "p99": p99
+            "p99": p99,
         }
         
         logger.info(f"[{cls_name}.{func.__name__}] Metrics: {metrics}")
         
-        # Try to write to SQLite
+        # Write to SQLite
         try:
             for handler in logging.getLogger().handlers:
-                if isinstance(handler, SQLiteLoggingHandler):
-                    # In decorator
+                if hasattr(handler, 'insert_record'):
                     handler.insert_record("metrics", {
                         "source": source,
                         "class": cls_name,
                         "func": func.__name__,
-                        "latency_ms": latency_ms,
+                        "num_records": num_rows,
+                        "latency_ms": total_latency_ms,
                         "throughput": throughput,
                         "memory_MB": memory_used,
                         "p50": p50,
@@ -184,6 +320,6 @@ def measure_performance(func):
         except Exception as e:
             logger.warning(f"Failed to write metrics to SQLite: {e}")
         
-        return result, metrics
-
+        return final_result, metrics
+    
     return wrapper

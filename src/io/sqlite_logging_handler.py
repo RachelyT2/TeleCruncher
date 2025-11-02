@@ -23,7 +23,7 @@ class SQLiteLoggingHandler(logging.Handler):
         self.worker_thread = threading.Thread(target=self._worker, daemon=True)
         self.worker_thread.start()
 
-    # === יצירת טבלאות בסיסיות ===
+    # database initialization
     def _init_database(self):
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -50,6 +50,7 @@ class SQLiteLoggingHandler(logging.Handler):
                 source TEXT,
                 class TEXT,
                 func TEXT,
+                num_records REAL,
                 latency_ms REAL,
                 throughput REAL,
                 memory_MB REAL,
@@ -75,7 +76,7 @@ class SQLiteLoggingHandler(logging.Handler):
         conn.commit()
         conn.close()
 
-    # === הוספת רשומה לתור ===
+    # === Add a record to the queue ===
     def emit(self, record):
         """Add a log record (standard logging record) to the queue."""
         try:
@@ -99,7 +100,7 @@ class SQLiteLoggingHandler(logging.Handler):
         except Exception:
             self.handleError(record)
 
-    # === API גנרי לשימוש חיצוני (כמו מדדים) ===
+    # === Generic API for external use (e.g. metrics) ===
     def insert_record(self, table: str, data: dict):
         """
         Insert any record into a given table.
@@ -117,7 +118,7 @@ class SQLiteLoggingHandler(logging.Handler):
             "values": values,
         })
 
-    # === תהליך העובד ברקע ===
+    # === Background worker process ===
     def _worker(self):
         conn = sqlite3.connect(self.db_path, check_same_thread=False)
         cursor = conn.cursor()
