@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 print("🔍 Step 1: Import codec...")
 try:
-    from src.telemetry.codec import TelemetryCodec
+    from TeleCruncher.src.telemetry.codec import TelemetryCodec
     print("✅ TelemetryCodec imported")
 except Exception as e:
     # print(f"❌ Failed: {e}")
