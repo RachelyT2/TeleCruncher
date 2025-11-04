@@ -419,15 +419,6 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
     elif quiet:
         logger.setLevel(logging.WARNING)
     
-    # Test CRC32C if verification is requested
-    # if verify_crc:
-    #     if not verify_crc32c_installation():
-    #         logger.warning("CRC32C verification requested but implementation test failed")
-    #         if not click.confirm("Continue without CRC verification?"):
-    #             raise click.ClickException("CRC32C verification failed")
-    #         verify_crc = False
-    #     else:
-    #         logger.info(f"CRC32C verification enabled (sampling rate: {crc_sample_rate:.1%})")
     if use_csv:
         logger.info("CSV MODE: Processing custom CSV files")
 
@@ -728,10 +719,9 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
             compression_ratio=0.3 if compress else 1.0
         )
         
-        logger.info(f"Generation plan:")
-        logger.info(f"  Records: {total_records:,} at {rate:,} rec/s for {duration}s")
-        logger.info(f"  Estimated storage: {storage_info['compressed_mb']:.1f} MB")
-        logger.info(f"  Format: {format} ({'compressed' if compress else 'uncompressed'})")
+        logger.info(f"Generate Records: {total_records:,} at {rate:,} rec/s for {duration}s")
+        logger.info(f"Generate Estimated storage: {storage_info['compressed_mb']:.1f} MB")
+        logger.info(f"Generate Format: {format} ({'compressed' if compress else 'uncompressed'})")
         
         # Show fault injection status
         if enable_faults:

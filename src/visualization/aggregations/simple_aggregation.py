@@ -15,12 +15,7 @@ class SimpleAggregations(MigAggregations):
     Simple aggregations that work with both Pandas and Polars DataFrames.
     All compute functions now properly accept df_local as first parameter.
     """
-    
-    def _is_polars(self, df):
-        """Check if dataframe is Polars"""
-        return isinstance(df, pl.DataFrame)
-    
-    
+        
     # --- compute functions with Time Bucket ---
     @measure_performance_streaming
     @auto_streaming_wrapper
@@ -70,49 +65,94 @@ class SimpleAggregations(MigAggregations):
         
         return df_eff
 
+    # 2. Tab2: Efficiency (GPU Util / Power)
     @measure_performance_streaming
     @auto_streaming_wrapper
-    def compute_tab3_wide(self, df_local, selected_gpu, time_bucket='1s'):
-        """Compute wide format data for specific GPU with time buckets"""
-        df_local = df_local.copy()
-        df_local['time'] = pd.to_datetime(df_local['time'])
-        df_local['time'] = df_local['time'].dt.floor(time_bucket)
-        df_local = df_local[df_local['gpu_index'] == float(selected_gpu)]
-        
-        df_wide = df_local.pivot_table(
-            index=['time', 'gpu_i_profile', 'gpu_i_id'],
-            columns='metric_id',
-            values='value_numeric',
-            aggfunc='mean'
-        ).reset_index()
-        
-        if not {'GPU_UTILIZATION','TEMPERATURE'}.issubset(df_wide.columns):
-            return None
-        
-        df_wide = df_wide.dropna(subset=['GPU_UTILIZATION','TEMPERATURE'])
-        return df_wide
+    def compute_tab2_efficiency(self, selected_gpu):
+        """
+        Equivalent to:
+        - Filter by GPU(s)
+        - Pivot by metric_id
+        - Compute mean for GPU_UTILIZATION and POWER_USAGE
+        - Calculate efficiency = GPU_UTILIZATION / POWER_USAGE
+        """
+        gpu_filter = (
+            f"gpu_index IN ({','.join(map(str, selected_gpu))})"
+            if isinstance(selected_gpu, (list, tuple, set))
+            else f"gpu_index = {int(selected_gpu)}"
+        )
+        query = f"""
+        SELECT
+            gpu_i_profile,
+            gpu_i_id,
+            AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS GPU_UTILIZATION,
+            AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) AS POWER_USAGE,
+            AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) /
+            NULLIF(AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END), 0) AS efficiency
+        FROM gpu_mig_telemetry_v1
+        WHERE {gpu_filter}
+          AND metric_id IN ('GPU_UTILIZATION', 'POWER_USAGE')
+        GROUP BY gpu_i_profile, gpu_i_id
+        HAVING AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
+           AND AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
+        """
+        return self.reader.query(query)
 
+    # 3. Tab3: Wide format (GPU_UTIL + TEMPERATURE)
     @measure_performance_streaming
     @auto_streaming_wrapper
-    def compute_tab5_wide(self, df_local, gpu_index, time_bucket='1s'):
-        """Compute wide format for memory and power metrics"""
-        df_local = df_local.copy()
-        df_local['time'] = pd.to_datetime(df_local['time'])
-        df_local['time'] = df_local['time'].dt.floor(time_bucket)
-        df_local = df_local[df_local['gpu_index'] == float(gpu_index)]
-        
-        df_wide = df_local.pivot_table(
-            index=['time','gpu_i_profile','gpu_i_id'],
-            columns='metric_id',
-            values='value_numeric',
-            aggfunc='mean'
-        ).reset_index()
-        
-        if not {'MEMORY_UTILIZATION','POWER_USAGE'}.issubset(df_wide.columns):
-            return None
-        
-        df_wide = df_wide.dropna(subset=['MEMORY_UTILIZATION','POWER_USAGE'])
-        return df_wide
+    def compute_tab3_wide(self, selected_gpu, time_bucket='1s'):
+        """
+        Equivalent to:
+        - Filter by GPU
+        - Floor time to bucket
+        - Pivot by metric_id to get GPU_UTILIZATION and TEMPERATURE
+        - Drop rows with NULL values
+        """
+        query = f"""
+        SELECT
+            date_bin('{time_bucket}', time) AS time,
+            gpu_i_profile,
+            gpu_i_id,
+            AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS GPU_UTILIZATION,
+            AVG(CASE WHEN metric_id = 'TEMPERATURE' THEN CAST(value_bits AS FLOAT) END) AS TEMPERATURE
+        FROM gpu_mig_telemetry_v1
+        WHERE gpu_index = {int(selected_gpu)}
+          AND metric_id IN ('GPU_UTILIZATION', 'TEMPERATURE')
+        GROUP BY time, gpu_i_profile, gpu_i_id
+        HAVING AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
+           AND AVG(CASE WHEN metric_id = 'TEMPERATURE' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
+        ORDER BY time ASC
+        """
+        return self.reader.query(query)
+
+    # 4. Tab5: Wide format (MEMORY_UTIL + POWER_USAGE)
+    @measure_performance_streaming
+    @auto_streaming_wrapper
+    def compute_tab5_wide(self, gpu_index, time_bucket='1s'):
+        """
+        Equivalent to:
+        - Filter by GPU
+        - Floor time to bucket
+        - Pivot by metric_id to get MEMORY_UTILIZATION and POWER_USAGE
+        - Drop rows with NULL values
+        """
+        query = f"""
+        SELECT
+            date_bin('{time_bucket}', time) AS time,
+            gpu_i_profile,
+            gpu_i_id,
+            AVG(CASE WHEN metric_id = 'MEMORY_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS MEMORY_UTILIZATION,
+            AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) AS POWER_USAGE
+        FROM gpu_mig_telemetry_v1
+        WHERE gpu_index = {int(gpu_index)}
+          AND metric_id IN ('MEMORY_UTILIZATION', 'POWER_USAGE')
+        GROUP BY time, gpu_i_profile, gpu_i_id
+        HAVING AVG(CASE WHEN metric_id = 'MEMORY_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
+           AND AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
+        ORDER BY time ASC
+        """
+        return self.reader.query(query)
 
     @measure_performance_streaming
     @auto_streaming_wrapper

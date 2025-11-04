@@ -1,3 +1,4 @@
+from flask.cli import load_dotenv
 import numpy as np
 import time
 import itertools
@@ -24,10 +25,72 @@ from src.visualization.aggregations.dask_aggregation import DaskAggregations
 from src.utils.decorators import log_latency
 from src.utils.logging_config import setup_logging
 
-# === CRITICAL: Setup logging FIRST ===
+# === Try to import and initialize PySpark AFTER other imports ===
+spark_available = False
+spark = None
+SparkAggregations = None
+
+# try:
+#     from dotenv import load_dotenv
+#     load_dotenv()
+
+#     # Set environment variables with fallbacks
+#     pyspark_python = os.environ.get("PYSPARK_PYTHON", sys.executable)
+#     pyspark_driver_python = os.environ.get("PYSPARK_DRIVER_PYTHON", sys.executable)
+    
+#     os.environ["PYSPARK_PYTHON"] = pyspark_python
+#     os.environ["PYSPARK_DRIVER_PYTHON"] = pyspark_driver_python
+    
+#     # Set JAVA_HOME if not set
+#     if "JAVA_HOME" not in os.environ:
+#         # Try to find Java
+#         import subprocess
+#         try:
+#             java_path = subprocess.check_output("where java", shell=True).decode().strip().split('\n')[0]
+#             java_home = os.path.dirname(os.path.dirname(java_path))
+#             os.environ["JAVA_HOME"] = java_home
+#             print(f"Set JAVA_HOME to: {java_home}")
+#         except:
+#             print("Warning: Could not automatically detect JAVA_HOME")
+
+#     from pyspark.sql import SparkSession
+#     from pyspark.sql import functions as F
+#     from pyspark.sql import types as T
+    
+#     # Try to create SparkSession
+#     spark = (SparkSession.builder
+#         .appName("GPU_MIG_Benchmark")
+#         .master("local[4]")  # Use 4 cores
+#         .config("spark.driver.memory", "4g")
+#         .config("spark.executor.memory", "2g")
+#         .config("spark.sql.shuffle.partitions", "8")
+#         .config("spark.driver.host", "127.0.0.1")
+#         .config("spark.ui.enabled", "false")
+#         .config("spark.sql.execution.arrow.pyspark.enabled", "true")
+#         .config("spark.driver.bindAddress", "127.0.0.1")
+#         .getOrCreate())
+    
+#     spark.sparkContext.setLogLevel("ERROR")
+    
+#     # NOW import SparkAggregations after Spark is initialized
+#     from src.visualization.aggregations.spark_aggregation import SparkAggregations
+    
+#     spark_available = True
+#     print("✅ PySpark initialized successfully")
+#     print(f"   Spark Version: {spark.version}")
+#     print(f"   Master: {spark.sparkContext.master}")
+    
+# except Exception as e:
+#     spark_available = False
+#     spark = None
+#     SparkAggregations = None
+#     print(f"⚠️  PySpark not available: {str(e)}")
+#     print(f"   Will benchmark other backends instead")
+
+# === CRITICAL: Setup logging ===
 logger = setup_logging(
     level=logging.INFO,
-    enable_influx=False,  # Disable InfluxDB for benchmark
+    enable_influx=False,
     enable_sqlite=True,
     source="benchmark"
 )
@@ -44,7 +107,6 @@ query = """
 SELECT *
 FROM gpu_mig_telemetry_v1
 ORDER BY time ASC
-LIMIT 20000
 """
 df_pd = reader.query(query)
 
@@ -87,24 +149,37 @@ df_pd['gpu_i_profile'] = df_pd.get('gpu_i_profile', '').astype(str)
 df_pd['gpu_i_id'] = df_pd.get('gpu_i_id', '').astype(str)
 df_pd['instance_key'] = df_pd['gpu_i_profile'] + "_id_" + df_pd['gpu_i_id']
 
-# Convert to Polars with proper datetime handling
+# Convert to Polars
+logger.info("Converting to Polars...")
 df_pl = pl.from_pandas(df_pd)
-
-# Fix datetime column for Polars
 if 'time' in df_pl.columns:
     df_pl = df_pl.with_columns([
         pl.col('time').cast(pl.Datetime('ns'))
     ])
-
-# === FIX: Ensure DataFrame is fully materialized ===
 df_pl = df_pl.rechunk()
-df_pl = df_pl.clone()  # Force deep copy to avoid reference issues
+df_pl = df_pl.clone()
 
-# Verify columns exist
-polars_cols = df_pl.columns
-logger.info(f"Polars DataFrame columns: {polars_cols}")
-if 'value_numeric' not in polars_cols:
-    logger.warning("⚠️ 'value_numeric' column missing in Polars DataFrame")
+# === Spark integration (optional) ===
+df_spark = None
+if spark_available and spark is not None:
+    try:
+        logger.info("Converting to Spark DataFrame...")
+        # Sample data for testing to avoid memory issues
+        # df_sample = df_pd.sample(n=min(100000, len(df_pd)), random_state=42)
+        df_sample = df_pd  # Use full dataset
+        
+        df_spark = spark.createDataFrame(df_sample)
+        df_spark = df_spark.withColumn("time", F.col("time").cast(T.TimestampType()))
+        
+        # Persist and force evaluation
+        df_spark.cache()
+        count = df_spark.count()
+        
+        logger.info(f"✅ Spark DataFrame created with {count} rows")
+    except Exception as e:
+        logger.error(f"❌ Failed to create Spark DataFrame: {e}")
+        df_spark = None
+        spark_available = False
 
 # === Map each class to compatible dataframe types ===
 class_dataframe_mapping = {
@@ -116,6 +191,10 @@ class_dataframe_mapping = {
     SimpleAggregations: {"Pandas": df_pd},
     DaskPolarsAggregations: {"Polars": df_pl},
 }
+
+if spark_available and df_spark is not None and SparkAggregations is not None:
+    class_dataframe_mapping[SparkAggregations] = {"Spark": df_spark}
+    logger.info("SparkAggregations added to test suite")
 
 # === available parameters from the data ===
 available_metrics = sorted(df_pd['metric_id'].dropna().unique())
@@ -136,28 +215,48 @@ AGG_FUNCS = {
 }
 
 # === classes to test ===
-CLASSES_TO_TEST = [PolarsAggregations, SimpleAggregations, DaskAggregations,NumbaAggregations, SystemAggregations, SimpleImprovedAggregations] #DaskPolarsAggregations
+CLASSES_TO_TEST = [SystemAggregations]
+
+# if spark_available and SparkAggregations is not None:
+#     CLASSES_TO_TEST = [SparkAggregations]
+#     logger.info("✅ Testing SparkAggregations only")
+# else:
+#     CLASSES_TO_TEST = [
+#         PolarsAggregations,
+#         SimpleAggregations,
+#         # NumbaAggregations,
+#         # SystemAggregations,
+#         # SimpleImprovedAggregations
+#     ]
+#     logger.warning("⚠️  Spark not available, testing Polars and Pandas backends")
 
 # === Shared data for threads ===
 shared_data = {
     "pandas": df_pd,
-    "polars": df_pl.clone()  # Clone creates eager copy
+    "polars": df_pl.clone()
 }
+if df_spark is not None:
+    shared_data["spark"] = df_spark
+    logger.info("Spark DataFrame added to shared_data")
 
 # === helper function for timing ===
 def time_function(instance_name, func_name, func, df_type, param_values, run):
     """Access shared DataFrame based on df_type"""
-    df = shared_data[df_type.lower()]
-    
+    df_type_l = df_type.lower()
+    if df_type_l not in shared_data:
+        raise RuntimeError(f"Requested df_type '{df_type}' not available in shared_data")
+
+    df = shared_data[df_type_l]
+
     # For Polars, create a fresh clone for each call
-    if df_type.lower() == "polars":
+    if df_type_l == "polars":
         df = df.clone()
-        
+
     start = time.perf_counter()
     result = None
     error = None
     metrics = None
-    
+
     try:
         # convert numpy types to native Python
         param_values = {k: int(v) if isinstance(v, (np.integer, np.int64, np.int32)) else v
@@ -166,35 +265,51 @@ def time_function(instance_name, func_name, func, df_type, param_values, run):
         # Inspect function signature
         sig = inspect.signature(func)
         param_order = list(sig.parameters.keys())
-        
-        # Pass df as first argument
+
+        # Prepare args
         if 'df_local' in param_order:
             args = [df]
             for p in param_order[1:]:
                 if p in param_values:
                     args.append(param_values[p])
-            
-            # Handle decorator return value (result, metrics) or just result
             func_result = func(*args)
-            if isinstance(func_result, tuple) and len(func_result) == 2:
-                result, metrics = func_result
-            else:
-                result = func_result
         else:
-            # Old signature without df_local
             args = [param_values[p] for p in param_order if p in param_values]
             func_result = func(*args)
-            if isinstance(func_result, tuple) and len(func_result) == 2:
-                result, metrics = func_result
-            else:
-                result = func_result
+
+        # Handle decorator return value
+        if isinstance(func_result, tuple) and len(func_result) == 2:
+            result, metrics = func_result
+        else:
+            result = func_result
 
     except Exception as e:
         error = str(e)
         logger.error(f"⚠️ {instance_name}.{func_name} failed: {e}", exc_info=False)
-    
+
     elapsed = time.perf_counter() - start
-    
+
+    # Count result rows
+    result_rows = None
+    try:
+        if result is not None:
+            if spark_available and hasattr(result, "count") and not isinstance(result, (pd.DataFrame, pl.DataFrame)):
+                try:
+                    result_rows = result.count()
+                except Exception:
+                    result_rows = None
+            elif isinstance(result, pd.DataFrame):
+                result_rows = len(result)
+            elif isinstance(result, pl.DataFrame):
+                result_rows = result.height
+            else:
+                try:
+                    result_rows = len(result)
+                except Exception:
+                    result_rows = None
+    except Exception:
+        result_rows = None
+
     return {
         "backend": instance_name,
         "function": func_name,
@@ -203,7 +318,7 @@ def time_function(instance_name, func_name, func, df_type, param_values, run):
         "elapsed_sec": elapsed,
         "success": error is None,
         "error": error,
-        "result_rows": len(result) if result is not None and hasattr(result, '__len__') else None
+        "result_rows": result_rows
     }
 
 # === generate parameter combinations ===
@@ -244,7 +359,7 @@ for cls in CLASSES_TO_TEST:
 
 logger.info(f"📋 Total tasks to execute: {total_tasks}")
 
-with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
+with ThreadPoolExecutor(max_workers=min(4, os.cpu_count())) as executor:
     futures = []
 
     for func_name, meta in AGG_FUNCS.items():
@@ -252,9 +367,15 @@ with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
 
         for params in param_combinations:
             for run_idx in range(NUM_RUNS):
-                # For each combination of parameters, send all implementations in parallel
                 for cls in CLASSES_TO_TEST:
-                    instance = cls() if cls != SystemAggregations else cls(df_pd, schema_id=0)
+                    # instantiate
+                    if cls == SparkAggregations and spark is not None:
+                        instance = cls(spark=spark)
+                    elif cls == SystemAggregations:
+                        instance = cls(df_pd, schema_id=0)
+                    else:
+                        instance = cls()
+                    
                     instance.source = "benchmark"
                     func = getattr(instance, f"compute_{func_name}")
                     compatible_dfs = class_dataframe_mapping.get(cls, {"Pandas": df_pd})
@@ -272,10 +393,16 @@ with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
                             )
                         )
 
-    # Collect results as they complete
-    results = [f.result() for f in as_completed(futures)]
+    # Collect results
+    completed = 0
+    for f in as_completed(futures):
+        result = f.result()
+        results.append(result)
+        completed += 1
+        if completed % 10 == 0:
+            logger.info(f"Progress: {completed}/{total_tasks} tasks completed")
 
-logger.info(f"All {total_tasks} tasks completed")
+logger.info(f"✅ All {total_tasks} tasks completed")
 
 # === save results ===
 results_df = pd.DataFrame(results)
@@ -293,9 +420,8 @@ if successful > 0:
 logger.info(f"Results saved to {output_csv}")
 logger.info(f"Successful runs: {successful}")
 logger.info(f"Failed runs: {failed}")
-logger.info(f"SQLite metrics database: logs.db")
 
-# Show sample of results
+# Show summary
 print("\n" + "="*60)
 print("BENCHMARK SUMMARY")
 print("="*60)
@@ -306,5 +432,18 @@ if successful > 0:
     print(f"Average time: {avg_time*1000:.2f} ms")
 print("="*60)
 
-# Properly close logging handlers
+# Show failed runs if any
+if failed > 0:
+    print("\nFailed runs:")
+    failed_df = results_df[~results_df['success']][['backend', 'function', 'error']].drop_duplicates()
+    print(failed_df.to_string(index=False))
+
+# Cleanup
+if spark_available and spark is not None:
+    try:
+        spark.stop()
+        logger.info("Spark session stopped")
+    except:
+        pass
+
 logging.shutdown()
