@@ -14,8 +14,6 @@ from src.utils.logging_config import setup_logging
 
 logger = setup_logging(level=logging.INFO, source="client")  # source for client
 
-
-
 async def send_binary_file(file_path: str, server: str = GRPC_SERVER):
     """
     Sends a binary telemetry file to the gRPC server using streaming.
