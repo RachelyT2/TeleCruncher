@@ -11,3 +11,4 @@ venv/
 logs.db
 plugins/*
 .vscode/
+.vscode/
