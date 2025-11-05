@@ -1,3 +1,7 @@
+# --- Global Time Bucket Parameter ---
+TIME_BUCKET = '0.5s'  
+
+# --- Dash / pandas imports ---
 import pandas as pd
 from dash import Dash, dcc, html, Input, Output
 import plotly.express as px
@@ -9,46 +13,94 @@ import plotly.colors as pc
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 from src.io.influx_reader import InfluxReader
+# from src.visualization.aggregations.simple_aggregation import *
+from src.aggregations.mig_queries_aggregation import MigQueriesAggregation
+
+aggregations = MigQueriesAggregation()
 
 # --- Read data ---
-reader = InfluxReader()
-query = """
-SELECT *
-FROM gpu_mig_telemetry_v1
-ORDER BY time ASC
-LIMIT 20000
-"""
-df = reader.query(query)
+# reader = InfluxReader()
+# query = """
+# SELECT *
+# FROM gpu_mig_telemetry_v1
+# ORDER BY time ASC
+# """
+# df = reader.query(query)
 
-if 'time' not in df.columns:
-    raise RuntimeError("No 'time' column returned from InfluxReader")
-df['time'] = pd.to_datetime(df['time'], unit='ns', errors='coerce')
+# if 'time' not in df.columns:
+#     raise RuntimeError("No 'time' column returned from InfluxReader")
+# df['time'] = pd.to_datetime(df['time'], unit='ns', errors='coerce')
 
-def convert_value_bits(val):
-    if pd.isna(val): return None
-    if val is True or str(val).lower() == 'true': return 1.0
-    if val is False or str(val).lower() == 'false': return 0.0
-    try:
-        if isinstance(val, (bytes, bytearray)):
-            return float(int.from_bytes(val, byteorder='little', signed=False))
-    except: pass
-    try:
-        s = str(val)
-        if s.startswith(('0x','0X')): return float(int(s,16))
-    except: pass
-    try: return float(val)
-    except: return None
+# def convert_value_bits(val):
+#     if pd.isna(val): return None
+#     if val is True or str(val).lower() == 'true': return 1.0
+#     if val is False or str(val).lower() == 'false': return 0.0
+#     try:
+#         if isinstance(val, (bytes, bytearray)):
+#             return float(int.from_bytes(val, byteorder='little', signed=False))
+#     except: pass
+#     try:
+#         s = str(val)
+#         if s.startswith(('0x','0X')): return float(int(s,16))
+#     except: pass
+#     try: return float(val)
+#     except: return None
 
-df['value_numeric'] = df['value_bits'].apply(convert_value_bits)
-df['gpu_index'] = pd.to_numeric(df.get('gpu_index'), errors='coerce')
-df['gpu_i_profile'] = df.get('gpu_i_profile').astype(str)
-df['gpu_i_id'] = df.get('gpu_i_id').astype(str)
-df['instance_key'] = df['gpu_i_profile'] + "_id_" + df['gpu_i_id']
+def unwrap_streaming_result(result):
+    """Unwrap tuple (stats, dataframe) returned by streaming decorators."""
+    if isinstance(result, tuple):
+        # Return the last element (usually the dataframe)
+        return result[0]
+    return result
 
-available_metrics = sorted(df['metric_id'].dropna().unique())
-available_gpus = sorted(df['gpu_index'].dropna().unique())
-available_profiles = sorted(df['gpu_i_profile'].dropna().unique())
-df['time_bucket'] = df['time'].dt.floor('5s')
+# df['value_numeric'] = df['value_bits'].apply(convert_value_bits)
+# df['gpu_index'] = pd.to_numeric(df.get('gpu_index'), errors='coerce')
+# df['gpu_i_profile'] = df.get('gpu_i_profile').astype(str)
+# df['gpu_i_id'] = df.get('gpu_i_id').astype(str)
+# df['instance_key'] = df['gpu_i_profile'] + "_id_" + df['gpu_i_id']
+
+available_metrics = aggregations.get_available_metrics()
+available_gpus = aggregations.get_available_gpus()
+available_profiles = aggregations.get_available_profiles()
+
+# # --- Apply global time bucket ---
+# df['time_bucket'] = df['time'].dt.floor(TIME_BUCKET)
+
+# --- Pass TIME_BUCKET to compute functions ---
+def compute_tab1_agg_global(metric, gpu, profile=None):
+    agg = aggregations.compute_tab1_agg(metric, gpu, profile)
+    agg = unwrap_streaming_result(agg)
+    return agg
+
+def compute_tab2_efficiency_global(selected_gpu):
+    agg = aggregations.compute_tab2_efficiency(selected_gpu)
+    agg = unwrap_streaming_result(agg)
+    return agg
+
+def compute_tab3_wide_global(selected_gpu):
+    agg = aggregations.compute_tab3_wide(selected_gpu, time_bucket=TIME_BUCKET)
+    agg = unwrap_streaming_result(agg)
+    return agg
+
+def compute_tab5_wide_global(gpu_index):
+    agg = aggregations.compute_tab5_wide(gpu_index, time_bucket=TIME_BUCKET)
+    agg = unwrap_streaming_result(agg)
+    return agg
+
+def compute_tab6_heatmap_global(metric):
+    agg = aggregations.compute_tab6_heatmap(metric)
+    agg = unwrap_streaming_result(agg)
+    return agg
+
+def compute_tab7_radar_global(selected_gpu):
+    agg = aggregations.compute_tab7_radar(selected_gpu)
+    agg = unwrap_streaming_result(agg)
+    return agg
+
+def compute_tab8_box_global(selected_metric, selected_gpu):
+    agg = aggregations.compute_tab8_box(selected_metric, selected_gpu)
+    agg = unwrap_streaming_result(agg)
+    return agg
 
 # --- Dash app ---
 app = Dash(__name__, suppress_callback_exceptions=True)
@@ -231,16 +283,64 @@ def render_tab(tab):
 def update_tab1_graph(metric, gpu, profile):
     if metric is None or gpu is None:
         raise PreventUpdate
-    df_local = df.copy()
-    filt = df_local[(df_local['metric_id'] == metric) & (df_local['gpu_index'] == float(gpu))]
-    if profile:
-        filt = filt[filt['gpu_i_profile'] == profile]
-    if filt.empty:
+
+    agg = compute_tab1_agg_global(metric, gpu, profile)
+
+    if agg is None or agg.empty:
         return html.Div("no data found for the selected combination.")
-    agg = filt.groupby(['time_bucket','instance_key'])['value_numeric'].mean().reset_index().rename(columns={'time_bucket':'time'})
+
     fig = px.line(agg, x='time', y='value_numeric', color='instance_key',
                   title=f"{metric} over time — GPU {gpu} {'| profile='+profile if profile else ''}")
     fig.update_layout(hovermode='x unified')
+    return dcc.Graph(figure=fig)
+
+# --- Update Tab 3 graph dynamically ---
+@app.callback(
+    Output("tab3-graph", "children"),
+    Input("tab3-gpu-dropdown", "value")
+)
+def update_tab3_graph(selected_gpu):
+    if selected_gpu is None:
+        raise PreventUpdate
+
+    df_wide = compute_tab3_wide_global(selected_gpu)
+
+    if df_wide is None or df_wide.empty:
+        return html.Div("Indicators for calculating efficiency are lacking. (GPU_UTILIZATION, TEMPERATURE).")
+
+    fig = px.scatter(
+        df_wide,
+        x='gpu_utilization',
+        y='temperature',
+        color='gpu_i_profile',
+        size_max=10,
+        title=f"Temperature vs GPU Utilization — GPU {selected_gpu}"
+    )
+    return dcc.Graph(figure=fig)
+
+# --- Update Tab 5 graph dynamically ---
+@app.callback(
+    Output("tab5-graph-container", "children"),
+    Input("tab5-gpu-dropdown", "value")
+)
+def update_tab5_graph(gpu_index):
+    if gpu_index is None:
+        raise PreventUpdate
+
+    df_wide = compute_tab5_wide_global(gpu_index)
+    
+    if df_wide is None or df_wide.empty:
+        return html.Div("Indicators for calculating efficiency are lacking. (MEMORY_UTILIZATION, POWER_USAGE).")
+
+    fig = px.scatter(
+        df_wide,
+        x='memory_utilization',
+        y='power_usage',
+        color='gpu_i_profile',
+        title=f"Memory vs Power Usage by Profile — GPU {gpu_index}"
+    )
+
+
     return dcc.Graph(figure=fig)
 
 @app.callback(
@@ -251,19 +351,10 @@ def update_tab2_graph(selected_gpu):
     if selected_gpu is None:
         raise PreventUpdate
 
-    df_local = df[df['gpu_index'] == float(selected_gpu)]
-    df_eff = df_local.pivot_table(
-        index=['gpu_i_profile','gpu_i_id'],
-        values=['value_numeric'],
-        columns=['metric_id'],
-        aggfunc='mean'
-    ).reset_index()
+    df_eff = compute_tab2_efficiency_global(selected_gpu)
 
-    if 'GPU_UTILIZATION' not in df_eff.columns.get_level_values(1) or 'POWER_USAGE' not in df_eff.columns.get_level_values(1):
+    if df_eff is None or df_eff.empty:
         return html.Div("Indicators for calculating efficiency are lacking")
-
-    df_eff.columns = ['gpu_i_profile','gpu_i_id'] + [c[1] for c in df_eff.columns[2:]]
-    df_eff['efficiency'] = df_eff['GPU_UTILIZATION'] / df_eff['POWER_USAGE']
 
     fig = px.bar(
         df_eff,
@@ -276,81 +367,6 @@ def update_tab2_graph(selected_gpu):
     return dcc.Graph(figure=fig)
 
 
-# --- Update Tab 3 graph dynamically ---
-@app.callback(
-    Output("tab3-graph", "children"),
-    Input("tab3-gpu-dropdown", "value")
-)
-def update_tab3_graph(selected_gpu):
-    if selected_gpu is None:
-        raise PreventUpdate
-
-    df_local = df.copy()
-    df_local = df_local[df_local['gpu_index'] == float(selected_gpu)]
-
-    # Convert to time and round to second resolution
-    df_local['time'] = pd.to_datetime(df_local['time'])
-    df_local['time'] = df_local['time'].dt.floor('1s')
-
-    df_wide = df_local.pivot_table(
-        index=['time', 'gpu_i_profile', 'gpu_i_id'],
-        columns='metric_id',
-        values='value_numeric',
-        aggfunc='mean'
-    ).reset_index()
-
-    if not {'GPU_UTILIZATION','TEMPERATURE'}.issubset(df_wide.columns):
-        return html.Div("Indicators for calculating efficiency are lacking. (GPU_UTILIZATION, TEMPERATURE).")
-
-    df_wide = df_wide.dropna(subset=['GPU_UTILIZATION','TEMPERATURE'])
-
-    fig = px.scatter(
-        df_wide,
-        x='GPU_UTILIZATION',
-        y='TEMPERATURE',
-        color='gpu_i_profile',
-        size_max=10,
-        title=f"Temperature vs GPU Utilization — GPU {selected_gpu}"
-    )
-    return dcc.Graph(figure=fig)
-
-@app.callback(
-    Output("tab5-graph-container", "children"),
-    Input("tab5-gpu-dropdown", "value")
-)
-def update_tab5_graph(gpu_index):
-    if gpu_index is None:
-        raise PreventUpdate
-
-    # Convert to time and round to second resolution
-    df['time'] = pd.to_datetime(df['time'])
-    df['time'] = df['time'].dt.floor('1s')
-
-    # Filter by GPU Index
-    df_local = df[df['gpu_index'] == float(gpu_index)]
-
-    df_wide = df_local.pivot_table(
-        index=['time','gpu_i_profile','gpu_i_id'],
-        columns='metric_id',
-        values='value_numeric',
-        aggfunc='mean'
-    ).reset_index()
-
-    if not {'MEMORY_UTILIZATION','POWER_USAGE'}.issubset(df_wide.columns):
-        return html.Div("Indicators for calculating efficiency are lacking. (MEMORY_UTILIZATION, POWER_USAGE).")
-
-    df_wide = df_wide.dropna(subset=['MEMORY_UTILIZATION','POWER_USAGE'])
-
-    fig = px.scatter(
-        df_wide,
-        x='MEMORY_UTILIZATION',
-        y='POWER_USAGE',
-        color='gpu_i_profile',
-        title=f"Memory vs Power Usage by Profile — GPU {gpu_index}"
-    )
-    return dcc.Graph(figure=fig)
-
-
 @app.callback(
     Output("tab6-heatmap-container", "children"),
     Input("tab6-metric-dropdown", "value")
@@ -359,9 +375,7 @@ def update_tab6_heatmap(metric):
     if metric is None:
         raise PreventUpdate
 
-    heatmap_df = df[df['metric_id'] == metric].groupby(
-        ['gpu_index', 'gpu_i_profile']
-    )['value_numeric'].mean().reset_index()
+    heatmap_df = compute_tab6_heatmap_global(metric)
 
     fig = px.density_heatmap(
         heatmap_df,
@@ -384,10 +398,7 @@ def update_tab7_radar(selected_gpu):
     if selected_gpu is None:
         raise PreventUpdate
 
-    # Filter the data by selected GPU
-    df_local = df[df['gpu_index'] == float(selected_gpu)]
-    radar_df = df_local.groupby(['gpu_i_profile','metric_id'])['value_numeric'].mean().reset_index()
-    radar_wide = radar_df.pivot(index='gpu_i_profile', columns='metric_id', values='value_numeric').fillna(0)
+    radar_wide = compute_tab7_radar_global(selected_gpu)
 
     if radar_wide.empty:
         return html.Div("Indicators for calculating efficiency are lacking.")
@@ -430,18 +441,20 @@ def update_tab8_graph(selected_metric, selected_gpu):
     if selected_metric is None or selected_gpu is None:
         raise PreventUpdate
 
-    df_local = df[(df['metric_id'] == selected_metric) & (df['gpu_index'] == float(selected_gpu))]
-    if df_local.empty:
+    filt = compute_tab8_box_global(selected_metric, selected_gpu)
+
+    if filt.empty:
         return html.Div("no data found for the selected combination.")
 
     fig = px.box(
-        df_local,
+        filt,
         x='gpu_i_profile',
         y='value_numeric',
         points='outliers',
         title=f"{selected_metric} Variability per Profile — GPU {selected_gpu}"
     )
     return dcc.Graph(figure=fig)
+
 
 
 if __name__ == "__main__":

@@ -31,6 +31,6 @@ def test_connection():
     """
     try:
         redis_client.ping()
-        print(f"✅ Connected to Redis at {REDIS_HOST}:{REDIS_PORT}")
+        print(f"Connected to Redis at {REDIS_HOST}:{REDIS_PORT}")
     except redis.exceptions.ConnectionError as e:
-        print(f"❌ Redis connection failed: {e}")
+        print(f"Redis connection failed: {e}")

@@ -195,7 +195,7 @@ class RecordDataPopulator:
 
                 if not depends_on or depends_on in data:
                     # check if rules and depends_on is satisfied
-                    if depends_on and rules and isinstance(rules, dict) and depends_on in data:  # ⭐ הוסף isinstance
+                    if depends_on and rules and isinstance(rules, dict) and depends_on in data: 
                         dep_value = data[depends_on]
                                                 
                         # convet to enum if needed
