@@ -119,8 +119,6 @@ from .utilities import TelemetryUtilities, BenchmarkRunner, FactoryMethods
 # -------------------------
 from .cli import cli
 
-# from fake_data_generator.telemetry_generator.cli import cli
-
 # -------------------------
 # Main Generator
 # -------------------------
