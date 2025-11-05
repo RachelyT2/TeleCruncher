@@ -5,7 +5,7 @@
   "validation": {
     "crc32c": {
       "algorithm": "crc32c",
-     "range_bits": "0-295",
+      "range_bits": "0-303",
       "field": "crc32c"
     }
   },
