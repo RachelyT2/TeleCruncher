@@ -1,12 +1,12 @@
 import os
 import sys
 import pandas as pd
-from src.visualization.aggregations.mig_aggregations import MigAggregations
+from src.aggregations.research.mig_aggregations import MigAggregations
 from src.utils.decorators import measure_performance_streaming, auto_streaming_wrapper
 from src.io.influx_reader import InfluxReader
 
 
-class DBQueriesAggregation(MigAggregations):
+class MigQueriesAggregation(MigAggregations):
     """
     Aggregations fetched directly from InfluxDB 3 instead of local DataFrame.
     Each function queries InfluxDB and returns a pandas DataFrame.
@@ -16,6 +16,43 @@ class DBQueriesAggregation(MigAggregations):
     def __init__(self):
         super().__init__()
         self.reader = InfluxReader()
+
+    def get_available_metrics(self):
+        query = """
+        SELECT DISTINCT metric_id
+        FROM gpu_mig_telemetry_v1
+        WHERE metric_id IS NOT NULL
+        ORDER BY metric_id ASC
+        """
+        df = self.reader.query(query)
+        if df is None or df.empty:
+            return []
+        return sorted(df['metric_id'].dropna().astype(str).tolist())
+
+    def get_available_gpus(self):
+        query = """
+        SELECT DISTINCT gpu_index
+        FROM gpu_mig_telemetry_v1
+        WHERE gpu_index IS NOT NULL
+        ORDER BY gpu_index ASC
+        """
+        df = self.reader.query(query)
+        if df is None or df.empty:
+            return []
+        return sorted(df['gpu_index'].dropna().astype(str).tolist())
+
+    def get_available_profiles(self):
+        query = """
+        SELECT DISTINCT gpu_i_profile
+        FROM gpu_mig_telemetry_v1
+        WHERE gpu_i_profile IS NOT NULL
+        ORDER BY gpu_i_profile ASC
+        """
+        df = self.reader.query(query)
+        if df is None or df.empty:
+            return []
+        return sorted(df['gpu_i_profile'].dropna().astype(str).tolist())
+
 
     # 1. Tab1: Time-Bucketed Aggregation
     @measure_performance_streaming
@@ -79,7 +116,7 @@ class DBQueriesAggregation(MigAggregations):
     # 3. Tab3: Wide format (GPU_UTIL + TEMPERATURE)
     @measure_performance_streaming
     @auto_streaming_wrapper
-    def compute_tab3_wide(self, selected_gpu, time_bucket='1s'):
+    def compute_tab3_wide(self, gpu_index, time_bucket='1s'):
         """
         Equivalent to:
         - Filter by GPU
@@ -89,19 +126,26 @@ class DBQueriesAggregation(MigAggregations):
         """
         query = f"""
         SELECT
-            date_bin('{time_bucket}', time) AS time,
+            time_bucket,
             gpu_i_profile,
             gpu_i_id,
-            gpu_index,
-            AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS GPU_UTILIZATION,
-            AVG(CASE WHEN metric_id = 'TEMPERATURE' THEN CAST(value_bits AS FLOAT) END) AS TEMPERATURE
-        FROM gpu_mig_telemetry_v1
-        WHERE gpu_index = {int(selected_gpu)}
-          AND metric_id IN ('GPU_UTILIZATION', 'TEMPERATURE')
-        GROUP BY time, gpu_i_profile, gpu_i_id, gpu_index
-        HAVING AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
-           AND AVG(CASE WHEN metric_id = 'TEMPERATURE' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
-        ORDER BY time ASC
+            GPU_UTILIZATION,
+            TEMPERATURE
+        FROM (
+            SELECT
+                date_bin('{time_bucket}', time) AS time_bucket,
+                gpu_i_profile,
+                gpu_i_id,
+                AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS GPU_UTILIZATION,
+                AVG(CASE WHEN metric_id = 'TEMPERATURE' THEN CAST(value_bits AS FLOAT) END) AS TEMPERATURE
+            FROM gpu_mig_telemetry_v1
+            WHERE gpu_index = {int(gpu_index)}
+            AND metric_id IN ('GPU_UTILIZATION', 'TEMPERATURE')
+            GROUP BY time_bucket, gpu_i_profile, gpu_i_id
+        ) AS sub
+        WHERE GPU_UTILIZATION IS NOT NULL
+        AND TEMPERATURE IS NOT NULL
+        ORDER BY time_bucket ASC;
         """
         return self.reader.query(query)
 
@@ -110,27 +154,36 @@ class DBQueriesAggregation(MigAggregations):
     @auto_streaming_wrapper
     def compute_tab5_wide(self, gpu_index, time_bucket='1s'):
         """
-        Equivalent to:
+        Compute wide format for memory and power metrics directly in the query:
         - Filter by GPU
-        - Floor time to bucket
-        - Pivot by metric_id to get MEMORY_UTILIZATION and POWER_USAGE
-        - Drop rows with NULL values
+        - Bucket time
+        - Pivot by metric_id (MEMORY_UTILIZATION, POWER_USAGE)
+        - Drop rows with NULLs
         """
         query = f"""
         SELECT
-            date_bin('{time_bucket}', time) AS time,
+            time_bucket,
             gpu_i_profile,
             gpu_i_id,
-            AVG(CASE WHEN metric_id = 'MEMORY_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS MEMORY_UTILIZATION,
-            AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) AS POWER_USAGE
-        FROM gpu_mig_telemetry_v1
-        WHERE gpu_index = {int(gpu_index)}
-          AND metric_id IN ('MEMORY_UTILIZATION', 'POWER_USAGE')
-        GROUP BY time, gpu_i_profile, gpu_i_id
-        HAVING AVG(CASE WHEN metric_id = 'MEMORY_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
-           AND AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
-        ORDER BY time ASC
+            MEMORY_UTILIZATION,
+            POWER_USAGE
+        FROM (
+            SELECT
+                date_bin('{time_bucket}', time) AS time_bucket,
+                gpu_i_profile,
+                gpu_i_id,
+                AVG(CASE WHEN metric_id = 'MEMORY_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS MEMORY_UTILIZATION,
+                AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) AS POWER_USAGE
+            FROM gpu_mig_telemetry_v1
+            WHERE gpu_index = {int(gpu_index)}
+            AND metric_id IN ('MEMORY_UTILIZATION', 'POWER_USAGE')
+            GROUP BY time_bucket, gpu_i_profile, gpu_i_id
+        ) AS sub
+        WHERE MEMORY_UTILIZATION IS NOT NULL
+        AND POWER_USAGE IS NOT NULL
+        ORDER BY time_bucket ASC;
         """
+
         return self.reader.query(query)
 
     # 5. Tab6: Heatmap

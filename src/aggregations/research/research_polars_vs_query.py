@@ -26,7 +26,7 @@ logger = setup_logging(
     source="benchmark"
 )
 
-# === פונקציה לשליפה מה־DB ===
+# === function to fetch raw data ===
 @measure_performance_streaming
 def fetch_raw_data(influx, interval="15 minutes"):
     query = f"""
@@ -35,7 +35,7 @@ def fetch_raw_data(influx, interval="15 minutes"):
     df = influx.query(query)
     return df
 
-# === פונקציות preprocessing ===
+# === function to preprocess raw data ===
 @measure_performance_streaming
 def preprocess_raw_data(df_raw):
     df_raw['value_numeric'] = df_raw['value_bits'].apply(convert_value_bits)
@@ -77,7 +77,7 @@ def convert_value_bits(val):
     except Exception:
         return None
 
-# === פונקציה להרצת כל האגרגציות ===
+# === function to run all aggregations ===
 def run_all_aggregations(agg_obj, df_local=None, source="DB", n_runs=3, is_polars=False):
     metrics_list = []
     funcs = [
@@ -131,22 +131,22 @@ def run_benchmark(n_runs=5):
     agg_db = DBQueriesAggregation()
     # agg_polars = PolarsAggregations()
 
-    # --- שליפת נתונים גולמיים ---
+    # --- function to fetch raw data ---
     # df_raw, metrics_fetch = fetch_raw_data(influx)
     # logger.info(f"Fetched {len(df_raw):,} rows (fetch latency={metrics_fetch['latency_ms']:.2f} ms)")
 
-    # --- preprocessing מדוד בנפרד ---
+    # --- preprocessing ---
     # df_pl, metrics_preprocess = preprocess_raw_data(df_raw)
     # logger.info(f"Preprocessing latency = {metrics_preprocess['latency_ms']:.2f} ms")
 
-    # --- הרצות אגרגציות ---
+    # --- run all aggregations ---
     df_results_db = run_all_aggregations(agg_db, source="InfluxDB-side", n_runs=n_runs)
     # df_results_polars = run_all_aggregations(agg_polars, df_local=df_pl, source="Polars", n_runs=n_runs, is_polars=True)
 
     df_all = df_results_db # pd.concat([df_results_db, df_results_polars], ignore_index=True)
     df_all["timestamp"] = datetime.now().isoformat(timespec="seconds")
 
-    # --- תצוגה ---
+    # --- display ---
     print("\n" + "=" * 70)
     print("🏁 BENCHMARK SUMMARY")
     print("=" * 70)
