@@ -152,7 +152,7 @@ class MigQueriesAggregation(MigAggregations):
     # 4. Tab5: Wide format (MEMORY_UTIL + POWER_USAGE)
     @measure_performance_streaming
     @auto_streaming_wrapper
-    def compute_tab5_wide(self, gpu_index, time_bucket='1s'):
+    def compute_tab4_wide(self, gpu_index, time_bucket='1s'):
         """
         Compute wide format for memory and power metrics directly in the query:
         - Filter by GPU
@@ -189,7 +189,7 @@ class MigQueriesAggregation(MigAggregations):
     # 5. Tab6: Heatmap
     @measure_performance_streaming
     @auto_streaming_wrapper
-    def compute_tab6_heatmap(self, metric):
+    def compute_tab5_heatmap(self, metric):
         """
         Equivalent to:
         - Filter by metric
@@ -211,7 +211,7 @@ class MigQueriesAggregation(MigAggregations):
     # 6. Tab7: Radar chart
     @measure_performance_streaming
     @auto_streaming_wrapper
-    def compute_tab7_radar(self, selected_gpu):
+    def compute_tab6_radar(self, selected_gpu):
         """
         Equivalent to:
         - Filter by GPU
@@ -239,7 +239,7 @@ class MigQueriesAggregation(MigAggregations):
     # 7. Tab8: Box plot raw data
     @measure_performance_streaming
     @auto_streaming_wrapper
-    def compute_tab8_box(self, metric, gpu):
+    def compute_tab7_box(self, metric, gpu):
         """
         Equivalent to:
         - Filter by metric and GPU
