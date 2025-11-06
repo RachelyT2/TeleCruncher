@@ -37,7 +37,6 @@ class SplitTagsAndFields:
             if name == "timestamp_ns" or name == "timestamp":
                 try:
                     timestamp = int(value)
-                    print(f"[split_tags_and_fields] Got timestamp: {timestamp} ({hex(timestamp)})")
 
                 except (ValueError, TypeError):
                     raise ValueError(f"Invalid timestamp value: {value}")

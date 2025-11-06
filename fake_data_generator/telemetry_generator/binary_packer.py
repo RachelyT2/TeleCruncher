@@ -65,7 +65,7 @@ class BinaryRecordPacker:
 
         start_bit = field["start_bit"]
         bits = field["bits"]
-        field_type = str(field["type"]).lower()  # חשוב להמיר ל-lowercase
+        field_type = str(field["type"]).lower() 
 
         # --- Handle bytes fields (ASCII / np.bytes_) ---
         if field_type in ("bytes", "np.bytes_"):

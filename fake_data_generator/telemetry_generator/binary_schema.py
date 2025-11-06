@@ -63,7 +63,9 @@ class BinarySchemaProcessor:
                 "na_value": field_info.get("na_value"),  
                 "na_conditions": field_info.get("na_conditions") if field_info.get("na_conditions") is not None else {},
                 "values": field_info.get("values", []), 
-                "interpret": field_info.get("interpret", {}),  
+                "interpret": field_info.get("interpret", {}),
+                "depends_on": field_info.get("depends_on"),
+                "rules": field_info.get("rules"),
                 "original_info": field_info
             }
             
