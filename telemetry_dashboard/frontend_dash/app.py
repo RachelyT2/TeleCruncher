@@ -5,7 +5,7 @@ from utils.data_loader import get_available_tables, load_data
 import pandas as pd
 from dash.exceptions import PreventUpdate
 import plotly.graph_objects as go
-from tags import KNOWN_TAGS
+from config import GRAPH_COLUMNS, KNOWN_TAGS
 
 app = Dash(__name__, suppress_callback_exceptions=True)
 server = app.server
@@ -256,14 +256,13 @@ def handle_zoom(relayout, table_name, used_table, zoom_refetch):
         
         if 'time' in df_raw.columns:
             df_raw = df_raw.sort_values('time')
-        
-        numeric_cols = []
-        for col in df_raw.columns:
-            if col in ['time', 'timestamp'] or 'time' in col.lower():
-                continue
-            if pd.api.types.is_numeric_dtype(df_raw[col]):
-                numeric_cols.append(col)
-        
+                
+        numeric_cols = GRAPH_COLUMNS.get(table_name, [])
+        numeric_cols = [col for col in numeric_cols if col in df_raw.columns]
+
+        if not numeric_cols:
+            print(f"[ZOOM] ⚠️ No numeric columns to plot for table '{table_name}'.")
+            raise PreventUpdate
         
         if not numeric_cols:
             for col in df_raw.columns:
