@@ -109,7 +109,7 @@ def choose_table_by_points(table_name: str, start_time: str, end_time: str) -> s
             except Exception as e_close:
                 print(f"⚠️ Error closing connector: {e_close}")
 
-    THRESHOLD = 20
+    THRESHOLD = 100
     chosen = raw_table if count_val <= THRESHOLD else agg_table
     print(f"📊 Final chosen table: {chosen}")
     return chosen
