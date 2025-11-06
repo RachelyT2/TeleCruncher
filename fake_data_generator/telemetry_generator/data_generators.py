@@ -11,7 +11,7 @@ class FieldGenerator:
     """Generic field generator for any telemetry schema"""
 
     _id_pools: Dict[str, List[str]] = {}
-    _pool_size = 10
+    _pool_size = 5
 
     @staticmethod
     def generate(field: Dict[str, Any], context: Dict[str, Any] = None) -> Any:

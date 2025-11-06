@@ -76,10 +76,10 @@ class InfluxWriterLP:
         tags, fields, timestamp = SplitTagsAndFields.split_tags_and_fields(
             data, self.schema, schema_meta
         )
+        timestamp = int(data.get("timestamp_ns") or data.get("telemetry_time_ns") or time_ns())
+        #timestamp = int(timestamp or time_ns())
 
-        timestamp = int(timestamp or time_ns())
-
-        if not measurement.endswith("_agg") and schema_id in COMPOSITE_TAG_FIELDS:
+        if schema_id in COMPOSITE_TAG_FIELDS:
             tag_fields = COMPOSITE_TAG_FIELDS[schema_id]
             composite_values = [
                 str(tags.get(field, "None")) if tags.get(field) is not None else "None"
