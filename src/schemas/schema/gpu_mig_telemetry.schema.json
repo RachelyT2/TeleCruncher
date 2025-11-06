@@ -5,7 +5,7 @@
   "validation": {
     "crc32c": {
       "algorithm": "crc32c",
-      "range_bits": "0-303",
+     "range_bits": "0-295",
       "field": "crc32c"
     }
   },
@@ -27,7 +27,7 @@
     "bits": 8,
     "pos": "72-79",
     "min": 0,
-    "max": 15,
+    "max": 5,
     "desc": "GPU index in host (0..N-1)"
   },
   "seq_no": {
