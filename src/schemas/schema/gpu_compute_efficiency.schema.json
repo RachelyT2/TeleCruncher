@@ -28,6 +28,8 @@
   "gpu_index": {
     "type": "uint8",
     "bits": 8,
+    "min": 0,
+    "max": 5,
     "pos": "72-79",
     "desc": "GPU index in host"
   },
