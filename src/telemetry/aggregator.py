@@ -6,7 +6,7 @@ from src.telemetry.schema_loader import SCHEMA_AGG
 
 
 class TelemetryAggregator:
-    def __init__(self, db_writer, flush_interval: int = 60, bucket_seconds: int = 360):
+    def __init__(self, db_writer, flush_interval: int = 60, bucket_seconds: int = 60):
         self.db_writer = db_writer
         self.flush_interval = flush_interval
         self.bucket_seconds = bucket_seconds
@@ -36,24 +36,21 @@ class TelemetryAggregator:
                 print(f"AGG>> ERROR in flush loop: {e}")
 
 
-    def flush(self):
+    def flush(self, force_all=False):
         with self._lock:
             if not self.buckets:
                 return 0
 
-            max_ts_ns = max(
-                rec.get("timestamp_ns", 0)
-                for recs in self.buckets.values()
-                for rec in recs
-            )
-
-        current_bucket = (max_ts_ns // 1_000_000_000 // self.bucket_seconds) * self.bucket_seconds
+        # חשב current bucket לפי זמן מערכת, לא לפי הרקורדים
+        current_time_ns = int(time.time() * 1e9)
+        current_bucket = (current_time_ns // 1_000_000_000 // self.bucket_seconds) * self.bucket_seconds
 
         completed = {}
         with self._lock:
             for key, recs in list(self.buckets.items()):
-                _, _, bucket_time = key
-                if bucket_time < current_bucket:
+                table_name, schema_id, bucket_time = key
+
+                if force_all or bucket_time < current_bucket:
                     completed[key] = recs
                     del self.buckets[key]
 
@@ -64,12 +61,12 @@ class TelemetryAggregator:
             name = schema_meta.get("name", f"schema_{schema_id}_agg")
             group_by = schema_meta.get("group_by", [])
             agg_fields = schema_meta.get("agg_fields", [])
-
+            print(f"AGG>> Processing group by: {group_by}, agg: {agg_fields}")
             for f in agg_fields:
                 if f in df.columns:
                     df[f] = pd.to_numeric(df[f], errors="coerce")
 
-            df["_bucket_start_ns"] = (df["timestamp_ns"] // 1_000_000_000 // self.bucket_seconds) * self.bucket_seconds * 1_000_000_000
+            df["_bucket_start_ns"] = int(bucket_time * 1_000_000_000)
 
             group_cols = group_by + ["_bucket_start_ns"]
             agg_dict = {f: ["count", "mean", "min", "max", "sum"] for f in agg_fields}
@@ -80,11 +77,14 @@ class TelemetryAggregator:
 
             for _, row in grouped.iterrows():
                 record = row.to_dict()
-                record["bucket_start_ns"] = record.pop("_bucket_start_ns", None)
-                record["telemetry_time_ns"] = int(row.get("timestamp_ns", bucket_time * 1_000_000_000))
+                bucket_start_ns = record.pop("_bucket_start_ns")
+                
+                record["bucket_start_ns"] = int(bucket_start_ns)
+                record["telemetry_time_ns"] = int(bucket_start_ns)  
                 record["bucket_end_ns"] = int((bucket_time + self.bucket_seconds) * 1_000_000_000)
 
-                record = {k: v for k, v in record.items() if v is not None and not (isinstance(v, float) and pd.isna(v))}
+                record = {k: v for k, v in record.items() 
+                        if v is not None and not (isinstance(v, float) and pd.isna(v))}
 
                 self.db_writer.write(name, record, schema_id=schema_id)
                 total += 1
