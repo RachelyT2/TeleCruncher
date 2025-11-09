@@ -51,7 +51,7 @@ class InfluxLoggingHandler(logging.Handler):
 
         self.client: InfluxDBClient3 | None = None
         if self.client:
-            self.write_api = self.client  # מאפשר לטסטים ישנים להשתמש ב-write_api.write
+            self.write_api = self.client  # Allows old tests to use write_api.write
 
         self._buf: Deque[Point] = deque()
         self._lock = threading.Lock()

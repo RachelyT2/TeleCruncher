@@ -5,7 +5,7 @@
   "validation": {
     "crc32c": {
       "algorithm": "crc32c",
-      "range_bits": "0-303",
+     "range_bits": "0-295",
       "field": "crc32c"
     }
   },
@@ -26,6 +26,8 @@
     "type": "uint8",
     "bits": 8,
     "pos": "72-79",
+    "min": 0,
+    "max": 5,
     "desc": "GPU index in host (0..N-1)"
   },
   "seq_no": {
@@ -65,6 +67,7 @@
       "4g.20gb": [0,1,2,3],
       "7g.40gb": [0,1,2,3,4,5,6,7]
     },
+    "values": [0,1,2,3,4,5,6,7],
     "desc": "GPU Instance ID"
   },
   "metric_id": {
@@ -92,12 +95,11 @@
       "MEMORY_UTILIZATION": [0],
       "POWER_USAGE": [0],
       "TEMPERATURE": [0],
-      "TENSOR_CORE_ACTIVE": [1],
-      "DRAM_ACTIVE": [1],
+      "TENSOR_CORE_ACTIVE": [0],
+      "DRAM_ACTIVE": [0],
       "GRAPHICS_ENGINE_ACTIVE": [0]
     },
     "values": ["UINT64", "BOOL"]
-
   },
   "value_bits": {
     "type": "uint64",
@@ -110,7 +112,7 @@
   "scale_1eN": {
     "type": "int8",
     "bits": 8,
-    "pos": "296-303",
+    "pos": "288-295",
     "desc": "Decimal scale 10^N",
     "min": -9,
     "max": 9
@@ -118,7 +120,13 @@
   "crc32c": {
     "type": "uint32",
     "bits": 32,
-    "pos": "304-335",
+    "pos": "296-327",
     "desc": "CRC-32C over bits 0..303"
+  },
+  "reserved": {
+    "type": "uint8",
+    "bits": 8,
+    "pos": "328-335",
+    "desc": "Reserved for future use"
   }
 }

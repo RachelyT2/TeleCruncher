@@ -1,5 +1,6 @@
 import random
 import string
+# import string_pool_size
 import struct
 from typing import Dict, Any, List, Optional, Tuple
 
@@ -10,7 +11,7 @@ class FieldGenerator:
     """Generic field generator for any telemetry schema"""
 
     _id_pools: Dict[str, List[str]] = {}
-    _pool_size = 40
+    _pool_size = 5
 
     @staticmethod
     def generate(field: Dict[str, Any], context: Dict[str, Any] = None) -> Any:
@@ -157,6 +158,14 @@ class RecordDataPopulator:
     ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
         """Populate record data for schema"""
         data = self._generate_clean(seq_id, timestamp)
+        # ts = data.get("timestamp", 0)
+        # if not ts:
+        #     ts = data.get("timestamp_ns", 0)
+        # from datetime import datetime
+        # readable = datetime.fromtimestamp(ts / 1e9)
+        # print("Current time:", readable)
+
+
         fault_details: List[Dict[str, Any]] = []
 
         if inject_faults and self.fault_injector:
@@ -171,7 +180,7 @@ class RecordDataPopulator:
             data = faulty_record.data
 
         return data, fault_details
-    
+        
     def _generate_clean(self, seq_id: int, timestamp: int) -> Dict[str, Any]:
         data = {}
         fields_to_generate = list(self.schema_processor.fields)
@@ -185,27 +194,42 @@ class RecordDataPopulator:
                 rules = field.get("rules")
 
                 if not depends_on or depends_on in data:
-                    if depends_on and rules:
+                    # check if rules and depends_on is satisfied
+                    if depends_on and rules and isinstance(rules, dict) and depends_on in data: 
                         dep_value = data[depends_on]
-                        ftype = field.get("type", "").lower()
-                        fvals = field.get("values")
-                        if ftype == "enum" and fvals:
-                            dep_value = fvals[dep_value] if 0 <= dep_value < len(fvals) else None
-
+                                                
+                        # convet to enum if needed
+                        dep_field = next((f for f in self.schema_processor.fields if f["name"] == depends_on), None)
+                        if dep_field and dep_field.get("original_type", "").lower() == "enum":
+                            dep_fvals = dep_field.get("values", [])
+                            if isinstance(dep_value, int) and 0 <= dep_value < len(dep_fvals):
+                                dep_value = dep_fvals[dep_value]
+                        
+                        # get allowed values
                         allowed_values = rules.get(dep_value, [])
-                        data[fname] = random.choice(allowed_values) if allowed_values else None
-                    else:
-                        data[fname] = self.field_generator.generate(field, data)
 
+                        if allowed_values:
+                            data[fname] = random.choice(allowed_values)
+                        else:
+                            raise ValueError(f"No allowed values for {fname} when {depends_on}={dep_value}")
+
+                    # only if no depends_on or no rules of dict type - generate normally
+                    elif not (depends_on and isinstance(rules, dict)): 
+                        data[fname] = self.field_generator.generate(field, data)
+                    
                     fields_to_generate.remove(field)
                     progress = True
 
             if not progress:
                 unresolved = [f["name"] for f in fields_to_generate if f.get("depends_on") not in data]
                 raise ValueError(f"Unresolved dependencies: {unresolved}")
+            
+        if data.get("timestamp") is not None:
+            data["timestamp"] = timestamp
+        elif data.get("timestamp_ns") is not None:
+            data["timestamp_ns"] = timestamp
 
         return data
-
 
     # Fault injection controls
     def enable_fault_injection(self, fault_injector: FaultInjector):

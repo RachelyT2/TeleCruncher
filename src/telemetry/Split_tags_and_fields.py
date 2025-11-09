@@ -34,9 +34,10 @@ class SplitTagsAndFields:
         for name, value in data.items():
             if value is None:
                 continue
-            if name == "timestamp_ns":
+            if name == "timestamp_ns" or name == "timestamp":
                 try:
                     timestamp = int(value)
+
                 except (ValueError, TypeError):
                     raise ValueError(f"Invalid timestamp value: {value}")
                 continue
@@ -51,5 +52,7 @@ class SplitTagsAndFields:
                 tags[name] = str(value)
             else:
                 fields[name] = SplitTagsAndFields.normalize_value(value)
+        if timestamp is not None:
+            timestamp = int(timestamp)
 
         return tags, fields, timestamp
