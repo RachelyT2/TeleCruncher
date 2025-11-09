@@ -2,11 +2,7 @@ import logging
 from .influx_logging_handler import InfluxLoggingHandler
 from src.io.sqlite_logging_handler import SQLiteLoggingHandler 
 
-<<<<<<< HEAD
-def setup_logging(level=logging.INFO, enable_influx=False, enable_sqlite=True):
-=======
 def setup_logging(level=logging.INFO, enable_influx=True, enable_sqlite=True, source="unknown"):
->>>>>>> 308cfe7103fc73b7886f512564eddc5425eca0ba
     """
     Configure logging to console, InfluxDB, and/or SQLite.
     'source' indicates the origin of the logs (server/client/fake_gen).
