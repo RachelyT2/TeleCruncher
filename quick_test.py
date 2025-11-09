@@ -23,7 +23,6 @@ except Exception as e:
 
 print("\n🔍 Step 3: Import server...")
 try:
-    # נסה את שני הדרכים
     try:
         from services.ingest_services import server
     except:
