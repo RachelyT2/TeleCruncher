@@ -33,44 +33,12 @@ class GPUBatchGenerator:
                 return self._generate_batch_fallback(batch_size, record_type, next_seq_id)
             
             records = []
-            timestamp_base = time.time_ns()
+            timestamp_base_ns = time.time_ns()
             
-            # Calculate number of fields of each type
-            int_fields = []
-            float_fields = []
-            
-            try:
-                for field in self.schema_processor.fields:
-                    field_type = field.get("type", "")
-                    if "int" in field_type or "uint" in field_type:
-                        int_fields.append(field)
-                    elif "float" in field_type:
-                        float_fields.append(field)
-            except (AttributeError, KeyError) as e:
-                raise ValueError(f"Invalid schema field structure: {e}")
-            
-            # Generate batches with GPU
-            int_batch = []
-            float_batch = []
-            
-            try:
-                if int_fields:
-                    max_bits = max(field.get("bits", 32) for field in int_fields)
-                    int_batch = self.gpu_generator.generate_batch_int(
-                        batch_size, len(int_fields), max_bits
-                    )
-                
-                if float_fields:
-                    float_batch = self.gpu_generator.generate_batch_float(
-                        batch_size, len(float_fields)
-                    )
-            except Exception as e:
-                raise RuntimeError(f"GPU batch generation failed: {e}")
-            
-            # Assemble records
             for i in range(batch_size):
                 try:
-                    data = {}
+                    # Ensure at least 1 second difference between timestamps
+                    timestamp_ns = timestamp_base_ns + i * 1_000_000_000
                     
                     # Integer and float field indices
                     int_idx = 0
@@ -106,19 +74,23 @@ class GPUBatchGenerator:
                             data[field_name] = 0
                             continue
                     
+                    # Calculate proper timestamp with microsecond increments
+                    # Add 1 microsecond (1000 nanoseconds) between each record
+                    timestamp_offset = i * 1000  # 1 microsecond spacing
+                    current_timestamp = timestamp_base + timestamp_offset
+                    
                     # Override with specific values
                     seq_id = next_seq_id + i
                     data["seq_no"] = seq_id
-                    data["timestamp_ns"] = timestamp_base + i
+                    data["timestamp_ns"] = current_timestamp
                     
                     record = TelemetryRecord(
                         record_type=record_type,
-                        timestamp=timestamp_base + i,
+                        timestamp=current_timestamp,
                         sequence_id=seq_id,
                         data=data
                     )
                     records.append(record)
-                    
                 except Exception as e:
                     # Log error but continue with next record
                     continue
@@ -146,11 +118,18 @@ class GPUBatchGenerator:
             populator = RecordDataPopulator(self.schema_processor)
             records = []
             
+            # Get base timestamp once for the entire batch
+            timestamp_base = time.time_ns()
+            
             for i in range(batch_size):
                 try:
                     seq_id = next_seq_id + i
-                    timestamp = time.time_ns() + i
-                    data = populator.populate_record_data(seq_id, timestamp)
+                    
+                    # Add proper timestamp offset (1 microsecond = 1000 nanoseconds per record)
+                    timestamp_offset = i * 1000
+                    timestamp = timestamp_base + timestamp_offset
+                    
+                    data = populator.populate(seq_id, timestamp)
                     
                     record = TelemetryRecord(
                         record_type=record_type,

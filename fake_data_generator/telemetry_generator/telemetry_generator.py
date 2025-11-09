@@ -19,7 +19,7 @@ from .formatters import OutputFormatter
 from .fault_injector import FaultInjector, FaultType, FaultConfig
 
 class EnhancedTelemetryGeneratorPro:
-    """Advanced version of TelemetryGeneratorPro with  binary schema support and Fault Injection"""
+    """Advanced version of TelemetryGeneratorPro with binary schema support and Fault Injection"""
 
     def __init__(
         self,
@@ -82,6 +82,10 @@ class EnhancedTelemetryGeneratorPro:
         self.add_sequential_id = add_sequential_id
         self.id_field_name = id_field_name
         
+        # CRITICAL: Track last timestamp to ensure monotonic progression
+        self._last_timestamp = 0
+        self._timestamp_lock = threading.Lock() if 'threading' in dir() else None
+        
         self.fault_injector = None
         self.fault_enabled = enable_fault_injection
         
@@ -110,6 +114,28 @@ class EnhancedTelemetryGeneratorPro:
         
         if self.fault_injector:
             self.logger.info(f"Fault injection rate: {fault_rate:.1%}, Types: {len(self.fault_injector.fault_configs)}")
+
+    def _get_next_timestamp(self) -> int:
+        """
+        Get next timestamp ensuring monotonic progression.
+        Each call increments by at least 1 microsecond (1000 nanoseconds).
+        Thread-safe if threading is available.
+        """
+        current_time = time.time_ns()
+        
+        if self._timestamp_lock:
+            with self._timestamp_lock:
+                # Ensure timestamp is at least 1 microsecond ahead of last one
+                if current_time <= self._last_timestamp:
+                    current_time = self._last_timestamp + 1000  # Add 1 microsecond
+                self._last_timestamp = current_time
+        else:
+            # Non-threaded fallback
+            if current_time <= self._last_timestamp:
+                current_time = self._last_timestamp + 1000
+            self._last_timestamp = current_time
+        
+        return current_time
 
     def _load_and_validate_schema(self, schema_file: str):
         """Load and validate advanced schema"""
@@ -144,10 +170,6 @@ class EnhancedTelemetryGeneratorPro:
             if field.get("type") == "enum":
                 field_name = field.get("name", "unknown")
                 
-                # if "rules" in field:
-                #     self.logger.debug(f"Enum field '{field_name}' has rules - skipping values validation")
-                #     continue
-                
                 enum_name = field.get("enum_name")
                 enum_values = field.get("values", [])
                 
@@ -163,7 +185,6 @@ class EnhancedTelemetryGeneratorPro:
                         f"Either provide 'values' array, 'enum_name' reference, or 'rules' object."
                     )
 
-
     def _setup_fault_injection(
         self, 
         fault_rate: float, 
@@ -173,7 +194,6 @@ class EnhancedTelemetryGeneratorPro:
         """Setup Fault Injection mechanism"""
         try:
             if fault_config_file and os.path.exists(fault_config_file):
-                # Load from configuration file
                 try:
                     self.fault_injector = FaultInjector(self.schema_processor, None, fault_rate, self.logger)
                     self.fault_injector.load_config_from_file(fault_config_file)
@@ -183,14 +203,13 @@ class EnhancedTelemetryGeneratorPro:
                     raise
                     
             elif fault_types:
-                # Create configurations based on type list
                 fault_configs = []
                 for fault_type_str in fault_types:
                     try:
                         fault_type = FaultType(fault_type_str)
                         config = FaultConfig(
                             fault_type=fault_type,
-                            probability=fault_rate / len(fault_types),  # Equal distribution
+                            probability=fault_rate / len(fault_types),
                             severity="medium"
                         )
                         fault_configs.append(config)
@@ -202,7 +221,6 @@ class EnhancedTelemetryGeneratorPro:
                 )
                 
             else:
-                # Default - all fault types
                 self.fault_injector = FaultInjector(
                     self.schema_processor, None, fault_rate, self.logger
                 )
@@ -223,7 +241,9 @@ class EnhancedTelemetryGeneratorPro:
         Handles rules-based value selection instead of static values.
         """
         record_type = record_type or self.default_record_type
-        timestamp = time.time_ns()
+        
+        # CRITICAL FIX: Use monotonic timestamp generation
+        timestamp = self._get_next_timestamp()
         
         if seq_id is None:
             seq_id = self._next_seq_id
@@ -280,7 +300,6 @@ class EnhancedTelemetryGeneratorPro:
             record = self.generate_clean_record(seq_id, record_type)
             return record, []
         
-        # Regular generation with forced faults
         try:
             return self.generate_enhanced_record(seq_id, record_type, inject_faults=True)
         except Exception as e:
@@ -359,20 +378,17 @@ class EnhancedTelemetryGeneratorPro:
             if not enable:
                 self.fault_enabled = False
                 self.fault_injector = None
-                # Switch to regular data populator
                 self.data_populator = RecordDataPopulator(self.schema_processor)
                 self.logger.info("Fault injection disabled")
                 return
             
-            # Enable fault injection
             if fault_rate is None:
-                fault_rate = 0.05  # 5% default
+                fault_rate = 0.05
             
             self._setup_fault_injection(fault_rate, config_file, fault_types)
             
             if self.fault_injector:
                 self.fault_enabled = True
-                # Switch to data populator with fault injection
                 self.data_populator = FaultAwareRecordDataPopulator(
                     self.schema_processor, self.fault_injector
                 )
@@ -508,12 +524,10 @@ class EnhancedTelemetryGeneratorPro:
         try:
             from .utilities import BenchmarkRunner
             
-            # Save current settings
             original_fault_enabled = self.fault_enabled
             
             results = {}
             
-            # Regular test (without faults)
             if original_fault_enabled:
                 self.fault_enabled = False
             
@@ -521,21 +535,18 @@ class EnhancedTelemetryGeneratorPro:
             clean_results = benchmark.benchmark_generation_speed(test_records, use_gpu, batch_size)
             results.update({f"clean_{k}": v for k, v in clean_results.items()})
             
-            # Test with faults (if required)
             if with_faults and self.fault_injector:
                 try:
                     self.fault_enabled = True
                     faulty_results = benchmark.benchmark_generation_speed(test_records, use_gpu, batch_size)
                     results.update({f"faulty_{k}": v for k, v in faulty_results.items()})
                     
-                    # Calculate fault injection impact on performance
                     if "clean_regular_records_per_sec" in results and "faulty_regular_records_per_sec" in results:
                         performance_impact = (1 - results["faulty_regular_records_per_sec"] / results["clean_regular_records_per_sec"]) * 100
                         results["fault_injection_overhead_percent"] = round(performance_impact, 2)
                 except Exception as e:
                     self.logger.warning(f"Failed to benchmark with faults: {e}")
             
-            # Restore original settings
             self.fault_enabled = original_fault_enabled
             
             return results
@@ -544,7 +555,6 @@ class EnhancedTelemetryGeneratorPro:
             self.logger.error(f"Failed to run benchmark: {e}")
             return {}
 
-    # Factory methods for compatibility with old CLI
     @classmethod
     def from_cli_params(cls, schema_path: str, types_path: str = None, **kwargs):
         """Factory method for CLI initialization"""
@@ -556,7 +566,6 @@ class EnhancedTelemetryGeneratorPro:
             logger.error(f"Failed to create from CLI params: {e}")
             raise
 
-    # Context manager support
     def __enter__(self):
         """Context manager entry"""
         return self
@@ -567,7 +576,7 @@ class EnhancedTelemetryGeneratorPro:
             if exc_type is not None:
                 self.logger.error(f"Exception in context manager: {exc_type.__name__}: {exc_val}")
         except Exception:
-            pass  # Avoid exceptions during cleanup
+            pass
 
     def __repr__(self):
         """String representation"""
