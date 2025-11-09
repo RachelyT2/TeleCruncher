@@ -308,7 +308,7 @@ class InfluxWriterLP:
         self.start_time = time.time()
         
         logger.warning("=" * 70)
-        logger.warning("⚠️  USING MOCK INFLUXDB WRITER")
+        logger.warning("⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️  USING MOCK INFLUXDB WRITER")
         logger.warning("   No real database writes!")
         logger.warning("=" * 70)
     

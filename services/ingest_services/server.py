@@ -18,9 +18,11 @@ import grpc
 import time
 from typing import List, Dict, Any
 from multiprocessing import cpu_count
+from dotenv import load_dotenv
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
+load_dotenv(os.path.join(BASE_DIR, "configs", ".env"))
 
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
