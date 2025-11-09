@@ -3,7 +3,7 @@ import sys
 import pandas as pd
 from src.aggregations.research.mig_aggregations import MigAggregations
 from src.utils.decorators import measure_performance_streaming, auto_streaming_wrapper
-from src.io.influx_reader import InfluxReader
+from telemetry_dashboard.backend.core.db_connector import InfluxDBConnector as InfluxReader
 
 
 class MigQueriesAggregation(MigAggregations):

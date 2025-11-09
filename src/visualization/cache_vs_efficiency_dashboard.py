@@ -9,7 +9,8 @@ import sys
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
-from src.aggregations.cache_efficiency_queries import CacheEfficiencyQueries
+
+from telemetry_dashboard.backend.aggregations.cache_efficiency_queries import CacheEfficiencyQueries
 
 TIME_BUCKET = '1s'
 
@@ -83,7 +84,7 @@ def render_tab(tab, gpu_index, time_bucket):
         df = compute_timebucketed_global(gpu_index)
 
         if df is None or df.empty:
-            return html.Div("אין נתונים עבור הבחירה הזו.")
+            return html.Div("no suitable data to display in dual-axis chart.")
 
         # ensure time column
         if 'time_bucket' in df.columns:
@@ -107,7 +108,7 @@ def render_tab(tab, gpu_index, time_bucket):
     elif tab == "scatter":
         df = compute_scatter_global(gpu_index)
         if df is None or df.empty:
-            return html.Div("אין נתונים מתאימים להצגה בסקטר פלוט.")
+            return html.Div("no suitable data to display in scatter plot.")
 
         # color by timestamp numeric
         df['ts_numeric'] = pd.to_datetime(df['time_bucket']).view('int64') // 10**9
@@ -125,7 +126,7 @@ def render_tab(tab, gpu_index, time_bucket):
     elif tab == "anomalies":
         df = compute_anomalies_global(gpu_index)
         if df is None or df.empty:
-            return html.Div("אין נתונים לזיהוי אנומליות.")
+            return html.Div("no suitable data to display in anomalies chart.")
 
         # plot l1_miss_ratio and utilization with anomaly markers
         fig = make_subplots(specs=[[{"secondary_y": True}]])
