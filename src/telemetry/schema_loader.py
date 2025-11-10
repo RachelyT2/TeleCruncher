@@ -71,12 +71,12 @@ SCHEMA_AGG = {
     },
     4: {
         "name": "gpu_compute_efficiency_agg",
-        "group_by": ["device_id_ascii", "core_index", "metric_id"],
+        "group_by": ["device_id_ascii", "metric_id"],
         #"group_by": ["composite_tag"],
         "agg_fields": ["value_float"]
     },
     5: {
-        "name": "telemetry_agg",
+        "name": "gpu_telemetry_agg",
         #"group_by": ["composite_tag"],
         "group_by": ["metric_id", "gpu_index","device_id_ascii"],
         "agg_fields": ["value_bits"]
