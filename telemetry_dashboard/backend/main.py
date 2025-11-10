@@ -1,5 +1,6 @@
 from fastapi import FastAPI
-from backend.routes import tables, telemetry
+
+from telemetry_dashboard.backend.routes import tables, telemetry
 
 app = FastAPI(title="Telemetry API Server", version="1.0")
 

@@ -1,8 +1,14 @@
+"""
+Telemetry API Route - Fixed Version
+Routes requests to appropriate aggregation functions
+"""
+
 from fastapi import APIRouter, HTTPException
 from datetime import datetime
-from backend.models.query_params import TelemetryQuery
-from backend.routes.tables import TABLE_LEVELS
-from backend.core.db_connector import InfluxDBConnector
+from telemetry_dashboard.backend.models.query_params import TelemetryQuery
+from telemetry_dashboard.backend.routes.tables import TABLE_LEVELS, CLASSES_MAP
+from telemetry_dashboard.backend.core.db_connector import InfluxDBConnector
+from telemetry_dashboard.backend.dispatcher import get_dispatcher
 import pandas as pd
 import numpy as np
 from typing import Any
@@ -46,10 +52,11 @@ def to_pandas_safe(result: Any) -> pd.DataFrame:
         return pd.DataFrame()
 
 
-def choose_table_by_points(table_name: str, start_time: str, end_time: str) -> str:
+def choose_table_by_time(table_name: str, start_time: str, end_time: str) -> str:
     """
-    Decide between RAW and AGG table based on number of points.
-    🔥 FIX: Ensures connector is ALWAYS closed properly.
+    Choose between RAW and AGG table based on time range.
+    If range > 5 minutes (300 seconds), use AGG table.
+    Otherwise use RAW table.
     """
     levels = TABLE_LEVELS.get(table_name)
     if not levels:
@@ -58,129 +65,199 @@ def choose_table_by_points(table_name: str, start_time: str, end_time: str) -> s
     raw_table = levels["raw"]
     agg_table = levels.get("agg", raw_table)
 
-    count_val = 0
-    count_query = f"""
-        SELECT COUNT(*) AS count_val
-        FROM "{raw_table}"
-        WHERE time >= '{start_time}' AND time <= '{end_time}'
-    """
-    print("🧩 Executing count query:\n", count_query)
-
-    connector = None
+    # Parse datetime strings
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
     try:
-        connector = InfluxDBConnector()
+        start_dt = datetime.strptime(start_time, fmt)
+        end_dt = datetime.strptime(end_time, fmt)
+    except ValueError:
+        # Fallback to alternative format
+        fmt = "%Y-%m-%d %H:%M:%S"
+        start_dt = datetime.strptime(start_time, fmt)
+        end_dt = datetime.strptime(end_time, fmt)
+
+    delta_seconds = (end_dt - start_dt).total_seconds()
+
+    # Choose AGG if > 5 minutes, otherwise RAW
+    chosen_table = agg_table if delta_seconds > 300 else raw_table
+    print(f"📊 Time range: {delta_seconds}s → Using table: {chosen_table}")
+    return chosen_table
+
+
+def unwrap_streaming_result(result):
+    """
+    Unwrap result from streaming decorators.
+    The decorators return tuple (stats_dict, dataframe) - we want the dataframe.
+    """
+    if isinstance(result, tuple):
+        if len(result) == 2:
+            # (stats, df) or (stats, generator)
+            stats, data = result
+            
+            # If data is a DataFrame, return it
+            if isinstance(data, pd.DataFrame):
+                print(f"   📦 Unwrapped DataFrame: {len(data)} rows, {list(data.columns)}")
+                return data
+            
+            # If data is a generator, consume it and return last result
+            if hasattr(data, '__iter__') and not isinstance(data, (str, bytes, pd.DataFrame)):
+                last_result = None
+                for item in data:
+                    if isinstance(item, tuple) and len(item) == 2:
+                        # (progress, partial_df)
+                        _, partial_df = item
+                        last_result = partial_df
+                    else:
+                        last_result = item
+                
+                if isinstance(last_result, pd.DataFrame):
+                    print(f"   📦 Unwrapped from generator: {len(last_result)} rows, {list(last_result.columns)}")
+                    return last_result
         
-        try:
-            raw_count_res = connector.query(count_query)
-            df_count = to_pandas_safe(raw_count_res)
-            print(f"Raw count query returned columns: {list(df_count.columns)}")
-            
-            if "count_val" in df_count.columns:
-                count_val = int(df_count["count_val"].sum())
-            else:
-                count_cols = [c for c in df_count.columns if "count" in c.lower()]
-                if count_cols:
-                    count_val = int(df_count[count_cols[0]].sum())
-                else:
-                    print("⚠️ No explicit count column found in COUNT result.")
-                    count_val = 0
-            print(f"✅ Found count value = {count_val}")
-            
-        except Exception as e_count:
-            print(f"⚠️ COUNT query failed: {e_count}. Using fallback SELECT")
-            fallback_q = f"""
-                SELECT * FROM "{raw_table}"
-                WHERE time >= '{start_time}' AND time <= '{end_time}'
-                LIMIT 10000
-            """
-            res_fallback = connector.query(fallback_q)
-            df_fallback = to_pandas_safe(res_fallback)
-            count_val = len(df_fallback)
-            print(f"✅ Manual count (SELECT *) = {count_val}")
+        # If tuple but not what we expected, return last element
+        return result[-1]
+    
+    # If not a tuple, return as-is
+    return result
 
+
+@router.get("/options/{table_name}")
+def get_table_options(table_name: str):
+    """
+    Get available filter options for a specific table.
+    
+    Args:
+        table_name: Base table name (e.g., "gpu_mig_telemetry")
+    
+    Returns:
+        dict: Available options for filtering (metrics, gpus, profiles, scopes, etc.)
+    """
+    if table_name not in TABLE_LEVELS:
+        raise HTTPException(status_code=400, detail=f"Invalid table name: {table_name}")
+    
+    class_name = CLASSES_MAP.get(table_name)
+    if not class_name:
+        raise HTTPException(status_code=400, detail=f"No class mapped for table: {table_name}")
+    
+    try:
+        # For MIG table
+        if class_name == "MigQueriesAggregation":
+            from telemetry_dashboard.backend.aggregations.mig_queries_aggregation import MigQueriesAggregation
+            agg_instance = MigQueriesAggregation()
+            
+            metrics = agg_instance.get_available_metrics()
+            gpus = agg_instance.get_available_gpus()
+            profiles = agg_instance.get_available_profiles()
+            
+            return {
+                "metrics": metrics,
+                "gpus": gpus,
+                "profiles": profiles
+            }
+        
+        # For Cache table
+        elif class_name == "CacheQueriesAggregation":
+            from telemetry_dashboard.backend.aggregations.cache_queries_aggregation import CacheQueriesAggregation
+            agg_instance = CacheQueriesAggregation()
+            
+            metrics = agg_instance.get_available_metrics()
+            gpus = agg_instance.get_available_gpus()
+            scopes = agg_instance.get_available_scopes()
+            
+            return {
+                "metrics": metrics,
+                "gpus": gpus,
+                "scopes": scopes  # ← שימי לב - scopes ולא profiles!
+            }
+        
+        # For other tables, return empty options for now
+        else:
+            return {
+                "metrics": [],
+                "gpus": [],
+                "profiles": [],
+                "scopes": []
+            }
+            
     except Exception as e:
-        print(f"❌ Error during count: {e}")
-        count_val = 0
-    finally:
-        if connector:
-            try:
-                connector.close()
-                print("🔒 Connector closed after count.")
-            except Exception as e_close:
-                print(f"⚠️ Error closing connector: {e_close}")
-
-    THRESHOLD = 100
-    chosen = raw_table if count_val <= THRESHOLD else agg_table
-    print(f"📊 Final chosen table: {chosen}")
-    return chosen
+        print(f"❌ Error fetching options for {table_name}: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to fetch options: {str(e)}")
 
 
 @router.post("/")
 def get_telemetry(query: TelemetryQuery):
     """
-    Fetch telemetry data from chosen table.
-    Returns all columns, no filtering or renaming.
+    Fetch telemetry data using aggregation functions.
+    Routes to appropriate function based on func_name.
+    
+    Expected payload:
+    {
+        "table_name": "gpu_mig_telemetry",
+        "func_name": "compute_tab1_agg",
+        "selected": {"metric": "GPU_UTILIZATION", "gpu_index": 0, ...},
+        "start_time": "2024-01-01T00:00:00Z",
+        "end_time": "2024-01-01T01:00:00Z"
+    }
     """
+    
     if not query.table_name or query.table_name not in TABLE_LEVELS:
-        raise HTTPException(status_code=400, detail="Invalid table name")
-
-    chosen_table = choose_table_by_points(query.table_name, query.start_time, query.end_time)
-    print(f"📊 Fetching data from table: {chosen_table}")
-
-    sql_query = f'''
-        SELECT *
-        FROM "{chosen_table}"
-        WHERE time >= '{query.start_time}' AND time <= '{query.end_time}'
-        ORDER BY time DESC
-        LIMIT {query.limit}
-    '''
-
-    connector = None
+        raise HTTPException(status_code=400, detail=f"Invalid table name: {query.table_name}")
+    
+    if not query.func_name:
+        raise HTTPException(status_code=400, detail="func_name is required")
+    
+    # Choose appropriate table (raw vs agg)
+    chosen_table = choose_table_by_time(query.table_name, query.start_time, query.end_time)
+    
+    # Get the aggregation class and function
+    class_name = CLASSES_MAP.get(query.table_name)
+    if not class_name:
+        raise HTTPException(status_code=400, detail=f"No class mapped for table: {query.table_name}")
+    
     try:
-        connector = InfluxDBConnector()
-        raw_res = connector.query(sql_query)
-        df = to_pandas_safe(raw_res)
-        print(f"✅ Query returned DataFrame with {len(df)} rows, columns: {list(df.columns)}")
+        # Get dispatcher function
+        dispatcher_func = get_dispatcher(class_name, query.func_name)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    
+    try:
+        # Call the aggregation function
+        print(f"🔄 Calling {class_name}.{query.func_name} on {chosen_table}")
+        print(f"   Parameters: {query.selected}")
+        
+        # The dispatcher already returns a bound method, so just call it directly
+        result = dispatcher_func(
+            chosen_table,
+            query.start_time,
+            query.end_time,
+            query.selected
+        )
+        
+        print(f"   🔍 Raw result type: {type(result)}")
+        if isinstance(result, tuple):
+            print(f"   🔍 Tuple length: {len(result)}")
+            print(f"   🔍 First element type: {type(result[0])}")
+            if len(result) > 1:
+                print(f"   🔍 Second element type: {type(result[1])}")
+        
+        # Unwrap if needed (streaming decorators return tuples)
+        df = unwrap_streaming_result(result)
+        df = to_pandas_safe(df)
+        
+        if df is None or df.empty:
+            print(f"⚠️ No data returned from {query.func_name}")
+            return {"data": [], "table_used": chosen_table, "message": "No data found"}
+        
+        # Convert to JSON-safe format
+        data = safe_to_json(df)
+        
+        print(f"✅ Returning {len(data)} rows from {chosen_table}")
+        return {"data": data, "table_used": chosen_table}
         
     except Exception as e:
-        print(f"⚠️ Data query failed for {chosen_table}: {e}")
-        
-        if chosen_table != TABLE_LEVELS[query.table_name]["raw"]:
-            try:
-                raw_table = TABLE_LEVELS[query.table_name]["raw"]
-                print(f"🔁 Retrying data fetch from RAW table: {raw_table}")
-                
-                connector2 = InfluxDBConnector()
-                raw_res2 = connector2.query(f'''
-                    SELECT *
-                    FROM "{raw_table}"
-                    WHERE time >= '{query.start_time}' AND time <= '{query.end_time}'
-                    ORDER BY time DESC
-                    LIMIT {query.limit}
-                ''')
-                df = to_pandas_safe(raw_res2)
-                chosen_table = raw_table
-                connector2.close()
-                print(f"✅ Fallback RAW query succeeded with {len(df)} rows.")
-                
-            except Exception as e2:
-                print(f"❌ Fallback RAW query also failed: {e2}")
-                raise HTTPException(status_code=500, detail="Failed to query telemetry data")
-        else:
-            raise HTTPException(status_code=500, detail="Failed to query telemetry data")
-            
-    finally:
-        if connector:
-            try:
-                connector.close()
-                print("🔒 Data query connector closed.")
-            except Exception:
-                pass
-
-    if df.empty:
-        print("ℹ️ No data found for the given query.")
-        return {"data": [], "table_used": chosen_table, "message": "No data found"}
-
-    data = safe_to_json(df)
-    print(f"📤 Returning {len(data)} rows from table: {chosen_table}")
-    return {"data": data, "table_used": chosen_table}
+        print(f"❌ Error executing {query.func_name}: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Aggregation failed: {str(e)}")

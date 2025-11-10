@@ -4,6 +4,7 @@ import os
 import asyncio
 import grpc
 from time import time_ns
+from inspect import isfunction
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 
@@ -67,6 +68,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 if "timestamp_ns" not in record:
                     record["timestamp_ns"] = int(time_ns())
 
+
                 record['_table_name'] = table_name
                 record['_schema_id'] = schema_id
 
@@ -92,7 +94,8 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                             self.aggregator.add_record(agg_table_name, agg_record, val_schema_id)
                             logger.debug(f"Added record to aggregator for {agg_table_name}")
                         except Exception as agg_err:
-                            logger.warning(f"Aggregator add_record failed: {agg_err}")
+                            logger.warning(f"Aggregator add_record failed: {agg_err}")=======
+
 
                     except Exception as db_err:
                         logger.error(f"Failed to write to DB: {db_err}")
@@ -162,3 +165,4 @@ async def serve(schema_path: str = None):
 if __name__ == "__main__":
     SCHEMA_PATH = os.path.join(BASE_DIR, "src", "schemas", "schema", "telemetry.schema.json")
     asyncio.run(serve(SCHEMA_PATH))
+
