@@ -141,12 +141,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
         logger.info(f"📦 BATCH #{self.batch_count} - Processing {len(payloads)} packets")
         
         # ===== STEP 1: DECODE =====
-        # decode_start = time.time()
-        # results: List[DecodeResult] = TelemetryCodec.smart_decode(
-        #     payloads, 
-        #     threshold=self.smart_threshold
-        # )
-        # decode_time = time.time() - decode_start
         decode_start = time.time()
         try:
             results: List[DecodeResult] = self.codec.decode_packets_batch(payloads)
@@ -181,7 +175,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
 
             data_to_convert = {k: v for k, v in result.data.items() if k != "_schema_id"}
             try:
-                                # record, table_name = TelemetryCodec.convert(
                 record, table_name = self.codec.convert(
 
                     source_schema_path=route["source_schema_path"],
