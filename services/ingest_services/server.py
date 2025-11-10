@@ -15,6 +15,8 @@ import sys
 import os
 import asyncio
 import grpc
+from time import time_ns
+from inspect import isfunction
 import time
 from typing import List, Dict, Any
 from multiprocessing import cpu_count
@@ -23,15 +25,18 @@ from dotenv import load_dotenv
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(BASE_DIR)
 load_dotenv(os.path.join(BASE_DIR, "configs", ".env"))
-
+from src.telemetry import convert, decode_packet
 import protos.telemetry_ingest_pb2 as pb2
 import protos.telemetry_ingest_pb2_grpc as pb2_grpc
+from src.io.influx_writer import InfluxWriterLP
 from src.utils.logging_config import setup_logging
 from src.telemetry.codec import TelemetryCodec, DecodeResult
 from src.telemetry.schema_loader import SCHEMA_ROUTES
 from src.telemetry.aggregator import TelemetryAggregator
 from src.telemetry.redis_tag_stats import RedisTagStats
 logger = setup_logging()
+from src.utils.redis_client import test_connection
+
 
 
 class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
@@ -258,7 +263,7 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 # Add to aggregator (preserve old flow)
                 try:
                     agg_table_name = f"{table_name}_agg"
-                    agg_record = record.copy()
+                    agg_record = {k: v for k, v in record.items() if not isfunction(v)}
                     self.aggregator.add_record(agg_table_name, agg_record, schema_id)
                 except Exception as agg_err:
                     logger.warning(f"Aggregator add_record failed: {agg_err}")

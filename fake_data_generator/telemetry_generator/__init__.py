@@ -54,7 +54,9 @@ from .gpu_batch_generator import GPUBatchGenerator
 # -------------------------
 # Data Generators
 # -------------------------
-from .data_generators_2 import (
+# from .data_generators_2 import (
+
+from .data_generators import (
     FieldDataGenerator, 
     RecordDataPopulator,          
     FaultAwareRecordDataPopulator, 

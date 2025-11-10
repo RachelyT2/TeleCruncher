@@ -12,12 +12,6 @@
     "max": 5,
     "desc": "GPU index in host (0..N-1)"
   },
-
-  "seq_no": {
-    "type": "uint32",
-    "desc": "Monotonic packet sequence"
-  },
-
   "timestamp_ns": {
     "type": "uint64",
     "desc": "Unix time nanoseconds"
@@ -54,12 +48,6 @@
       "GRAPHICS_ENGINE_ACTIVE"
     ],
     "desc": "Catalog id of metric"
-  },
-
-  "value_type": {
-    "type": "enum",
-    "values": ["UINT64", "BOOL"],
-    "desc": "Defines how to interpret value_bits"
   },
 
   "value_bits": {
