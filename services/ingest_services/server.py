@@ -124,34 +124,33 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
     def _process_batch(self, payloads: List[bytes]) -> int:
         """
         Process a batch of telemetry packets with detailed timing measurements.
-        
+
         Args:
             payloads: List of raw packet bytes
-        
+
         Returns:
             Number of successfully processed packets
         """
         if not payloads:
             return 0
-        
+
         batch_start = time.time()
         self.batch_count += 1
-        
+
         logger.info("=" * 70)
         logger.info(f"📦 BATCH #{self.batch_count} - Processing {len(payloads)} packets")
-        
+
         # ===== STEP 1: DECODE =====
         decode_start = time.time()
         try:
             results: List[DecodeResult] = self.codec.decode_packets_batch(payloads)
         except Exception:
-            # fallback to per-packet decode to be safe
             results = [self.codec.decode_packet_with_schema_id(p) for p in payloads]
-        
+
         decode_time = time.time() - decode_start
         self.total_decode_time += decode_time
         logger.info(f"⏱️  DECODE: {decode_time*1000:.2f} ms | "
-                   f"Avg per packet: {(decode_time/len(payloads))*1000:.3f} ms")
+                    f"Avg per packet: {(decode_time/len(payloads))*1000:.3f} ms")
 
         # ===== STEP 2: CONVERT =====
         convert_start = time.time()
@@ -176,7 +175,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
             data_to_convert = {k: v for k, v in result.data.items() if k != "_schema_id"}
             try:
                 record, table_name = self.codec.convert(
-
                     source_schema_path=route["source_schema_path"],
                     target_schema_path=route["target_schema_path"],
                     data=data_to_convert,
@@ -192,98 +190,81 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
             if table_name not in records_by_table:
                 records_by_table[table_name] = []
                 schema_ids_by_table[table_name] = []
-            
+
             records_by_table[table_name].append(record)
             schema_ids_by_table[table_name].append(schema_id)
             successful_count += 1
-        
+
         convert_time = time.time() - convert_start
         self.total_convert_time += convert_time
         logger.info(f"⏱️  CONVERT: {convert_time*1000:.2f} ms | "
-                   f"Avg per packet: {(convert_time/successful_count if successful_count > 0 else 0)*1000:.3f} ms | "
-                   f"Success rate: {(successful_count/len(payloads)*100):.1f}%")
+                    f"Avg per packet: {(convert_time/successful_count if successful_count > 0 else 0)*1000:.3f} ms | "
+                    f"Success rate: {(successful_count/len(payloads)*100):.1f}%")
 
-        # ===== STEP 3: DATABASE WRITE =====
+        # ===== STEP 3 & 4: DB WRITE + REDIS + AGGREGATOR =====
         db_write_start = time.time()
         total_written = 0
 
-        # Optimized batch write
-        if hasattr(self.db, 'write_batch_multi_measurement'):
-            # New optimized API
-            write_results = self.db.write_batch_multi_measurement(
-                records_by_measurement=records_by_table,
-                schema_ids_by_measurement=schema_ids_by_table
-            )
-            
-            for table_name, count in write_results.items():
-                logger.debug(f"Buffered {count} records to '{table_name}'")
-                total_written += count
-        
-        else:
-            # Fallback to single-table batch writes
-            logger.debug("Using fallback batch write method")
-            
-            for table_name, records in records_by_table.items():
-                schema_ids = schema_ids_by_table.get(table_name, [])
-                if hasattr(self.db, 'write_batch'):
-                    count = self.db.write_batch(table_name, records, schema_ids=schema_ids)
-                    total_written += count
-                else:
-                    # Final fallback - individual writes
-                    for i, record in enumerate(records):
-                        schema_id = schema_ids[i] if i < len(schema_ids) else None
-                        self.db.write(table_name, record, schema_id=schema_id)
-                        total_written += 1
-        
-        db_write_time = time.time() - db_write_start
-        self.total_db_write_time += db_write_time
-        
-        logger.info(f"⏱️  DB WRITE: {db_write_time*1000:.2f} ms | "
-                   f"Avg per packet: {(db_write_time/total_written if total_written > 0 else 0)*1000:.3f} ms | "
-                   f"Written: {total_written}/{successful_count}")
-
-
         for table_name, records in records_by_table.items():
             schema_ids = schema_ids_by_table.get(table_name, [])
+
             for i, record in enumerate(records):
                 schema_id = schema_ids[i] if i < len(schema_ids) else None
-                # Update Redis tag stats (preserve old flow)
+
+                # Write to DB
+                try:
+                    if hasattr(self.db, 'write_batch_multi_measurement'):
+                        self.db.write_batch_multi_measurement(
+                            records_by_measurement={table_name: [record]},
+                            schema_ids_by_measurement={table_name: [schema_id]}
+                        )
+                        total_written += 1
+                    elif hasattr(self.db, 'write_batch'):
+                        self.db.write_batch(table_name, [record], schema_ids=[schema_id])
+                        total_written += 1
+                    else:
+                        self.db.write(table_name, record, schema_id=schema_id)
+                        total_written += 1
+                except Exception as db_err:
+                    logger.error(f"DB write failed for table '{table_name}': {db_err}")
+
+                # Update Redis
                 try:
                     RedisTagStats.update_tag_frequencies(schema_id, record)
                 except Exception as e:
                     logger.warning(f"RedisTagStats update failed: {e}")
 
-                # Add to aggregator (preserve old flow)
+                # Update Aggregator
                 try:
-                    agg_table_name = f"{table_name}_agg"
                     agg_record = {k: v for k, v in record.items() if not isfunction(v)}
-                    self.aggregator.add_record(agg_table_name, agg_record, schema_id)
+                    self.aggregator.add_record(f"{table_name}_agg", agg_record, schema_id)
                 except Exception as agg_err:
                     logger.warning(f"Aggregator add_record failed: {agg_err}")
 
-
-
+        db_write_time = time.time() - db_write_start
+        self.total_db_write_time += db_write_time
+        logger.info(f"⏱️  DB WRITE: {db_write_time*1000:.2f} ms | "
+                    f"Avg per packet: {(db_write_time/total_written if total_written > 0 else 0)*1000:.3f} ms | "
+                    f"Written: {total_written}/{successful_count}")
 
         # ===== BATCH SUMMARY =====
         batch_total_time = time.time() - batch_start
         self.total_processing_time += batch_total_time
         self.total_packets_processed += len(payloads)
-        
+
         logger.info("─" * 70)
         logger.info(f"📊 BATCH SUMMARY:")
         logger.info(f"   Total time: {batch_total_time*1000:.2f} ms")
         logger.info(f"   Avg per packet: {(batch_total_time/len(payloads))*1000:.2f} ms")
         logger.info(f"   Throughput: {len(payloads)/batch_total_time:.0f} packets/sec")
         logger.info(f"   Success: {successful_count}/{len(payloads)} ({(successful_count/len(payloads)*100):.1f}%)")
-        # Time breakdown
         logger.info(f"   Time breakdown:")
         logger.info(f"     - Decode:  {(decode_time/batch_total_time*100):5.1f}% ({decode_time*1000:.2f} ms)")
         logger.info(f"     - Convert: {(convert_time/batch_total_time*100):5.1f}% ({convert_time*1000:.2f} ms)")
         logger.info(f"     - DB Write:{(db_write_time/batch_total_time*100):5.1f}% ({db_write_time*1000:.2f} ms)")
         logger.info("=" * 70)
-        
-        return successful_count
 
+        return successful_count
     async def IngestStream(self, request_iterator, context):
         """
         Handle streaming telemetry data ingestion.
