@@ -29,7 +29,8 @@ import protos.telemetry_ingest_pb2_grpc as pb2_grpc
 from src.utils.logging_config import setup_logging
 from src.telemetry.codec import TelemetryCodec, DecodeResult
 from src.telemetry.schema_loader import SCHEMA_ROUTES
-
+from src.telemetry.aggregator import TelemetryAggregator
+from src.telemetry.redis_tag_stats import RedisTagStats
 logger = setup_logging()
 
 
@@ -81,7 +82,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
         
         # Initialize database writer (Mock or Real)
         USE_MOCK_INFLUX = os.getenv("USE_MOCK_INFLUX", "true").lower() == "true"
-        
         if USE_MOCK_INFLUX:
             logger.warning("=" * 70)
             logger.warning("🔧 USING MOCK INFLUXDB WRITER")
@@ -95,7 +95,8 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
         
         self.db = InfluxWriterLP()
         self.codec = TelemetryCodec(schema_path=self.schema_path)
-        
+        self.aggregator = TelemetryAggregator(self.db)  # preserve aggregator behavior
+
         # Performance metrics
         self.total_packets_processed = 0
         self.total_decode_time = 0.0
@@ -142,19 +143,21 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
         # )
         # decode_time = time.time() - decode_start
         decode_start = time.time()
-        results: List[DecodeResult] = self.codec.decode_packets_batch(payloads)
+        try:
+            results: List[DecodeResult] = self.codec.decode_packets_batch(payloads)
+        except Exception:
+            # fallback to per-packet decode to be safe
+            results = [self.codec.decode_packet_with_schema_id(p) for p in payloads]
+        
         decode_time = time.time() - decode_start
         self.total_decode_time += decode_time
-        
         logger.info(f"⏱️  DECODE: {decode_time*1000:.2f} ms | "
                    f"Avg per packet: {(decode_time/len(payloads))*1000:.3f} ms")
 
         # ===== STEP 2: CONVERT =====
         convert_start = time.time()
-        
         records_by_table: Dict[str, List[Dict[str, Any]]] = {}
         schema_ids_by_table: Dict[str, List[int]] = {}
-        
         successful_count = 0
         failed_count = 0
 
@@ -166,17 +169,16 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
 
             schema_id = result.data.get("_schema_id")
             route = SCHEMA_ROUTES.get(schema_id)
-
             if not route:
                 logger.error(f"No route found for schema_id={schema_id}")
                 failed_count += 1
                 continue
 
-            # Remove schema_id from data before conversion
             data_to_convert = {k: v for k, v in result.data.items() if k != "_schema_id"}
-
             try:
-                record, table_name = TelemetryCodec.convert(
+                                # record, table_name = TelemetryCodec.convert(
+                record, table_name = self.codec.convert(
+
                     source_schema_path=route["source_schema_path"],
                     target_schema_path=route["target_schema_path"],
                     data=data_to_convert,
@@ -185,6 +187,9 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                 logger.error(f"Conversion error for schema_id={schema_id}: {conv_err}")
                 failed_count += 1
                 continue
+
+            if "timestamp_ns" not in record:
+                record["timestamp_ns"] = int(time_ns())
 
             if table_name not in records_by_table:
                 records_by_table[table_name] = []
@@ -196,7 +201,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
         
         convert_time = time.time() - convert_start
         self.total_convert_time += convert_time
-        
         logger.info(f"⏱️  CONVERT: {convert_time*1000:.2f} ms | "
                    f"Avg per packet: {(convert_time/successful_count if successful_count > 0 else 0)*1000:.3f} ms | "
                    f"Success rate: {(successful_count/len(payloads)*100):.1f}%")
@@ -223,7 +227,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
             
             for table_name, records in records_by_table.items():
                 schema_ids = schema_ids_by_table.get(table_name, [])
-                
                 if hasattr(self.db, 'write_batch'):
                     count = self.db.write_batch(table_name, records, schema_ids=schema_ids)
                     total_written += count
@@ -241,6 +244,28 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
                    f"Avg per packet: {(db_write_time/total_written if total_written > 0 else 0)*1000:.3f} ms | "
                    f"Written: {total_written}/{successful_count}")
 
+
+        for table_name, records in records_by_table.items():
+            schema_ids = schema_ids_by_table.get(table_name, [])
+            for i, record in enumerate(records):
+                schema_id = schema_ids[i] if i < len(schema_ids) else None
+                # Update Redis tag stats (preserve old flow)
+                try:
+                    RedisTagStats.update_tag_frequencies(schema_id, record)
+                except Exception as e:
+                    logger.warning(f"RedisTagStats update failed: {e}")
+
+                # Add to aggregator (preserve old flow)
+                try:
+                    agg_table_name = f"{table_name}_agg"
+                    agg_record = record.copy()
+                    self.aggregator.add_record(agg_table_name, agg_record, schema_id)
+                except Exception as agg_err:
+                    logger.warning(f"Aggregator add_record failed: {agg_err}")
+
+
+
+
         # ===== BATCH SUMMARY =====
         batch_total_time = time.time() - batch_start
         self.total_processing_time += batch_total_time
@@ -252,7 +277,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
         logger.info(f"   Avg per packet: {(batch_total_time/len(payloads))*1000:.2f} ms")
         logger.info(f"   Throughput: {len(payloads)/batch_total_time:.0f} packets/sec")
         logger.info(f"   Success: {successful_count}/{len(payloads)} ({(successful_count/len(payloads)*100):.1f}%)")
-        
         # Time breakdown
         logger.info(f"   Time breakdown:")
         logger.info(f"     - Decode:  {(decode_time/batch_total_time*100):5.1f}% ({decode_time*1000:.2f} ms)")
@@ -275,14 +299,12 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
         """
         received_count = 0
         batch_buffer: List[bytes] = []
-        
         stream_start_time = time.time()
         logger.info("🔌 New stream connection established")
 
         try:
             async for chunk in request_iterator:
                 payload = chunk.payload
-                
                 if not payload:
                     continue
 
@@ -295,7 +317,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
 
         except grpc.RpcError as e:
             logger.warning(f"gRPC error during stream: {e.code()} - {e.details()}")
-            
         except Exception as e:
             logger.error(f"Unexpected server error: {e}", exc_info=True)
             await context.abort(grpc.StatusCode.INTERNAL, f"Server error: {e}")
@@ -318,7 +339,6 @@ class TelemetryIngestServicer(pb2_grpc.TelemetryIngestServicer):
 
         # ===== STREAM SUMMARY =====
         stream_total_time = time.time() - stream_start_time
-        
         logger.info("")
         logger.info("=" * 70)
         logger.info("🏁 STREAM COMPLETED - FINAL STATISTICS")
@@ -381,9 +401,11 @@ if __name__ == "__main__":
     )
     
     # Optimized settings
-    BATCH_SIZE = 500
-    SMART_THRESHOLD = 50  # Use multiprocessing for batches > 400 packets
-    
+    # BATCH_SIZE = 500
+    # SMART_THRESHOLD = 50
+    # Use multiprocessing for batches > 400 packets
+    BATCH_SIZE = int(os.getenv("BATCH_SIZE", "500"))
+    SMART_THRESHOLD = int(os.getenv("SMART_THRESHOLD", "50"))
     # Run the server
     try:
         asyncio.run(serve(
