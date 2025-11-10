@@ -593,12 +593,10 @@ class FaultAwareRecordDataPopulator:
     def _generate_clean_data(self, seq_id: int, timestamp: int) -> Dict[str, Any]:
         data = {}
         
-        # יצירה גנרית לכל השדות
         for field in self.schema_processor.fields:
             field_name = field["name"]
             data[field_name] = self.field_generator.generate_field_value(field, data)
         
-        # דריסה של sequence ו-timestamp
         for field in self.schema_processor.fields:
             field_name = field["name"].lower()
             if "seq" in field_name:
@@ -606,7 +604,6 @@ class FaultAwareRecordDataPopulator:
             elif "timestamp" in field_name:
                 data[field["name"]] = timestamp
         
-        # פתרון תלויות
         for field in self.schema_processor.fields:
             if "depends_on" in field.get("interpret", {}):
                 field_name = field["name"]

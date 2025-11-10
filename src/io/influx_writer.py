@@ -134,7 +134,6 @@ class InfluxWriterLP:
         if not lines:
             return 0
 
-        # הוסף לbuffer (יעשה auto-flush אם צריך)
         with self._lock:
             self._buffer.extend(lines)
             if len(self._buffer) >= self.batch_size:
@@ -197,7 +196,6 @@ class InfluxWriterLP:
         if not total_lines:
             return {}
 
-        # הוסף את כל השורות לbuffer
         with self._lock:
             self._buffer.extend(total_lines)
             if len(self._buffer) >= self.batch_size:
