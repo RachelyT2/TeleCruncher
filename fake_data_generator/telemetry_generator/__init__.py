@@ -34,7 +34,6 @@ from .binary_schema import BinarySchemaProcessor
 
 # Absolute import from project root
 from src.telemetry.codec import TelemetryCodec as BinaryRecordPacker
-# from TeleCruncher.src.telemetry.codec import TelemetryCodec as BinaryRecordPacker
 from src.telemetry import crc32c
 
 # # -------------------------
