@@ -8,7 +8,6 @@ from typing import List
 
 from .types_and_enums import RecordType, TelemetryRecord
 from .data_generators import FieldDataGenerator
-# from .data_generators_2 import FieldDataGenerator
 
 class GPUBatchGenerator:
     """Class for generating batches with GPU acceleration"""
@@ -114,10 +113,7 @@ class GPUBatchGenerator:
     ) -> List[TelemetryRecord]:
         """Fallback to regular generation without GPU"""
         try:
-            from .data_generators import RecordDataPopulator
-
-            # from .data_generators_2 import RecordDataPopulator
-            
+            from .data_generators import RecordDataPopulator            
             populator = RecordDataPopulator(self.schema_processor)
             records = []
             
