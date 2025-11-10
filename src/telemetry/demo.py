@@ -1,4 +1,4 @@
-from TeleCruncher.src.telemetry.codec import TelemetryCodec
+from telemetry.codec import TelemetryCodec
 from telemetry.schema import get_schema
 import struct
 
