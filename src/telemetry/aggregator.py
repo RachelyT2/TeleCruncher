@@ -6,7 +6,7 @@ from src.telemetry.schema_loader import SCHEMA_AGG
 
 
 class TelemetryAggregator:
-    def __init__(self, db_writer, flush_interval: int = 60, bucket_seconds: int = 60):
+    def __init__(self, db_writer, flush_interval: int = 360, bucket_seconds: int = 360):
         self.db_writer = db_writer
         self.flush_interval = flush_interval
         self.bucket_seconds = bucket_seconds
@@ -41,7 +41,6 @@ class TelemetryAggregator:
             if not self.buckets:
                 return 0
 
-        # חשב current bucket לפי זמן מערכת, לא לפי הרקורדים
         current_time_ns = int(time.time() * 1e9)
         current_bucket = (current_time_ns // 1_000_000_000 // self.bucket_seconds) * self.bucket_seconds
 

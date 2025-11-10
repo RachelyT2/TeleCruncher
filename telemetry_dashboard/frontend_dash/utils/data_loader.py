@@ -47,20 +47,6 @@ def get_available_options(table_name: str):
 
 
 def load_data(func_name: str, table_name: str, selected: dict, start_iso: str, end_iso: str):
-    """
-    Call backend /api/telemetry with function name and parameters.
-    Returns (df, used_table).
-    
-    Args:
-        func_name: Name of aggregation function to call
-        table_name: Base table name (e.g., "gpu_mig_telemetry")
-        selected: Dict of filter parameters (varies by function)
-        start_iso: ISO timestamp string
-        end_iso: ISO timestamp string
-    
-    Returns:
-        tuple: (pandas.DataFrame, actual_table_used)
-    """
     
     payload = {
         "func_name": func_name,

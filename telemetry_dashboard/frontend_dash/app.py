@@ -1,8 +1,3 @@
-"""
-Main Dash Application
-Multi-table telemetry dashboard with dynamic module loading
-"""
-
 import importlib
 import datetime
 from dash import Dash, dcc, html, Input, Output, State
@@ -13,8 +8,6 @@ from dash.exceptions import PreventUpdate
 app = Dash(__name__, suppress_callback_exceptions=True)
 server = app.server
 
-# Import dashboard modules to register their callbacks
-# This MUST happen after app is created but before app.run()
 try:
     from dashboards import gpu_mig_telemetry
     print("✅ Imported gpu_mig_telemetry module")
@@ -26,7 +19,7 @@ try:
     print("✅ Imported gpu_cache_telemetry module")
 except ImportError as e:
     print(f"⚠️ Could not import gpu_cache_telemetry: {e}")
-    
+
 # Load available tables
 try:
     tables_meta = get_available_tables()
