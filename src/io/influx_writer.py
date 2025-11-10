@@ -149,7 +149,7 @@ class InfluxWriterLP:
     ) -> Dict[str, int]:
         """
         Write batches for multiple measurements efficiently.
-        
+
         Example:
             records_by_table = {
                 "temperature": [{"temp": 20}, {"temp": 21}],
@@ -174,8 +174,12 @@ class InfluxWriterLP:
                 else None
             )
 
+            successful = 0
+            failed = 0
+
             for i, data in enumerate(records):
                 if not isinstance(data, dict):
+                    failed += 1
                     continue
 
                 schema_id = schema_ids[i] if schema_ids and i < len(schema_ids) else None
@@ -187,11 +191,16 @@ class InfluxWriterLP:
                     )
                     lp_line = self._build_lp_line(measurement, tags, fields, timestamp)
                     total_lines.append(lp_line)
+                    successful += 1
                 except Exception as e:
+                    failed += 1
                     logger.error(f"Failed to format record for {measurement}: {e}")
                     continue
 
-            results[measurement] = len([r for r in records])
+            results[measurement] = successful
+            logger.info(
+                f"📊 Measurement '{measurement}': {successful} succeeded, {failed} failed."
+            )
 
         if not total_lines:
             return {}
@@ -201,8 +210,11 @@ class InfluxWriterLP:
             if len(self._buffer) >= self.batch_size:
                 self._flush_buffer()
 
-        logger.info(f"✅ Buffered {len(total_lines)} records across {len(results)} measurements")
+        logger.info(
+            f"✅ Buffered {len(total_lines)} total records across {len(results)} measurements."
+        )
         return results
+    
     def _escape_key(self, s: str) -> str:
         return str(s).replace(" ", "\\ ").replace(",", "\\,").replace("=", "\\=")
 
