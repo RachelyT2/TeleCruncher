@@ -1,5 +1,5 @@
 {
-  "schema_name": "gpu_telemetry_flat_v1",
+  "schema_name": "gpu_telemetry_v1",
   "endianness": "little",
   "total_bits": 384,
   "validation": {

@@ -12,7 +12,11 @@ TABLE_LEVELS = {
 
 CLASSES_MAP = {
     "telemetry": "TelemetryAggregation",
+<<<<<<< HEAD
     "gpu_cache_telemetry": "CacheTelemetryAggregation",
+=======
+    "gpu_cache_telemetry": "CacheQueriesAggregation", 
+>>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b
     "gpu_compute_efficiency": "ComputeEfficiencyAggregation",
     "gpu_edc_telemetry": "EdcTelemetryAggregation",
     "gpu_mig_telemetry": "MigQueriesAggregation",

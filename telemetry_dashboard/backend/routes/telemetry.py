@@ -125,13 +125,20 @@ def unwrap_streaming_result(result):
 def get_table_options(table_name: str):
     """
     Get available filter options for a specific table.
+<<<<<<< HEAD
     Currently supports MIG table, can be extended for others.
+=======
+>>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b
     
     Args:
         table_name: Base table name (e.g., "gpu_mig_telemetry")
     
     Returns:
+<<<<<<< HEAD
         dict: Available options for filtering (metrics, gpus, profiles, etc.)
+=======
+        dict: Available options for filtering (metrics, gpus, profiles, scopes, etc.)
+>>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b
     """
     if table_name not in TABLE_LEVELS:
         raise HTTPException(status_code=400, detail=f"Invalid table name: {table_name}")
@@ -141,7 +148,11 @@ def get_table_options(table_name: str):
         raise HTTPException(status_code=400, detail=f"No class mapped for table: {table_name}")
     
     try:
+<<<<<<< HEAD
         # For MIG table, we have specific methods
+=======
+        # For MIG table
+>>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b
         if class_name == "MigQueriesAggregation":
             from telemetry_dashboard.backend.aggregations.mig_queries_aggregation import MigQueriesAggregation
             agg_instance = MigQueriesAggregation()
@@ -156,13 +167,37 @@ def get_table_options(table_name: str):
                 "profiles": profiles
             }
         
+<<<<<<< HEAD
         # For other tables, return empty options for now
         # TODO: Implement similar get_available_* methods for other table types
+=======
+        # For Cache table
+        elif class_name == "CacheQueriesAggregation":
+            from telemetry_dashboard.backend.aggregations.cache_queries_aggregation import CacheQueriesAggregation
+            agg_instance = CacheQueriesAggregation()
+            
+            metrics = agg_instance.get_available_metrics()
+            gpus = agg_instance.get_available_gpus()
+            scopes = agg_instance.get_available_scopes()
+            
+            return {
+                "metrics": metrics,
+                "gpus": gpus,
+                "scopes": scopes  # ← שימי לב - scopes ולא profiles!
+            }
+        
+        # For other tables, return empty options for now
+>>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b
         else:
             return {
                 "metrics": [],
                 "gpus": [],
+<<<<<<< HEAD
                 "profiles": []
+=======
+                "profiles": [],
+                "scopes": []
+>>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b
             }
             
     except Exception as e:

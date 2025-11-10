@@ -22,13 +22,7 @@ def get_available_tables():
 
 def get_available_options(table_name: str):
     """
-    Get available filter options for a table (metrics, gpus, profiles, etc.)
-    
-    Args:
-        table_name: Base table name (e.g., "gpu_mig_telemetry")
-    
-    Returns:
-        dict: {"metrics": [...], "gpus": [...], "profiles": [...]}
+    Get available filter options for a table (metrics, gpus, scopes, etc.)
     """
     try:
         r = requests.get(f"{API_BASE}/telemetry/options/{table_name}", timeout=10)
@@ -38,36 +32,21 @@ def get_available_options(table_name: str):
         print(f"[GET_OPTIONS] ✅ Fetched options for {table_name}:")
         print(f"  - Metrics: {len(data.get('metrics', []))}")
         print(f"  - GPUs: {len(data.get('gpus', []))}")
-        print(f"  - Profiles: {len(data.get('profiles', []))}")
+        
+        # Support both 'profiles' (MIG) and 'scopes' (Cache)
+        if 'scopes' in data:
+            print(f"  - Scopes: {len(data.get('scopes', []))}")
+        if 'profiles' in data:
+            print(f"  - Profiles: {len(data.get('profiles', []))}")
         
         return data
         
-    except requests.exceptions.HTTPError as e:
-        print(f"[GET_OPTIONS] ❌ HTTP error for {table_name}: {e}")
-        return {"metrics": [], "gpus": [], "profiles": []}
-    except requests.exceptions.Timeout:
-        print(f"[GET_OPTIONS] ⏱️ Request timeout for {table_name}")
-        return {"metrics": [], "gpus": [], "profiles": []}
     except Exception as e:
-        print(f"[GET_OPTIONS] ⚠️ Failed to fetch options for {table_name}: {e}")
-        return {"metrics": [], "gpus": [], "profiles": []}
+        print(f"[GET_OPTIONS] ⚠️ Failed: {e}")
+        return {"metrics": [], "gpus": [], "scopes": [], "profiles": []}
 
 
 def load_data(func_name: str, table_name: str, selected: dict, start_iso: str, end_iso: str):
-    """
-    Call backend /api/telemetry with function name and parameters.
-    Returns (df, used_table).
-    
-    Args:
-        func_name: Name of aggregation function to call
-        table_name: Base table name (e.g., "gpu_mig_telemetry")
-        selected: Dict of filter parameters (varies by function)
-        start_iso: ISO timestamp string
-        end_iso: ISO timestamp string
-    
-    Returns:
-        tuple: (pandas.DataFrame, actual_table_used)
-    """
     
     payload = {
         "func_name": func_name,

@@ -23,6 +23,19 @@ except ImportError as e:
 
 # Load available tables
 try:
+    from dashboards import gpu_mig_telemetry
+    print("✅ Imported gpu_mig_telemetry module")
+except ImportError as e:
+    print(f"⚠️ Could not import gpu_mig_telemetry: {e}")
+
+try:
+    from dashboards import gpu_cache_telemetry
+    print("✅ Imported gpu_cache_telemetry module")
+except ImportError as e:
+    print(f"⚠️ Could not import gpu_cache_telemetry: {e}")
+
+# Load available tables
+try:
     tables_meta = get_available_tables()
     TABLES = {t['name']: t for t in tables_meta}
     print(f"✅ Loaded {len(TABLES)} tables: {list(TABLES.keys())}")

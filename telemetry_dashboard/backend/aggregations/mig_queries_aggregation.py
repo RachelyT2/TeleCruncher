@@ -85,32 +85,28 @@ class MigQueriesAggregation(MigAggregations):
     # @measure_performance_streaming  # REMOVED
     # @auto_streaming_wrapper  # REMOVED
     def compute_tab2_efficiency(self, table, start_time, end_time, selected: dict, time_bucket = '1s'):
-        """
-        Equivalent to:
-        - Filter by GPU(s)
-        - Pivot by metric_id
-        - Compute mean for GPU_UTILIZATION and POWER_USAGE
-        - Calculate efficiency = GPU_UTILIZATION / POWER_USAGE
-        """
         gpu_filter = (
             f"{get_columns(table,'gpu_index')} IN ({','.join(map(str, selected['selected_gpu']))})"
             if isinstance(selected['selected_gpu'], (list, tuple, set))
             else f"{get_columns(table,'gpu_index')} = {int(selected['selected_gpu'])}"
         )
+
+        vb = get_columns(table, 'value_bits')
+
         query = f"""
         SELECT
             {get_columns(table,'gpu_i_profile')} AS gpu_i_profile,
             {get_columns(table,'gpu_i_id')} AS gpu_i_id,
-            AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS GPU_UTILIZATION,
-            AVG(CASE WHEN {get_columns(table,'metric_id')} = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) AS POWER_USAGE,
-            AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) /
-            NULLIF(AVG(CASE WHEN {get_columns(table,'metric_id')} = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END), 0) AS efficiency
+            AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST({vb} AS FLOAT) END) AS GPU_UTILIZATION,
+            AVG(CASE WHEN {get_columns(table,'metric_id')} = 'POWER_USAGE' THEN CAST({vb} AS FLOAT) END) AS POWER_USAGE,
+            AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST({vb} AS FLOAT) END) /
+            NULLIF(AVG(CASE WHEN {get_columns(table,'metric_id')} = 'POWER_USAGE' THEN CAST({vb} AS FLOAT) END), 0) AS efficiency
         FROM {table}
         WHERE {gpu_filter}
-          AND {get_columns(table,'metric_id')} IN ('GPU_UTILIZATION', 'POWER_USAGE')
+        AND {get_columns(table,'metric_id')} IN ('GPU_UTILIZATION', 'POWER_USAGE')
         GROUP BY {get_columns(table,'gpu_i_profile')}, {get_columns(table,'gpu_i_id')}
-        HAVING AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
-           AND AVG(CASE WHEN {get_columns(table,'metric_id')} = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
+        HAVING AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST({vb} AS FLOAT) END) IS NOT NULL
+        AND AVG(CASE WHEN {get_columns(table,'metric_id')} = 'POWER_USAGE' THEN CAST({vb} AS FLOAT) END) IS NOT NULL
         """
         return self.reader.query(query)
 
@@ -137,8 +133,8 @@ class MigQueriesAggregation(MigAggregations):
                 date_bin('{time_bucket}', {get_columns(table,'time')}) AS time_bucket,
                 {get_columns(table,'gpu_i_profile')} AS gpu_i_profile,
                 {get_columns(table,'gpu_i_id')} AS gpu_i_id,
-                AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS GPU_UTILIZATION,
-                AVG(CASE WHEN {get_columns(table,'metric_id')} = 'TEMPERATURE' THEN CAST(value_bits AS FLOAT) END) AS TEMPERATURE
+                AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST( {get_columns(table, 'value_bits')} AS FLOAT) END) AS GPU_UTILIZATION,
+                AVG(CASE WHEN {get_columns(table,'metric_id')} = 'TEMPERATURE' THEN CAST( {get_columns(table, 'value_bits')} AS FLOAT) END) AS TEMPERATURE
             FROM {table}
             WHERE {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}
             AND {get_columns(table,'metric_id')} IN ('GPU_UTILIZATION', 'TEMPERATURE')
@@ -173,8 +169,8 @@ class MigQueriesAggregation(MigAggregations):
                 date_bin('{time_bucket}', {get_columns(table, 'time')}) AS time_bucket,
                 {get_columns(table, 'gpu_i_profile')} AS gpu_i_profile,
                 {get_columns(table, 'gpu_i_id')} AS gpu_i_id,
-                AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'MEMORY_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS MEMORY_UTILIZATION,
-                AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) AS POWER_USAGE
+                AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'MEMORY_UTILIZATION' THEN CAST( {get_columns(table, 'value_bits')} AS FLOAT) END) AS MEMORY_UTILIZATION,
+                AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'POWER_USAGE' THEN CAST( {get_columns(table, 'value_bits')} AS FLOAT) END) AS POWER_USAGE
             FROM {table}
             WHERE {get_columns(table, 'gpu_index')} = {int(selected['gpu_index'])}
             AND {get_columns(table, 'metric_id')} IN ('MEMORY_UTILIZATION', 'POWER_USAGE')
@@ -201,7 +197,7 @@ class MigQueriesAggregation(MigAggregations):
         SELECT
             {get_columns(table, 'gpu_index')} AS gpu_index,
             {get_columns(table, 'gpu_i_profile')} AS gpu_i_profile,
-            AVG(CAST(value_bits AS FLOAT)) AS value_numeric
+            AVG(CAST( {get_columns(table, 'value_bits')} AS FLOAT)) AS value_numeric
         FROM {table}
         WHERE {get_columns(table, 'metric_id')} = '{selected['metric']}'
         GROUP BY gpu_index, gpu_i_profile
@@ -223,10 +219,10 @@ class MigQueriesAggregation(MigAggregations):
         query = f"""
         SELECT
             {get_columns(table, 'gpu_i_profile')} AS gpu_i_profile,
-            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS GPU_UTILIZATION,
-            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS POWER_USAGE,
-            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'TEMPERATURE' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS TEMPERATURE,
-            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'MEMORY_UTILIZATION' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS MEMORY_UTILIZATION
+            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'GPU_UTILIZATION' THEN CAST( {get_columns(table, 'value_bits')} AS FLOAT) ELSE 0 END) AS GPU_UTILIZATION,
+            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'POWER_USAGE' THEN CAST( {get_columns(table, 'value_bits')} AS FLOAT) ELSE 0 END) AS POWER_USAGE,
+            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'TEMPERATURE' THEN CAST( {get_columns(table, 'value_bits')} AS FLOAT) ELSE 0 END) AS TEMPERATURE,
+            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'MEMORY_UTILIZATION' THEN CAST( {get_columns(table, 'value_bits')} AS FLOAT) ELSE 0 END) AS MEMORY_UTILIZATION
         FROM {table}
         WHERE {get_columns(table, 'gpu_index')} = {int(selected['selected_gpu'])}
         GROUP BY gpu_i_profile
@@ -251,7 +247,7 @@ class MigQueriesAggregation(MigAggregations):
             {get_columns(table, 'gpu_index')} AS gpu_index,
             {get_columns(table, 'gpu_i_profile')} AS gpu_i_profile,
             {get_columns(table, 'gpu_i_id')} AS gpu_i_id,
-            CAST(value_bits AS FLOAT) AS value_numeric,
+            CAST( {get_columns(table, 'value_bits')} AS FLOAT) AS value_numeric,
             {get_columns(table, 'metric_id')} AS metric_id,
             {get_columns(table, 'time')} AS time,
             gpu_i_profile || '_id_' || gpu_i_id AS instance_key
