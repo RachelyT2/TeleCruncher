@@ -1,9 +1,10 @@
 import os
 import sys
 import pandas as pd
-from src.aggregations.research.mig_aggregations import MigAggregations
-from src.utils.decorators import measure_performance_streaming, auto_streaming_wrapper
+from telemetry_dashboard.backend.aggregations.research.mig_aggregations import MigAggregations
+# from src.utils.decorators import measure_performance_streaming, auto_streaming_wrapper  # COMMENTED OUT
 from telemetry_dashboard.backend.core.db_connector import InfluxDBConnector as InfluxReader
+from telemetry_dashboard.backend.config import get_columns
 
 
 class MigQueriesAggregation(MigAggregations):
@@ -55,9 +56,9 @@ class MigQueriesAggregation(MigAggregations):
 
 
     # 1. Tab1: Time-Bucketed Aggregation
-    @measure_performance_streaming
-    @auto_streaming_wrapper
-    def compute_tab1_agg(self, metric, gpu, profile=None, time_bucket='5s'):
+    # @measure_performance_streaming  # REMOVED
+    # @auto_streaming_wrapper  # REMOVED
+    def compute_tab1_agg(self, table, start_time, end_time, selected: dict, time_bucket = '1s'):
         """
         Equivalent to:
         - Filter by metric and GPU
@@ -65,25 +66,25 @@ class MigQueriesAggregation(MigAggregations):
         - Group by time bucket and instance_key
         - Compute mean of value_numeric
         """
-        profile_filter = f"AND gpu_i_profile = '{profile}'" if profile else ""
+        profile_filter = f"AND gpu_i_profile = '{selected['profile']}'" if 'profile' in selected else ""
         query = f"""
         SELECT
-            date_bin('{time_bucket}', time) AS time,
-            gpu_i_profile || '_id_' || gpu_i_id AS instance_key,
-            AVG(CAST(value_bits AS FLOAT)) AS value_numeric
-        FROM gpu_mig_telemetry_v1
-        WHERE metric_id = '{metric}'
-          AND gpu_index = {int(gpu)}
+            date_bin('{time_bucket}', {get_columns(table,'time')}) AS time,
+            {get_columns(table,'gpu_i_profile')} || '_id_' || {get_columns(table,'gpu_i_id')} AS instance_key,
+            AVG(CAST({get_columns(table,'value_bits')} AS FLOAT)) AS value_numeric
+        FROM {table}
+        WHERE {get_columns(table,'metric_id')} = '{selected['metric']}'
+          AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}
           {profile_filter}
-        GROUP BY time, gpu_i_profile, gpu_i_id
+        GROUP BY time, {get_columns(table,'gpu_i_profile')}, {get_columns(table,'gpu_i_id')}
         ORDER BY time ASC
         """
         return self.reader.query(query)
 
     # 2. Tab2: Efficiency (GPU Util / Power)
-    @measure_performance_streaming
-    @auto_streaming_wrapper
-    def compute_tab2_efficiency(self, selected_gpu):
+    # @measure_performance_streaming  # REMOVED
+    # @auto_streaming_wrapper  # REMOVED
+    def compute_tab2_efficiency(self, table, start_time, end_time, selected: dict, time_bucket = '1s'):
         """
         Equivalent to:
         - Filter by GPU(s)
@@ -92,31 +93,31 @@ class MigQueriesAggregation(MigAggregations):
         - Calculate efficiency = GPU_UTILIZATION / POWER_USAGE
         """
         gpu_filter = (
-            f"gpu_index IN ({','.join(map(str, selected_gpu))})"
-            if isinstance(selected_gpu, (list, tuple, set))
-            else f"gpu_index = {int(selected_gpu)}"
+            f"{get_columns(table,'gpu_index')} IN ({','.join(map(str, selected['selected_gpu']))})"
+            if isinstance(selected['selected_gpu'], (list, tuple, set))
+            else f"{get_columns(table,'gpu_index')} = {int(selected['selected_gpu'])}"
         )
         query = f"""
         SELECT
-            gpu_i_profile,
-            gpu_i_id,
-            AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS GPU_UTILIZATION,
-            AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) AS POWER_USAGE,
-            AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) /
-            NULLIF(AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END), 0) AS efficiency
-        FROM gpu_mig_telemetry_v1
+            {get_columns(table,'gpu_i_profile')} AS gpu_i_profile,
+            {get_columns(table,'gpu_i_id')} AS gpu_i_id,
+            AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS GPU_UTILIZATION,
+            AVG(CASE WHEN {get_columns(table,'metric_id')} = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) AS POWER_USAGE,
+            AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) /
+            NULLIF(AVG(CASE WHEN {get_columns(table,'metric_id')} = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END), 0) AS efficiency
+        FROM {table}
         WHERE {gpu_filter}
-          AND metric_id IN ('GPU_UTILIZATION', 'POWER_USAGE')
-        GROUP BY gpu_i_profile, gpu_i_id
-        HAVING AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
-           AND AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
+          AND {get_columns(table,'metric_id')} IN ('GPU_UTILIZATION', 'POWER_USAGE')
+        GROUP BY {get_columns(table,'gpu_i_profile')}, {get_columns(table,'gpu_i_id')}
+        HAVING AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
+           AND AVG(CASE WHEN {get_columns(table,'metric_id')} = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) IS NOT NULL
         """
         return self.reader.query(query)
 
     # 3. Tab3: Wide format (GPU_UTIL + TEMPERATURE)
-    @measure_performance_streaming
-    @auto_streaming_wrapper
-    def compute_tab3_wide(self, gpu_index, time_bucket='1s'):
+    # @measure_performance_streaming  # REMOVED
+    # @auto_streaming_wrapper  # REMOVED
+    def compute_tab3_wide(self, table, start_time, end_time, selected: dict, time_bucket = '1s'):
         """
         Equivalent to:
         - Filter by GPU
@@ -133,14 +134,14 @@ class MigQueriesAggregation(MigAggregations):
             TEMPERATURE
         FROM (
             SELECT
-                date_bin('{time_bucket}', time) AS time_bucket,
-                gpu_i_profile,
-                gpu_i_id,
-                AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS GPU_UTILIZATION,
-                AVG(CASE WHEN metric_id = 'TEMPERATURE' THEN CAST(value_bits AS FLOAT) END) AS TEMPERATURE
-            FROM gpu_mig_telemetry_v1
-            WHERE gpu_index = {int(gpu_index)}
-            AND metric_id IN ('GPU_UTILIZATION', 'TEMPERATURE')
+                date_bin('{time_bucket}', {get_columns(table,'time')}) AS time_bucket,
+                {get_columns(table,'gpu_i_profile')} AS gpu_i_profile,
+                {get_columns(table,'gpu_i_id')} AS gpu_i_id,
+                AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS GPU_UTILIZATION,
+                AVG(CASE WHEN {get_columns(table,'metric_id')} = 'TEMPERATURE' THEN CAST(value_bits AS FLOAT) END) AS TEMPERATURE
+            FROM {table}
+            WHERE {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}
+            AND {get_columns(table,'metric_id')} IN ('GPU_UTILIZATION', 'TEMPERATURE')
             GROUP BY time_bucket, gpu_i_profile, gpu_i_id
         ) AS sub
         WHERE GPU_UTILIZATION IS NOT NULL
@@ -150,9 +151,9 @@ class MigQueriesAggregation(MigAggregations):
         return self.reader.query(query)
 
     # 4. Tab5: Wide format (MEMORY_UTIL + POWER_USAGE)
-    @measure_performance_streaming
-    @auto_streaming_wrapper
-    def compute_tab4_wide(self, gpu_index, time_bucket='1s'):
+    # @measure_performance_streaming  # REMOVED
+    # @auto_streaming_wrapper  # REMOVED
+    def compute_tab4_wide(self, table, start_time, end_time, selected: dict, time_bucket = '1s'):
         """
         Compute wide format for memory and power metrics directly in the query:
         - Filter by GPU
@@ -169,14 +170,14 @@ class MigQueriesAggregation(MigAggregations):
             POWER_USAGE
         FROM (
             SELECT
-                date_bin('{time_bucket}', time) AS time_bucket,
-                gpu_i_profile,
-                gpu_i_id,
-                AVG(CASE WHEN metric_id = 'MEMORY_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS MEMORY_UTILIZATION,
-                AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) AS POWER_USAGE
-            FROM gpu_mig_telemetry_v1
-            WHERE gpu_index = {int(gpu_index)}
-            AND metric_id IN ('MEMORY_UTILIZATION', 'POWER_USAGE')
+                date_bin('{time_bucket}', {get_columns(table, 'time')}) AS time_bucket,
+                {get_columns(table, 'gpu_i_profile')} AS gpu_i_profile,
+                {get_columns(table, 'gpu_i_id')} AS gpu_i_id,
+                AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'MEMORY_UTILIZATION' THEN CAST(value_bits AS FLOAT) END) AS MEMORY_UTILIZATION,
+                AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) END) AS POWER_USAGE
+            FROM {table}
+            WHERE {get_columns(table, 'gpu_index')} = {int(selected['gpu_index'])}
+            AND {get_columns(table, 'metric_id')} IN ('MEMORY_UTILIZATION', 'POWER_USAGE')
             GROUP BY time_bucket, gpu_i_profile, gpu_i_id
         ) AS sub
         WHERE MEMORY_UTILIZATION IS NOT NULL
@@ -187,9 +188,9 @@ class MigQueriesAggregation(MigAggregations):
         return self.reader.query(query)
 
     # 5. Tab6: Heatmap
-    @measure_performance_streaming
-    @auto_streaming_wrapper
-    def compute_tab5_heatmap(self, metric):
+    # @measure_performance_streaming  # REMOVED
+    # @auto_streaming_wrapper  # REMOVED
+    def compute_tab5_heatmap(self, table,  start_time, end_time, selected: dict, time_bucket = '1s'):
         """
         Equivalent to:
         - Filter by metric
@@ -198,20 +199,20 @@ class MigQueriesAggregation(MigAggregations):
         """
         query = f"""
         SELECT
-            gpu_index,
-            gpu_i_profile,
+            {get_columns(table, 'gpu_index')} AS gpu_index,
+            {get_columns(table, 'gpu_i_profile')} AS gpu_i_profile,
             AVG(CAST(value_bits AS FLOAT)) AS value_numeric
-        FROM gpu_mig_telemetry_v1
-        WHERE metric_id = '{metric}'
+        FROM {table}
+        WHERE {get_columns(table, 'metric_id')} = '{selected['metric']}'
         GROUP BY gpu_index, gpu_i_profile
         ORDER BY gpu_index, gpu_i_profile
         """
         return self.reader.query(query)
 
     # 6. Tab7: Radar chart
-    @measure_performance_streaming
-    @auto_streaming_wrapper
-    def compute_tab6_radar(self, selected_gpu):
+    # @measure_performance_streaming  # REMOVED
+    # @auto_streaming_wrapper  # REMOVED
+    def compute_tab6_radar(self, table,  start_time, end_time, selected: dict, time_bucket = '1s'):
         """
         Equivalent to:
         - Filter by GPU
@@ -221,13 +222,13 @@ class MigQueriesAggregation(MigAggregations):
         """
         query = f"""
         SELECT
-            gpu_i_profile,
-            AVG(CASE WHEN metric_id = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS GPU_UTILIZATION,
-            AVG(CASE WHEN metric_id = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS POWER_USAGE,
-            AVG(CASE WHEN metric_id = 'TEMPERATURE' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS TEMPERATURE,
-            AVG(CASE WHEN metric_id = 'MEMORY_UTILIZATION' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS MEMORY_UTILIZATION
-        FROM gpu_mig_telemetry_v1
-        WHERE gpu_index = {int(selected_gpu)}
+            {get_columns(table, 'gpu_i_profile')} AS gpu_i_profile,
+            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'GPU_UTILIZATION' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS GPU_UTILIZATION,
+            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'POWER_USAGE' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS POWER_USAGE,
+            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'TEMPERATURE' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS TEMPERATURE,
+            AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'MEMORY_UTILIZATION' THEN CAST(value_bits AS FLOAT) ELSE 0 END) AS MEMORY_UTILIZATION
+        FROM {table}
+        WHERE {get_columns(table, 'gpu_index')} = {int(selected['selected_gpu'])}
         GROUP BY gpu_i_profile
         """
         df = self.reader.query(query)
@@ -237,9 +238,9 @@ class MigQueriesAggregation(MigAggregations):
         return df
 
     # 7. Tab8: Box plot raw data
-    @measure_performance_streaming
-    @auto_streaming_wrapper
-    def compute_tab7_box(self, metric, gpu):
+    # @measure_performance_streaming  # REMOVED
+    # @auto_streaming_wrapper  # REMOVED
+    def compute_tab7_box(self, table,  start_time, end_time, selected: dict, time_bucket = '1s'):
         """
         Equivalent to:
         - Filter by metric and GPU
@@ -247,16 +248,16 @@ class MigQueriesAggregation(MigAggregations):
         """
         query = f"""
         SELECT
-            gpu_index,
-            gpu_i_profile,
-            gpu_i_id,
+            {get_columns(table, 'gpu_index')} AS gpu_index,
+            {get_columns(table, 'gpu_i_profile')} AS gpu_i_profile,
+            {get_columns(table, 'gpu_i_id')} AS gpu_i_id,
             CAST(value_bits AS FLOAT) AS value_numeric,
-            metric_id,
-            time,
+            {get_columns(table, 'metric_id')} AS metric_id,
+            {get_columns(table, 'time')} AS time,
             gpu_i_profile || '_id_' || gpu_i_id AS instance_key
-        FROM gpu_mig_telemetry_v1
-        WHERE metric_id = '{metric}'
-          AND gpu_index = {int(gpu)}
+        FROM {table}
+        WHERE {get_columns(table, 'metric_id')} = '{selected['metric']}'
+          AND {get_columns(table, 'gpu_index')} = {int(selected['gpu'])}
         ORDER BY time ASC
         """
         return self.reader.query(query)

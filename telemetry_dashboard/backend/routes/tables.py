@@ -10,6 +10,14 @@ TABLE_LEVELS = {
     "gpu_mig_telemetry": {"raw": "gpu_mig_telemetry_v1", "agg": "gpu_mig_telemetry_agg"},
 }
 
+CLASSES_MAP = {
+    "telemetry": "TelemetryAggregation",
+    "gpu_cache_telemetry": "CacheTelemetryAggregation",
+    "gpu_compute_efficiency": "ComputeEfficiencyAggregation",
+    "gpu_edc_telemetry": "EdcTelemetryAggregation",
+    "gpu_mig_telemetry": "MigQueriesAggregation",
+}
+
 @router.get("/")
 def get_available_tables():
     return [

@@ -10,41 +10,13 @@ from dash.exceptions import PreventUpdate
 import os, sys
 import plotly.colors as pc
 
-BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".." , ".."))
 sys.path.append(BASE_DIR)
-from src.io.influx_reader import InfluxReader
-# from src.visualization.aggregations.simple_aggregation import *
-from src.aggregations.mig_queries_aggregation import MigQueriesAggregation
+
+from telemetry_dashboard.backend.aggregations.mig_queries_aggregation import MigQueriesAggregation
 
 aggregations = MigQueriesAggregation()
 
-# --- Read data ---
-# reader = InfluxReader()
-# query = """
-# SELECT *
-# FROM gpu_mig_telemetry_v1
-# ORDER BY time ASC
-# """
-# df = reader.query(query)
-
-# if 'time' not in df.columns:
-#     raise RuntimeError("No 'time' column returned from InfluxReader")
-# df['time'] = pd.to_datetime(df['time'], unit='ns', errors='coerce')
-
-# def convert_value_bits(val):
-#     if pd.isna(val): return None
-#     if val is True or str(val).lower() == 'true': return 1.0
-#     if val is False or str(val).lower() == 'false': return 0.0
-#     try:
-#         if isinstance(val, (bytes, bytearray)):
-#             return float(int.from_bytes(val, byteorder='little', signed=False))
-#     except: pass
-#     try:
-#         s = str(val)
-#         if s.startswith(('0x','0X')): return float(int(s,16))
-#     except: pass
-#     try: return float(val)
-#     except: return None
 
 def unwrap_streaming_result(result):
     """Unwrap tuple (stats, dataframe) returned by streaming decorators."""
@@ -53,11 +25,6 @@ def unwrap_streaming_result(result):
         return result[0]
     return result
 
-# df['value_numeric'] = df['value_bits'].apply(convert_value_bits)
-# df['gpu_index'] = pd.to_numeric(df.get('gpu_index'), errors='coerce')
-# df['gpu_i_profile'] = df.get('gpu_i_profile').astype(str)
-# df['gpu_i_id'] = df.get('gpu_i_id').astype(str)
-# df['instance_key'] = df['gpu_i_profile'] + "_id_" + df['gpu_i_id']
 
 available_metrics = aggregations.get_available_metrics()
 available_gpus = aggregations.get_available_gpus()
@@ -68,37 +35,37 @@ available_profiles = aggregations.get_available_profiles()
 
 # --- Pass TIME_BUCKET to compute functions ---
 def compute_tab1_agg_global(metric, gpu, profile=None):
-    agg = aggregations.compute_tab1_agg(metric, gpu, profile)
+    agg = aggregations.compute_tab1_agg('gpu_mig_telemetry_v1', metric, gpu, profile)
     agg = unwrap_streaming_result(agg)
     return agg
 
 def compute_tab2_efficiency_global(selected_gpu):
-    agg = aggregations.compute_tab2_efficiency(selected_gpu)
+    agg = aggregations.compute_tab2_efficiency('gpu_mig_telemetry_v1', selected_gpu)
     agg = unwrap_streaming_result(agg)
     return agg
 
 def compute_tab3_wide_global(selected_gpu):
-    agg = aggregations.compute_tab3_wide(selected_gpu, time_bucket=TIME_BUCKET)
+    agg = aggregations.compute_tab3_wide('gpu_mig_telemetry_v1', selected_gpu, time_bucket=TIME_BUCKET)
     agg = unwrap_streaming_result(agg)
     return agg
 
 def compute_tab5_wide_global(gpu_index):
-    agg = aggregations.compute_tab5_wide(gpu_index, time_bucket=TIME_BUCKET)
+    agg = aggregations.compute_tab5_wide('gpu_mig_telemetry_v1', gpu_index, time_bucket=TIME_BUCKET)
     agg = unwrap_streaming_result(agg)
     return agg
 
 def compute_tab6_heatmap_global(metric):
-    agg = aggregations.compute_tab6_heatmap(metric)
+    agg = aggregations.compute_tab6_heatmap('gpu_mig_telemetry_v1', metric)
     agg = unwrap_streaming_result(agg)
     return agg
 
 def compute_tab7_radar_global(selected_gpu):
-    agg = aggregations.compute_tab7_radar(selected_gpu)
+    agg = aggregations.compute_tab7_radar('gpu_mig_telemetry_v1', selected_gpu)
     agg = unwrap_streaming_result(agg)
     return agg
 
 def compute_tab8_box_global(selected_metric, selected_gpu):
-    agg = aggregations.compute_tab8_box(selected_metric, selected_gpu)
+    agg = aggregations.compute_tab8_box('gpu_mig_telemetry_v1', selected_metric, selected_gpu)
     agg = unwrap_streaming_result(agg)
     return agg
 
@@ -290,7 +257,8 @@ def update_tab1_graph(metric, gpu, profile):
         return html.Div("no data found for the selected combination.")
 
     fig = px.line(agg, x='time', y='value_numeric', color='instance_key',
-                  title=f"{metric} over time — GPU {gpu} {'| profile='+profile if profile else ''}")
+                  title=f"{metric} over time — GPU {gpu} {'| profile='+profile if profile else ''}",
+                  template='plotly')
     fig.update_layout(hovermode='x unified')
     return dcc.Graph(figure=fig)
 

@@ -9,7 +9,7 @@
   "gpu_index": {
     "type": "uint8",
     "min": 0,
-    "max": 5,
+    "max": 15,
     "desc": "GPU index in host (0..N-1)"
   },
 

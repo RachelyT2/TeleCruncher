@@ -37,8 +37,6 @@ def render(df, ctx=None):
         if col and col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce")
 
-    print("=== DEBUG: l1/l2 hits & misses ===")
-    print(df[[column_map.get("l1_hits"), column_map.get("l1_misses"), column_map.get("l2_hits"), column_map.get("l2_misses")]].head())
 
     # --- Derived metrics ---
     l1_hits_col = column_map.get("l1_hits")

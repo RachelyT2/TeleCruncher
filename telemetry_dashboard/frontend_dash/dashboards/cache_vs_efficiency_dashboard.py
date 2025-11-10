@@ -7,7 +7,7 @@ from plotly.subplots import make_subplots
 import os
 import sys
 
-BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 sys.path.append(BASE_DIR)
 
 from telemetry_dashboard.backend.aggregations.cache_efficiency_queries import CacheEfficiencyQueries

@@ -3,7 +3,7 @@ import asyncio
 from functools import wraps
 import logging
 import psutil
-from tdigest import TDigest
+# from tdigest import TDigest
 import os
 from src.io.sqlite_logging_handler import SQLiteLoggingHandler
 
