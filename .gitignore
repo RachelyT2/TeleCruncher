@@ -12,3 +12,6 @@ venv/
 logs.db
 plugins/*
 .vscode/
+
+
+fake_data_generator/custom_input_csv/
