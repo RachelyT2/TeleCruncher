@@ -21,7 +21,7 @@ def render(ctx):
     Note: This module doesn't use pre-loaded data.
     Each tab loads its own data via backend aggregations.
     """
-    table_name = ctx.get("table", "gpu_mig_telemetry_v1")
+    table_name = ctx.get("table", ["gpu_mig_telemetry_v1"])[0]
     
     # Fetch available options from backend
     try:
@@ -247,14 +247,23 @@ def update_tab1(n, metric, gpu, profile, table_name, s_date, s_time, e_date, e_t
         return html.Div("⚠️ No data found for the selected combination.")
     
     # Convert column names to lowercase for consistency
+        # Convert column names to lowercase for consistency
     df.columns = df.columns.str.lower()
+    
     
     fig = px.line(
         df, x='time', y='value_numeric', color='instance_key',
         title=f"{metric} over Time — GPU {gpu}" + (f" | Profile: {profile}" if profile else ""),
-        template='plotly_dark'
+        template='plotly_dark',
+        markers=True  # Add markers to see data points
     )
-    fig.update_layout(hovermode='x unified', height=600)
+    fig.update_layout(
+        hovermode='x unified', 
+        height=600,
+        xaxis_title="Time",
+        yaxis_title=metric
+    )
+    fig.update_traces(line=dict(width=2), marker=dict(size=6))
     return dcc.Graph(figure=fig)
 
 

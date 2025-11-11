@@ -11,14 +11,3 @@ KNOWN_TAGS = {
     'gpu_edc_telemetry':["schema_id","device_id_ascii","gpu_index","error_category","error_severity","recovery_action"],
 }
 
-<<<<<<< HEAD
-GRAPH_COLUMNS = {
-    "gpu_cache_telemetry": ["l1_hits", "l1_misses", "l2_hits", "l2_misses"],
-    "telemetry": [],
-    "gpu_compute_efficiency": [],
-    "gpu_edc_telemetry": [],
-    "gpu_mig_telemetry": [],
-}
-
-=======
->>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b

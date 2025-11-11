@@ -13,7 +13,7 @@ import pandas as pd
 import numpy as np
 from typing import Any
 
-router = APIRouter(prefix="/api/telemetry", tags=["telemetry"], redirect_slashes=False)
+router = APIRouter(prefix="/api/telemetry", tags=["telemetry"])
 
 
 def safe_to_json(df: pd.DataFrame):
@@ -52,18 +52,18 @@ def to_pandas_safe(result: Any) -> pd.DataFrame:
         return pd.DataFrame()
 
 
-def choose_table_by_time(table_name: str, start_time: str, end_time: str) -> str:
+def choose_table_by_time(table_name: tuple[str], start_time: str, end_time: str) -> list[str]:
     """
     Choose between RAW and AGG table based on time range.
     If range > 5 minutes (300 seconds), use AGG table.
     Otherwise use RAW table.
     """
-    levels = TABLE_LEVELS.get(table_name)
+    levels = [TABLE_LEVELS.get(tbl_name) for tbl_name in table_name]
     if not levels:
         raise ValueError(f"Unknown table: {table_name}")
 
-    raw_table = levels["raw"]
-    agg_table = levels.get("agg", raw_table)
+    raw_table = [lvl["raw"] for lvl in levels]
+    agg_table = [lvl.get("agg", raw) for lvl, raw in zip(levels, raw_table)]
 
     # Parse datetime strings
     fmt = "%Y-%m-%dT%H:%M:%SZ"
@@ -121,24 +121,17 @@ def unwrap_streaming_result(result):
     return result
 
 
+# TODO: fix the implementation to be generic for all tables
 @router.get("/options/{table_name}")
 def get_table_options(table_name: str):
     """
     Get available filter options for a specific table.
-<<<<<<< HEAD
-    Currently supports MIG table, can be extended for others.
-=======
->>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b
     
     Args:
         table_name: Base table name (e.g., "gpu_mig_telemetry")
     
     Returns:
-<<<<<<< HEAD
-        dict: Available options for filtering (metrics, gpus, profiles, etc.)
-=======
         dict: Available options for filtering (metrics, gpus, profiles, scopes, etc.)
->>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b
     """
     if table_name not in TABLE_LEVELS:
         raise HTTPException(status_code=400, detail=f"Invalid table name: {table_name}")
@@ -148,11 +141,7 @@ def get_table_options(table_name: str):
         raise HTTPException(status_code=400, detail=f"No class mapped for table: {table_name}")
     
     try:
-<<<<<<< HEAD
-        # For MIG table, we have specific methods
-=======
         # For MIG table
->>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b
         if class_name == "MigQueriesAggregation":
             from telemetry_dashboard.backend.aggregations.mig_queries_aggregation import MigQueriesAggregation
             agg_instance = MigQueriesAggregation()
@@ -167,10 +156,6 @@ def get_table_options(table_name: str):
                 "profiles": profiles
             }
         
-<<<<<<< HEAD
-        # For other tables, return empty options for now
-        # TODO: Implement similar get_available_* methods for other table types
-=======
         # For Cache table
         elif class_name == "CacheQueriesAggregation":
             from telemetry_dashboard.backend.aggregations.cache_queries_aggregation import CacheQueriesAggregation
@@ -187,17 +172,12 @@ def get_table_options(table_name: str):
             }
         
         # For other tables, return empty options for now
->>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b
         else:
             return {
                 "metrics": [],
                 "gpus": [],
-<<<<<<< HEAD
-                "profiles": []
-=======
                 "profiles": [],
                 "scopes": []
->>>>>>> d12479d6a5ee7deab3deb0d69e7deb20ab0f711b
             }
             
     except Exception as e:
@@ -243,11 +223,7 @@ def get_telemetry(query: TelemetryQuery):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     
-    try:
-        # Call the aggregation function
-        print(f"🔄 Calling {class_name}.{query.func_name} on {chosen_table}")
-        print(f"   Parameters: {query.selected}")
-        
+    try:        
         # The dispatcher already returns a bound method, so just call it directly
         result = dispatcher_func(
             chosen_table,

@@ -1,8 +1,3 @@
-"""
-Data Loader Utility
-Communicates with backend API to fetch telemetry data
-"""
-
 import requests
 import pandas as pd
 

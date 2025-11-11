@@ -15,8 +15,8 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "
 sys.path.append(BASE_DIR)
 from telemetry_dashboard.backend.core.db_connector import InfluxDBConnector as InfluxReader
 from telemetry_dashboard.backend.aggregations.research.mig_aggregations import MigAggregations
-from telemetry_dashboard.frontend_dash.config import get_columns
 from src.utils.decorators import measure_performance_streaming, auto_streaming_wrapper
+from telemetry_dashboard.backend.config import get_columns
 
 
 # Global default time bucket (can be adjusted)
@@ -62,14 +62,18 @@ class CacheEfficiencyQueries(MigAggregations):
 
     @measure_performance_streaming
     @auto_streaming_wrapper
-    def compute_cache_timebucketed(self, gpu_index, 
-                                cache_table="gpu_cache_telemetry_v1",
-                                compute_table="gpu_compute_efficiency_v1",
+    def compute_cache_timebucketed(self, tables: list[str], 
+                                   start_time: str, 
+                                   end_time: str, 
+                                   selected: dict,
                                 time_bucket=TIME_BUCKET):
         """
         Fetch GPU cache & compute efficiency metrics directly from InfluxDB.
         Table names are dynamic and columns adapt based on COLUMN_MAP.
         """
+        cache_table = tables[0] if len(tables) > 0 else "gpu_cache_telemetry_v1"
+        compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
+
         c = get_columns(cache_table)
 
         query = f"""
@@ -102,12 +106,12 @@ class CacheEfficiencyQueries(MigAggregations):
         FROM (
             SELECT {c['time']}, {c['l1_hits']}, {c['l1_misses']}, {c['l2_hits']}, {c['l2_misses']}, {c['gpu_index']}
             FROM {cache_table}
-            WHERE {c['gpu_index']} = {int(gpu_index)}
+            WHERE {c['gpu_index']} = {int(selected['gpu_index'])}
         ) AS cache_sub
         LEFT JOIN (
             SELECT time, metric_id, value_float, gpu_index 
             FROM {compute_table}
-            WHERE gpu_index = {int(gpu_index)}
+            WHERE gpu_index = {int(selected['gpu_index'])}
         ) AS compute_sub
         ON cache_sub.{c['time']} = compute_sub.time AND cache_sub.{c['gpu_index']} = compute_sub.gpu_index
         GROUP BY time_bucket
@@ -119,14 +123,18 @@ class CacheEfficiencyQueries(MigAggregations):
 
     @measure_performance_streaming
     @auto_streaming_wrapper
-    def compute_cache_scatter(self, gpu_index, 
-                            cache_table="gpu_cache_telemetry_v1",
-                            compute_table="gpu_compute_efficiency_v1",
-                            time_bucket=TIME_BUCKET):
+    def compute_cache_scatter(self, tables: list[str], 
+                                   start_time: str, 
+                                   end_time: str, 
+                                   selected: dict,
+                                time_bucket=TIME_BUCKET):
         """
         Fetch scatter plot data directly from InfluxDB.
         Returns DataFrame with columns: time_bucket, l1_hit_ratio, WARP_EXECUTION_EFFICIENCY_PCT
         """
+        cache_table = tables[0] if len(tables) > 0 else "gpu_cache_telemetry_v1"
+        compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
+
         c = get_columns(cache_table)
 
         query = f"""
@@ -150,12 +158,12 @@ class CacheEfficiencyQueries(MigAggregations):
         FROM (
             SELECT {c['time']}, {c['l1_hits']}, {c['l1_misses']}, {c['gpu_index']}
             FROM {cache_table}
-            WHERE {c['gpu_index']} = {int(gpu_index)}
+            WHERE {c['gpu_index']} = {int(selected['gpu_index'])}
         ) AS cache_sub
         LEFT JOIN (
             SELECT time, metric_id, value_float, gpu_index
             FROM {compute_table}
-            WHERE gpu_index = {int(gpu_index)}
+            WHERE gpu_index = {int(selected['gpu_index'])}
             AND metric_id = 'WARP_EXECUTION_EFFICIENCY_PCT'
         ) AS compute_sub
         ON cache_sub.{c['time']} = compute_sub.time AND cache_sub.{c['gpu_index']} = compute_sub.gpu_index
@@ -169,16 +177,20 @@ class CacheEfficiencyQueries(MigAggregations):
 
     @measure_performance_streaming
     @auto_streaming_wrapper
-    def compute_anomalies(self, gpu_index, 
-                        cache_table="gpu_cache_telemetry_v1",
-                        compute_table="gpu_compute_efficiency_v1",
-                        time_bucket=TIME_BUCKET):
+    def compute_anomalies(self, tables: list[str], 
+                                   start_time: str, 
+                                   end_time: str, 
+                                   selected: dict,
+                                time_bucket=TIME_BUCKET):
         """
         Detect simple anomalies directly in InfluxDB:
         - L1 miss spikes > mean + 3*std
         - GPU utilization drop > 30% relative to mean
         Returns DataFrame with flags for different anomaly types.
         """
+        cache_table = tables[0] if len(tables) > 0 else "gpu_cache_telemetry_v1"
+        compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
+
         c = get_columns(cache_table)
 
         query = f"""
@@ -199,12 +211,12 @@ class CacheEfficiencyQueries(MigAggregations):
             FROM (
                 SELECT {c['time']}, {c['l1_hits']}, {c['l1_misses']}, {c['gpu_index']}
                 FROM {cache_table}
-                WHERE {c['gpu_index']} = {int(gpu_index)}
+                WHERE {c['gpu_index']} = {int(selected['gpu_index'])}
             ) AS cache_sub
             LEFT JOIN (
                 SELECT time, metric_id, value_float, gpu_index
                 FROM {compute_table}
-                WHERE gpu_index = {int(gpu_index)}
+                WHERE gpu_index = {int(selected['gpu_index'])}
                 AND metric_id = 'GPU_UTILIZATION_PCT'
             ) AS compute_sub
             ON cache_sub.{c['time']} = compute_sub.time AND cache_sub.{c['gpu_index']} = compute_sub.gpu_index

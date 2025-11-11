@@ -1,13 +1,11 @@
-"""
-Dispatcher for routing aggregation functions
-"""
-
 from telemetry_dashboard.backend.aggregations.mig_queries_aggregation import MigQueriesAggregation
 from telemetry_dashboard.backend.aggregations.cache_queries_aggregation import CacheQueriesAggregation
+from telemetry_dashboard.backend.aggregations.cache_efficiency_queries import CacheEfficiencyQueries
 
 # Create singleton instances
 _mig_aggregations = MigQueriesAggregation()
 _cache_aggregations = CacheQueriesAggregation()
+_cache_efficiency = CacheEfficiencyQueries()
 
 # Map of class names to instance methods
 GRAPH_DISPATCHER = {
@@ -27,7 +25,12 @@ GRAPH_DISPATCHER = {
         "compute_tab4_heatmap": _cache_aggregations.compute_tab4_heatmap,
         "compute_tab5_evictions": _cache_aggregations.compute_tab5_evictions,
         "compute_tab6_radar": _cache_aggregations.compute_tab6_radar,
-        "compute_tab7_distribution": _cache_aggregations.compute_tab7_distribution
+        "compute_tab7_distribution": _cache_aggregations.compute_tab7_distribution,
+    },
+    "CacheEfficiencyQueries": {
+        "compute_cache_timebucketed": _cache_efficiency.compute_cache_timebucketed,
+        "compute_cache_scatter": _cache_efficiency.compute_cache_scatter,
+        "compute_anomalies": _cache_efficiency.compute_anomalies,
     }
 }
 
