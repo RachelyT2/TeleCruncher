@@ -1,10 +1,10 @@
-import logging
 import os
 import sys
 import json
 import threading
 import re
 from time import sleep, time_ns
+from typing import Dict, List, Any, Optional
 from dotenv import load_dotenv
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -18,7 +18,7 @@ from src.telemetry.schema_loader import COMPOSITE_TAG_FIELDS
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.normpath(os.path.join(BASE_DIR, "..", "..", "configs", ".env"))
 load_dotenv(dotenv_path=ENV_PATH)
-
+import logging
 logger = logging.getLogger()
 
 
@@ -96,6 +96,125 @@ class InfluxWriterLP:
             if len(self._buffer) >= self.batch_size:
                 self._flush_buffer()
 
+    def write_batch(
+        self,
+        measurement: str,
+        records: List[Dict[str, Any]],
+        schema_ids: Optional[List[int]] = None,
+    ) -> int:
+        """
+        Write multiple records efficiently in one operation.
+        
+        Example:
+            records = [{"temp": 20}, {"temp": 21}, {"temp": 22}]
+            schema_ids = [1, 1, 1]
+            writer.write_batch("temperature", records, schema_ids)
+        """
+        if not records:
+            return 0
+
+        lines = []
+        for i, data in enumerate(records):
+            if not isinstance(data, dict):
+                continue
+
+            schema_id = schema_ids[i] if schema_ids and i < len(schema_ids) else None
+            schema_meta = SCHEMA_METADATA.get(schema_id) if schema_id else None
+
+            try:
+                tags, fields, timestamp = SplitTagsAndFields.split_tags_and_fields(
+                    data, self.schema, schema_meta
+                )
+                lp_line = self._build_lp_line(measurement, tags, fields, timestamp)
+                lines.append(lp_line)
+            except Exception as e:
+                logger.error(f"Failed to format record {i}: {e}")
+                continue
+
+        if not lines:
+            return 0
+
+        with self._lock:
+            self._buffer.extend(lines)
+            if len(self._buffer) >= self.batch_size:
+                self._flush_buffer()
+
+        return len(lines)
+
+
+    def write_batch_multi_measurement(
+        self,
+        records_by_measurement: Dict[str, List[Dict[str, Any]]],
+        schema_ids_by_measurement: Optional[Dict[str, List[int]]] = None,
+    ) -> Dict[str, int]:
+        """
+        Write batches for multiple measurements efficiently.
+
+        Example:
+            records_by_table = {
+                "temperature": [{"temp": 20}, {"temp": 21}],
+                "pressure": [{"press": 1013}],
+            }
+            schema_ids_by_table = {
+                "temperature": [1, 1],
+                "pressure": [2],
+            }
+            writer.write_batch_multi_measurement(records_by_table, schema_ids_by_table)
+        """
+        results = {}
+        total_lines = []
+
+        for measurement, records in records_by_measurement.items():
+            if not records:
+                continue
+
+            schema_ids = (
+                schema_ids_by_measurement.get(measurement)
+                if schema_ids_by_measurement
+                else None
+            )
+
+            successful = 0
+            failed = 0
+
+            for i, data in enumerate(records):
+                if not isinstance(data, dict):
+                    failed += 1
+                    continue
+
+                schema_id = schema_ids[i] if schema_ids and i < len(schema_ids) else None
+                schema_meta = SCHEMA_METADATA.get(schema_id) if schema_id else None
+
+                try:
+                    tags, fields, timestamp = SplitTagsAndFields.split_tags_and_fields(
+                        data, self.schema, schema_meta
+                    )
+                    lp_line = self._build_lp_line(measurement, tags, fields, timestamp)
+                    total_lines.append(lp_line)
+                    successful += 1
+                except Exception as e:
+                    failed += 1
+                    logger.error(f"Failed to format record for {measurement}: {e}")
+                    continue
+
+            results[measurement] = successful
+            logger.info(
+                f"📊 Measurement '{measurement}': {successful} succeeded, {failed} failed."
+            )
+
+        if not total_lines:
+            return {}
+
+        with self._lock:
+            self._buffer.extend(total_lines)
+            if len(self._buffer) >= self.batch_size:
+                self._flush_buffer()
+
+        logger.info(
+            f"✅ Buffered {len(total_lines)} total records across {len(results)} measurements."
+        )
+        return results
+    
     def _escape_key(self, s: str) -> str:
         return str(s).replace(" ", "\\ ").replace(",", "\\,").replace("=", "\\=")
 

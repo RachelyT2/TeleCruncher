@@ -34,12 +34,6 @@
     "max": 5,
     "desc": "GPU index in host (0..N-1)"
   },
-  "seq_no": {
-    "type": "uint32",
-    "bits": 32,
-    "pos": "80-111",
-    "desc": "Monotonic packet sequence"
-  },
 
   "timestamp_ns": {
     "type": "uint64",

@@ -8,6 +8,8 @@ from typing import Dict, Any, List, Union, Optional, Tuple
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import asyncio
 
+import click
+
 from .types_and_enums import RecordType, OutputFormat, TelemetryRecord
 from .binary_schema import BinarySchemaProcessor
 from .binary_packer import BinaryRecordPacker
@@ -436,7 +438,7 @@ class EnhancedTelemetryGeneratorPro:
                     fault['record_index'] = i
                     fault['record_seq_id'] = record.sequence_id
                 all_fault_details.extend(fault_details)
-
+            
         return records, all_fault_details
 
     def write_records_enhanced(

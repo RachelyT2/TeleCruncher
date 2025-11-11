@@ -3,6 +3,7 @@ __pycache__/
 *.pyo
 *.pyd
 .env
+data_generators_2.py
 
 # Ignore bin folders and binary files
 bin/

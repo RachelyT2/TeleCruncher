@@ -76,7 +76,7 @@ class GPUBatchGenerator:
                     
                     # Calculate proper timestamp with microsecond increments
                     # Add 1 microsecond (1000 nanoseconds) between each record
-                    timestamp_offset = i * 1000  # 1 microsecond spacing
+                    timestamp_offset = i * 500_000_000  # 1 microsecond spacing
                     current_timestamp = timestamp_base + timestamp_offset
                     
                     # Override with specific values
@@ -113,8 +113,7 @@ class GPUBatchGenerator:
     ) -> List[TelemetryRecord]:
         """Fallback to regular generation without GPU"""
         try:
-            from .data_generators import RecordDataPopulator
-            
+            from .data_generators import RecordDataPopulator            
             populator = RecordDataPopulator(self.schema_processor)
             records = []
             
