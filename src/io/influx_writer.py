@@ -140,10 +140,7 @@ class InfluxWriterLP:
         for attempt in range(1, self.max_retries + 1):
             try:
                 self._only_write_buffer_to_db(sanitized)
-                logger.info(
-                    f"✅ Wrote {len(buffer_lines)} points to InfluxDB "
-                    f"in {self._only_write_buffer_to_db.last_latency:.2f} ms"
-                )
+
                 return
             except Exception as e:
                 logger.warning(f"⚠️ Write attempt {attempt} failed: {e}")

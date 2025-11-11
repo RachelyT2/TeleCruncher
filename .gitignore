@@ -14,3 +14,5 @@ plugins/*
 
 
 fake_data_generator/custom_input_csv/
+
+plugins/

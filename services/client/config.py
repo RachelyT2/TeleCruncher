@@ -1,7 +1,7 @@
 import os
 
 # gRPC server configuration
-GRPC_SERVER = "localhost:50051"
+GRPC_SERVER = "localhost:50053"
 
 # Directory for samples
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
