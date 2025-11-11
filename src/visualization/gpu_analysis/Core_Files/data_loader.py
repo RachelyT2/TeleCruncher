@@ -13,6 +13,7 @@ Author: GPU Analysis Tool
 Version: 1.0
 """
 
+import click
 import pandas as pd
 import numpy as np
 import logging
@@ -238,7 +239,6 @@ class EnhancedDataLoader:
                         'crc32c': record.values.get('crc32c')
                     }
                     records.append(row)
-            
             self.data = pd.DataFrame(records)
             query_time = time.time() - start_time
             
