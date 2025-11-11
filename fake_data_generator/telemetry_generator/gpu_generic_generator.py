@@ -340,16 +340,6 @@ class FieldDataGenerator:
             FieldDataGenerator.initialize_device_id_pool()
         
         return random.choice(FieldDataGenerator._device_id_pool)
-    # @staticmethod
-    # def generate_device_id() -> str:
-    #     """
-    #     Generate 8-character ASCII device ID
-        
-    #     Returns:
-    #         String containing uppercase letters and digits
-    #     """
-    #     chars = string.ascii_uppercase + string.digits
-    #     return ''.join(random.choices(chars, k=8))
     
     @staticmethod
     def generate_enum_value(field: Dict[str, Any]) -> Union[int, str]:

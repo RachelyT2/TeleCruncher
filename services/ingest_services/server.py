@@ -379,10 +379,7 @@ if __name__ == "__main__":
         BASE_DIR, "src", "schemas", "schema", "telemetry.schema.json"
     )
     
-    # Optimized settings
-    # BATCH_SIZE = 500
-    # SMART_THRESHOLD = 50
-    # Use multiprocessing for batches > 400 packets
+    
     BATCH_SIZE = int(os.getenv("BATCH_SIZE", "500"))
     SMART_THRESHOLD = int(os.getenv("SMART_THRESHOLD", "50"))
     # Run the server
