@@ -167,7 +167,7 @@ def get_table_options(table_name: str):
             return {
                 "metrics": metrics,
                 "gpus": gpus,
-                "scopes": scopes  # ← שימי לב - scopes ולא profiles!
+                "scopes": scopes 
             }
         
         # For other tables, return empty options for now
