@@ -3,7 +3,6 @@ import tempfile
 import pathlib
 import pytest
 from src.telemetry.codec import TelemetryCodec
-
 def test_schema_must_be_little_endian():
     bad = {
         "schema_name": "bad_endian",
