@@ -83,6 +83,28 @@ COLUMN_MAP = {
         "metric_id": "metric_id",
         "value_float": "value_float_mean"
     },
+    "gpu_edc_telemetry_v1":{
+        "error_category":"error_category",
+        "error_severity":"error_severity",
+        "gpu_index":"gpu_index",
+        "error_count":"error_count",
+        "device_id_ascii":"device_id_ascii",
+        "memory_location":"memory_location",
+        "recovery_action":"recovery_action",
+        "affected_component":"affected_component",
+        "error_signature":"error_signature"
+    },
+    "gpu_edc_telemetry_agg":{
+        "error_category":"error_category",
+        "error_severity":"error_severity",
+        "gpu_index":"gpu_index",
+        "error_count":"error_count_mean",
+        "device_id_ascii":"device_id_ascii",
+        "memory_location":"memory_location",
+        "recovery_action":"recovery_action",
+        "affected_component":"affected_component",
+        "error_signature":"error_signature"
+    }
 }
 
 
@@ -110,5 +132,15 @@ OPTIONS_METHODS_MAP = {
     "cache_efficiency": {
         "gpus": "get_available_gpus"
     },
+    "gpu_telemetry": {
+        "metrics": "get_available_metrics",
+        "gpus": "get_available_gpus",
+        "scopes": "get_available_scopes"
+    },
+    "gpu_edc_telemetry": {
+        "error_categories": "get_available_error_categories",
+        "severities": "get_available_severities",
+        "gpus": "get_available_gpus",
+        "memory_locations": "get_available_memory_locations"
+    }
 }
-
