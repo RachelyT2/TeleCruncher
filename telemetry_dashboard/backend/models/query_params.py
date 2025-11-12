@@ -18,7 +18,7 @@ class TelemetryQuery(BaseModel):
         additional_tables: Optional list of additional tables for JOIN operations
     """
 
-    table_name: tuple[str] = Field(..., description="Base table name without _v1 suffix")
+    table_name: str = Field(..., description="Base table name without _v1 suffix")
     func_name: str = Field(..., description="Name of aggregation function to call")
     selected: Dict[str, Any] = Field(..., description="Filter parameters for the function")
     start_time: str = Field(..., description="Start time in ISO format")

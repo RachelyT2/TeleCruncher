@@ -9,6 +9,7 @@ from telemetry_dashboard.backend.models.query_params import TelemetryQuery
 from telemetry_dashboard.backend.routes.tables import TABLE_LEVELS, CLASSES_MAP
 from telemetry_dashboard.backend.core.db_connector import InfluxDBConnector
 from telemetry_dashboard.backend.dispatcher import get_dispatcher
+from telemetry_dashboard.backend.config import OPTIONS_METHODS_MAP
 import pandas as pd
 import numpy as np
 from typing import Any
@@ -52,18 +53,18 @@ def to_pandas_safe(result: Any) -> pd.DataFrame:
         return pd.DataFrame()
 
 
-def choose_table_by_time(table_name: tuple[str], start_time: str, end_time: str) -> list[str]:
+def choose_table_by_time(table_name: str, start_time: str, end_time: str) -> list[str]:
     """
     Choose between RAW and AGG table based on time range.
     If range > 5 minutes (300 seconds), use AGG table.
     Otherwise use RAW table.
     """
-    levels = [TABLE_LEVELS.get(tbl_name) for tbl_name in table_name]
+    levels = TABLE_LEVELS.get(table_name) 
     if not levels:
         raise ValueError(f"Unknown table: {table_name}")
 
-    raw_table = [lvl["raw"] for lvl in levels]
-    agg_table = [lvl.get("agg", raw) for lvl, raw in zip(levels, raw_table)]
+    raw_table = levels["raw"]
+    agg_table = levels.get("agg", raw_table)  # Fallback to raw if no agg
 
     # Parse datetime strings
     fmt = "%Y-%m-%dT%H:%M:%SZ"
@@ -80,6 +81,7 @@ def choose_table_by_time(table_name: tuple[str], start_time: str, end_time: str)
 
     # Choose AGG if > 5 minutes, otherwise RAW
     chosen_table = agg_table if delta_seconds > 300 else raw_table
+
     print(f"📊 Time range: {delta_seconds}s → Using table: {chosen_table}")
     return chosen_table
 
@@ -121,7 +123,6 @@ def unwrap_streaming_result(result):
     return result
 
 
-# TODO: fix the implementation to be generic for all tables
 @router.get("/options/{table_name}")
 def get_table_options(table_name: str):
     """
@@ -131,7 +132,7 @@ def get_table_options(table_name: str):
         table_name: Base table name (e.g., "gpu_mig_telemetry")
     
     Returns:
-        dict: Available options for filtering (metrics, gpus, profiles, scopes, etc.)
+        dict: Available options for filtering (dynamically based on table config)
     """
     if table_name not in TABLE_LEVELS:
         raise HTTPException(status_code=400, detail=f"Invalid table name: {table_name}")
@@ -140,52 +141,51 @@ def get_table_options(table_name: str):
     if not class_name:
         raise HTTPException(status_code=400, detail=f"No class mapped for table: {table_name}")
     
+    # בדוק אם יש מתודות מוגדרות לטבלה זו
+    if table_name not in OPTIONS_METHODS_MAP:
+        return {}  # או החזר dict ריק עם keys ברירת מחדל
+    
     try:
-        # For MIG table
-        if class_name == "MigQueriesAggregation":
-            from telemetry_dashboard.backend.aggregations.mig_queries_aggregation import MigQueriesAggregation
-            agg_instance = MigQueriesAggregation()
-            
-            metrics = agg_instance.get_available_metrics()
-            gpus = agg_instance.get_available_gpus()
-            profiles = agg_instance.get_available_profiles()
-            
-            return {
-                "metrics": metrics,
-                "gpus": gpus,
-                "profiles": profiles
-            }
+        # קבל את ה-instance מה-dispatcher
+        from telemetry_dashboard.backend.dispatcher import GRAPH_DISPATCHER
         
-        # For Cache table
-        elif class_name == "CacheQueriesAggregation":
-            from telemetry_dashboard.backend.aggregations.cache_queries_aggregation import CacheQueriesAggregation
-            agg_instance = CacheQueriesAggregation()
-            
-            metrics = agg_instance.get_available_metrics()
-            gpus = agg_instance.get_available_gpus()
-            scopes = agg_instance.get_available_scopes()
-            
-            return {
-                "metrics": metrics,
-                "gpus": gpus,
-                "scopes": scopes 
-            }
+        if class_name not in GRAPH_DISPATCHER:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"No aggregation instance found for class: {class_name}"
+            )
         
-        # For other tables, return empty options for now
-        else:
-            return {
-                "metrics": [],
-                "gpus": [],
-                "profiles": [],
-                "scopes": []
-            }
-            
+        # קבל את ה-instance הראשון מה-dispatcher (כל המתודות שייכות לאותו instance)
+        agg_instance = None
+        for method in GRAPH_DISPATCHER[class_name].values():
+            agg_instance = method.__self__
+            break
+        
+        if not agg_instance:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Could not retrieve instance for {class_name}"
+            )
+        
+        # בנה את ה-response באופן דינמי
+        result = {}
+        methods_config = OPTIONS_METHODS_MAP[table_name]
+        
+        for key, method_name in methods_config.items():
+            if hasattr(agg_instance, method_name):
+                method = getattr(agg_instance, method_name)
+                result[key] = method()
+            else:
+                print(f"⚠️ Warning: Method {method_name} not found on {class_name}")
+                result[key] = []
+        
+        return result
+        
     except Exception as e:
         print(f"❌ Error fetching options for {table_name}: {e}")
         import traceback
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Failed to fetch options: {str(e)}")
-
 
 @router.post("/")
 def get_telemetry(query: TelemetryQuery):
@@ -210,6 +210,7 @@ def get_telemetry(query: TelemetryQuery):
         raise HTTPException(status_code=400, detail="func_name is required")
     
     # Choose appropriate table (raw vs agg)
+    # tables = get_tables()
     chosen_table = choose_table_by_time(query.table_name, query.start_time, query.end_time)
     
     # Get the aggregation class and function
@@ -223,7 +224,11 @@ def get_telemetry(query: TelemetryQuery):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     
-    try:        
+    try:
+        # Call the aggregation function
+        print(f"🔄 Calling {class_name}.{query.func_name} on {chosen_table}")
+        print(f"   Parameters: {query.selected}")
+        
         # The dispatcher already returns a bound method, so just call it directly
         result = dispatcher_func(
             chosen_table,

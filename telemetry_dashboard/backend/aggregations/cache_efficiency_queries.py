@@ -60,8 +60,6 @@ class CacheEfficiencyQueries(MigAggregations):
             return []
         return sorted(df['gpu_index'].dropna().astype(str).tolist())
 
-    @measure_performance_streaming
-    @auto_streaming_wrapper
     def compute_cache_timebucketed(self, tables: list[str], 
                                    start_time: str, 
                                    end_time: str, 
@@ -74,28 +72,27 @@ class CacheEfficiencyQueries(MigAggregations):
         cache_table = tables[0] if len(tables) > 0 else "gpu_cache_telemetry_v1"
         compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
 
-        c = get_columns(cache_table)
 
         query = f"""
         SELECT
-            date_bin('{time_bucket}', cache_sub.{c['time']}) AS time_bucket,
-            AVG(CAST(cache_sub.{c['l1_hits']} AS FLOAT)) AS l1_hits,
-            AVG(CAST(cache_sub.{c['l1_misses']} AS FLOAT)) AS l1_misses,
-            AVG(CAST(cache_sub.{c['l2_hits']} AS FLOAT)) AS l2_hits,
-            AVG(CAST(cache_sub.{c['l2_misses']} AS FLOAT)) AS l2_misses,
+            date_bin('{time_bucket}', cache_sub.{get_columns(cache_table, 'time')}) AS time_bucket,
+            AVG(CAST(cache_sub.{get_columns(cache_table, 'l1_hits')} AS FLOAT)) AS l1_hits,
+            AVG(CAST(cache_sub.{get_columns(cache_table, 'l1_misses')} AS FLOAT)) AS l1_misses,
+            AVG(CAST(cache_sub.{get_columns(cache_table, 'l2_hits')} AS FLOAT)) AS l2_hits,
+            AVG(CAST(cache_sub.{get_columns(cache_table, 'l2_misses')} AS FLOAT)) AS l2_misses,
 
             -- hit/miss rate
             AVG(CASE 
-                WHEN (CAST(cache_sub.{c['l1_hits']} AS FLOAT) + CAST(cache_sub.{c['l1_misses']} AS FLOAT)) > 0 
-                THEN CAST(cache_sub.{c['l1_hits']} AS FLOAT) / 
-                    (CAST(cache_sub.{c['l1_hits']} AS FLOAT) + CAST(cache_sub.{c['l1_misses']} AS FLOAT))
+                WHEN (CAST(cache_sub.{get_columns(cache_table, 'l1_hits')} AS FLOAT) + CAST(cache_sub.{get_columns(cache_table, 'l1_misses')} AS FLOAT)) > 0 
+                THEN CAST(cache_sub.{get_columns(cache_table, 'l1_hits')} AS FLOAT) / 
+                    (CAST(cache_sub.{get_columns(cache_table, 'l1_hits')} AS FLOAT) + CAST(cache_sub.{get_columns(cache_table, 'l1_misses')} AS FLOAT))
                 ELSE NULL 
             END) AS l1_hit_ratio,
 
             AVG(CASE 
-                WHEN (CAST(cache_sub.{c['l2_hits']} AS FLOAT) + CAST(cache_sub.{c['l2_misses']} AS FLOAT)) > 0 
-                THEN CAST(cache_sub.{c['l2_hits']} AS FLOAT) / 
-                    (CAST(cache_sub.{c['l2_hits']} AS FLOAT) + CAST(cache_sub.{c['l2_misses']} AS FLOAT))
+                WHEN (CAST(cache_sub.{get_columns(cache_table, 'l2_hits')} AS FLOAT) + CAST(cache_sub.{get_columns(cache_table, 'l2_misses')} AS FLOAT)) > 0 
+                THEN CAST(cache_sub.{get_columns(cache_table, 'l2_hits')} AS FLOAT) / 
+                    (CAST(cache_sub.{get_columns(cache_table, 'l2_hits')} AS FLOAT) + CAST(cache_sub.{get_columns(cache_table, 'l2_misses')} AS FLOAT))
                 ELSE NULL 
             END) AS l2_hit_ratio,
 
@@ -104,16 +101,16 @@ class CacheEfficiencyQueries(MigAggregations):
             AVG(CASE WHEN compute_sub.metric_id = 'WARP_EXECUTION_EFFICIENCY_PCT' THEN CAST(compute_sub.value_float AS FLOAT) END) AS WARP_EXECUTION_EFFICIENCY_PCT
 
         FROM (
-            SELECT {c['time']}, {c['l1_hits']}, {c['l1_misses']}, {c['l2_hits']}, {c['l2_misses']}, {c['gpu_index']}
+            SELECT {get_columns(cache_table, 'time')}, {get_columns(cache_table, 'l1_hits')}, {get_columns(cache_table, 'l1_misses')}, {get_columns(cache_table, 'l2_hits')}, {get_columns(cache_table, 'l2_misses')}, {get_columns(cache_table, 'gpu_index')}
             FROM {cache_table}
-            WHERE {c['gpu_index']} = {int(selected['gpu_index'])}
+            WHERE {get_columns(cache_table, 'gpu_index')} = {int(selected['gpu_index'])}
         ) AS cache_sub
         LEFT JOIN (
-            SELECT time, metric_id, value_float, gpu_index 
+            SELECT {get_columns(compute_table, 'time')}, {get_columns(compute_table, 'metric_id')}, {get_columns(compute_table, 'value_float')}, {get_columns(compute_table, 'gpu_index')}
             FROM {compute_table}
-            WHERE gpu_index = {int(selected['gpu_index'])}
+            WHERE {get_columns(compute_table, 'gpu_index')} = {int(selected['gpu_index'])}
         ) AS compute_sub
-        ON cache_sub.{c['time']} = compute_sub.time AND cache_sub.{c['gpu_index']} = compute_sub.gpu_index
+        ON cache_sub.{get_columns(cache_table, 'time')} = compute_sub.time AND cache_sub.{get_columns(cache_table, 'gpu_index')} = compute_sub.gpu_index
         GROUP BY time_bucket
         ORDER BY time_bucket ASC
         """
@@ -121,8 +118,6 @@ class CacheEfficiencyQueries(MigAggregations):
         df = self.reader.query(query)
         return df
 
-    @measure_performance_streaming
-    @auto_streaming_wrapper
     def compute_cache_scatter(self, tables: list[str], 
                                    start_time: str, 
                                    end_time: str, 
@@ -135,17 +130,15 @@ class CacheEfficiencyQueries(MigAggregations):
         cache_table = tables[0] if len(tables) > 0 else "gpu_cache_telemetry_v1"
         compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
 
-        c = get_columns(cache_table)
-
         query = f"""
         SELECT
-            date_bin('{time_bucket}', cache_sub.{c['time']}) AS time_bucket,
-            
+            date_bin('{time_bucket}', cache_sub.{get_columns(cache_table, 'time')}) AS time_bucket,
+
             -- L1 hit ratio
             AVG(CASE 
-                WHEN (CAST(cache_sub.{c['l1_hits']} AS FLOAT) + CAST(cache_sub.{c['l1_misses']} AS FLOAT)) > 0 
-                THEN CAST(cache_sub.{c['l1_hits']} AS FLOAT) / 
-                    (CAST(cache_sub.{c['l1_hits']} AS FLOAT) + CAST(cache_sub.{c['l1_misses']} AS FLOAT))
+                WHEN (CAST(cache_sub.{get_columns(cache_table, 'l1_hits')} AS FLOAT) + CAST(cache_sub.{get_columns(cache_table, 'l1_misses')} AS FLOAT)) > 0 
+                THEN CAST(cache_sub.{get_columns(cache_table, 'l1_hits')} AS FLOAT) / 
+                    (CAST(cache_sub.{get_columns(cache_table, 'l1_hits')} AS FLOAT) + CAST(cache_sub.{get_columns(cache_table, 'l1_misses')} AS FLOAT))
                 ELSE NULL
             END) AS l1_hit_ratio,
             
@@ -156,17 +149,17 @@ class CacheEfficiencyQueries(MigAggregations):
             END) AS WARP_EXECUTION_EFFICIENCY_PCT
 
         FROM (
-            SELECT {c['time']}, {c['l1_hits']}, {c['l1_misses']}, {c['gpu_index']}
+            SELECT {get_columns(cache_table, 'time')}, {get_columns(cache_table, 'l1_hits')}, {get_columns(cache_table, 'l1_misses')}, {get_columns(cache_table, 'gpu_index')}
             FROM {cache_table}
-            WHERE {c['gpu_index']} = {int(selected['gpu_index'])}
+            WHERE {get_columns(cache_table, 'gpu_index')} = {int(selected['gpu_index'])}
         ) AS cache_sub
         LEFT JOIN (
-            SELECT time, metric_id, value_float, gpu_index
+            SELECT {get_columns(compute_table, 'time')}, {get_columns(compute_table, 'metric_id')}, {get_columns(compute_table, 'value_float')}, {get_columns(compute_table, 'gpu_index')}
             FROM {compute_table}
-            WHERE gpu_index = {int(selected['gpu_index'])}
-            AND metric_id = 'WARP_EXECUTION_EFFICIENCY_PCT'
+            WHERE {get_columns(compute_table, 'gpu_index')} = {int(selected['gpu_index'])}
+            AND {get_columns(compute_table, 'metric_id')} = 'WARP_EXECUTION_EFFICIENCY_PCT'
         ) AS compute_sub
-        ON cache_sub.{c['time']} = compute_sub.time AND cache_sub.{c['gpu_index']} = compute_sub.gpu_index
+        ON cache_sub.{get_columns(cache_table, 'time')} = compute_sub.time AND cache_sub.{get_columns(cache_table, 'gpu_index')} = compute_sub.gpu_index
 
         GROUP BY time_bucket
         ORDER BY time_bucket ASC
@@ -175,8 +168,6 @@ class CacheEfficiencyQueries(MigAggregations):
         df = self.reader.query(query)
         return df
 
-    @measure_performance_streaming
-    @auto_streaming_wrapper
     def compute_anomalies(self, tables: list[str], 
                                    start_time: str, 
                                    end_time: str, 
@@ -191,35 +182,33 @@ class CacheEfficiencyQueries(MigAggregations):
         cache_table = tables[0] if len(tables) > 0 else "gpu_cache_telemetry_v1"
         compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
 
-        c = get_columns(cache_table)
-
         query = f"""
         WITH base AS (
             SELECT
-                date_bin('{time_bucket}', cache_sub.{c['time']}) AS time_bucket,
-                AVG(CAST(cache_sub.{c['l1_hits']} AS FLOAT)) AS l1_hits,
-                AVG(CAST(cache_sub.{c['l1_misses']} AS FLOAT)) AS l1_misses,
+                date_bin('{time_bucket}', cache_sub.{get_columns(cache_table, 'time')}) AS time_bucket,
+                AVG(CAST(cache_sub.{get_columns(cache_table, 'l1_hits')} AS FLOAT)) AS l1_hits,
+                AVG(CAST(cache_sub.{get_columns(cache_table, 'l1_misses')} AS FLOAT)) AS l1_misses,
                 AVG(CASE 
-                    WHEN (CAST(cache_sub.{c['l1_hits']} AS FLOAT) + CAST(cache_sub.{c['l1_misses']} AS FLOAT)) > 0 
-                    THEN CAST(cache_sub.{c['l1_misses']} AS FLOAT) / 
-                        (CAST(cache_sub.{c['l1_hits']} AS FLOAT) + CAST(cache_sub.{c['l1_misses']} AS FLOAT))
+                    WHEN (CAST(cache_sub.{get_columns(cache_table, 'l1_hits')} AS FLOAT) + CAST(cache_sub.{get_columns(cache_table, 'l1_misses')} AS FLOAT)) > 0 
+                    THEN CAST(cache_sub.{get_columns(cache_table, 'l1_misses')} AS FLOAT) / 
+                        (CAST(cache_sub.{get_columns(cache_table, 'l1_hits')} AS FLOAT) + CAST(cache_sub.{get_columns(cache_table, 'l1_misses')} AS FLOAT))
                     ELSE NULL
                 END) AS l1_miss_ratio,
                 AVG(CASE WHEN compute_sub.metric_id = 'GPU_UTILIZATION_PCT'
                         THEN CAST(compute_sub.value_float AS FLOAT)
                 END) AS GPU_UTILIZATION_PCT
             FROM (
-                SELECT {c['time']}, {c['l1_hits']}, {c['l1_misses']}, {c['gpu_index']}
+                SELECT {get_columns(cache_table, 'time')}, {get_columns(cache_table, 'l1_hits')}, {get_columns(cache_table, 'l1_misses')}, {get_columns(cache_table, 'gpu_index')}
                 FROM {cache_table}
-                WHERE {c['gpu_index']} = {int(selected['gpu_index'])}
+                WHERE {get_columns(cache_table, 'gpu_index')} = {int(selected['gpu_index'])}
             ) AS cache_sub
             LEFT JOIN (
-                SELECT time, metric_id, value_float, gpu_index
+                SELECT {get_columns(compute_table, 'time')}, {get_columns(compute_table, 'metric_id')}, {get_columns(compute_table, 'value_float')}, {get_columns(compute_table, 'gpu_index')}
                 FROM {compute_table}
-                WHERE gpu_index = {int(selected['gpu_index'])}
-                AND metric_id = 'GPU_UTILIZATION_PCT'
+                WHERE {get_columns(compute_table, 'gpu_index')} = {int(selected['gpu_index'])}
+                AND {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
             ) AS compute_sub
-            ON cache_sub.{c['time']} = compute_sub.time AND cache_sub.{c['gpu_index']} = compute_sub.gpu_index
+            ON cache_sub.{get_columns(cache_table, 'time')} = compute_sub.time AND cache_sub.{get_columns(cache_table, 'gpu_index')} = compute_sub.gpu_index
             GROUP BY time_bucket
             ORDER BY time_bucket ASC
         )

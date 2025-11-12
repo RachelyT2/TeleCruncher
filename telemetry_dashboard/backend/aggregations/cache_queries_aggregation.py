@@ -47,6 +47,7 @@ class CacheQueriesAggregation:
 
     # --- TAB 1: Time Series ---
     def compute_tab1_timeseries(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
+        table = table[0] if isinstance(table, list) else table
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
         scope_filter = f"AND {get_columns(table,'scope')} = '{selected['scope']}'" if 'scope' in selected and selected['scope'] else ""
         metrics = ['l1_hits','l1_misses','l1_evictions','l1_bytes','l2_hits','l2_misses','l2_evictions','l2_bytes']
@@ -67,6 +68,7 @@ class CacheQueriesAggregation:
 
     # --- TAB 2: Hit Rates ---
     def compute_tab2_hit_rates(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
+        table = table[0] if isinstance(table, list) else table
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
         l1_hits = get_columns(table,'l1_hits'); l1_misses = get_columns(table,'l1_misses')
         l2_hits = get_columns(table,'l2_hits'); l2_misses = get_columns(table,'l2_misses')
@@ -90,6 +92,7 @@ class CacheQueriesAggregation:
 
     # --- TAB 3: Bytes ---
     def compute_tab3_bytes(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
+        table = table[0] if isinstance(table, list) else table
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
         l1_bytes = get_columns(table,'l1_bytes'); l2_bytes = get_columns(table,'l2_bytes')
 
@@ -108,6 +111,7 @@ class CacheQueriesAggregation:
 
     # --- TAB 4: Heatmap ---
     def compute_tab4_heatmap(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
+        table = table[0] if isinstance(table, list) else table
         metric = selected.get('metric','l1_hit_rate')
         l1_hits = get_columns(table,'l1_hits'); l1_misses = get_columns(table,'l1_misses')
         l2_hits = get_columns(table,'l2_hits'); l2_misses = get_columns(table,'l2_misses')
@@ -130,6 +134,7 @@ class CacheQueriesAggregation:
 
     # --- TAB 5: Evictions ---
     def compute_tab5_evictions(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
+        table = table[0] if isinstance(table, list) else table
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
         scope_filter = f"AND {get_columns(table,'scope')} = '{selected['scope']}'" if 'scope' in selected and selected['scope'] else ""
         l1_evictions = get_columns(table,'l1_evictions'); l2_evictions = get_columns(table,'l2_evictions')
@@ -149,6 +154,7 @@ class CacheQueriesAggregation:
 
     # --- TAB 6: Radar ---
     def compute_tab6_radar(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
+        table = table[0] if isinstance(table, list) else table
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
         metrics = ['l1_hits','l1_misses','l2_hits','l2_misses','l1_bytes','l2_bytes']
         metrics_select = ", ".join([f"AVG(CAST({get_columns(table,m)} AS FLOAT)) AS {m.upper()}" for m in metrics])
@@ -169,6 +175,7 @@ class CacheQueriesAggregation:
 
     # --- TAB 7: Box Plot Distribution ---
     def compute_tab7_distribution(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
+        table = table[0] if isinstance(table, list) else table
         metric = selected.get('metric','l1_hits')
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
         metric_col = get_columns(table, metric)

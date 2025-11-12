@@ -21,13 +21,11 @@ def render(ctx):
     Note: This module doesn't use pre-loaded data.
     Each tab loads its own data via backend aggregations.
     """
-    table_name = ctx.get("table", ["gpu_mig_telemetry_v1"])[0]
+    table_name = ctx.get("table")
     
     # Fetch available options from backend
     try:
-        # Extract base name without _v1 suffix
-        base_table = table_name.replace("_v1", "").replace("_agg", "")
-        options = get_available_options(base_table)
+        options = get_available_options(table_name)
         available_metrics = options.get("metrics", [])
         available_gpus = options.get("gpus", [])
         available_profiles = options.get("profiles", [])

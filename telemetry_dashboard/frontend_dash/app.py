@@ -3,6 +3,7 @@ import datetime
 from dash import Dash, dcc, html, Input, Output, State
 from utils.data_loader import get_available_tables
 from dash.exceptions import PreventUpdate
+from dashboards import cache_efficiency
 
 # Initialize Dash app FIRST
 app = Dash(__name__, suppress_callback_exceptions=True)
@@ -31,19 +32,19 @@ except ImportError as e:
 
 # Load available tables
 try:
-    tables_meta = get_available_tables()
-    TABLES = {t['name']: t for t in tables_meta}
-    print(f"✅ Loaded {len(TABLES)} tables: {list(TABLES.keys())}")
+    tables = get_available_tables()
+    # TABLES = {t['name']: t for t in tables_meta}
+    # print(f"✅ Loaded {len(TABLES)} tables: {list(TABLES.keys())}")
 except Exception as e:
     print(f"⚠️ Backend not running or failed to load tables: {e}")
     # Fallback: provide hardcoded table list
-    TABLES = {
-        "telemetry": {"name": "telemetry", "raw": "gpu_telemetry_flat_v1", "agg": "telemetry_agg"},
-        "gpu_cache_telemetry": {"name": "gpu_cache_telemetry", "raw": "gpu_cache_telemetry_v1", "agg": "gpu_cache_telemetry_agg"},
-        "compute_efficiency": {"name": "compute_efficiency", "raw": ["gpu_cache_telemetry_v1", "gpu_compute_efficiency_v1"], "agg": ["gpu_cache_telemetry_agg", "gpu_compute_efficiency_agg"]},
-        "gpu_edc_telemetry": {"name": "gpu_edc_telemetry", "raw": "gpu_edc_telemetry_v1", "agg": "gpu_edc_telemetry_agg"},
-        "gpu_mig_telemetry": {"name": "gpu_mig_telemetry", "raw": "gpu_mig_telemetry_v1", "agg": "gpu_mig_telemetry_agg"}
-    }
+    # TABLES = {
+    #     "telemetry": {"name": "telemetry", "raw": "gpu_telemetry_flat_v1", "agg": "telemetry_agg"},
+    #     "gpu_cache_telemetry": {"name": "gpu_cache_telemetry", "raw": "gpu_cache_telemetry_v1", "agg": "gpu_cache_telemetry_agg"},
+    #     "compute_efficiency": {"name": "compute_efficiency", "raw": ["gpu_cache_telemetry_v1", "gpu_compute_efficiency_v1"], "agg": ["gpu_cache_telemetry_agg", "gpu_compute_efficiency_agg"]},
+    #     "gpu_edc_telemetry": {"name": "gpu_edc_telemetry", "raw": "gpu_edc_telemetry_v1", "agg": "gpu_edc_telemetry_agg"},
+    #     "gpu_mig_telemetry": {"name": "gpu_mig_telemetry", "raw": "gpu_mig_telemetry_v1", "agg": "gpu_mig_telemetry_agg"}
+    # }
 
 # Main layout
 app.layout = html.Div([
@@ -53,8 +54,8 @@ app.layout = html.Div([
         html.Label("Select Table:"),
         dcc.Dropdown(
             id="table-select",
-            options=[{"label": k, "value": k} for k in TABLES.keys()],
-            value=list(TABLES.keys())[0] if TABLES else None,
+            options=[{"label": k, "value": k} for k in tables],
+            value=tables[0] if tables else None,
             clearable=False,
             style={"width": "400px"}
         )
@@ -92,11 +93,7 @@ def render_dashboard(table_name):
     print(f"\n{'='*60}")
     print(f"🔄 Loading dashboard for: {table_name}")
     print(f"{'='*60}")
-    
-    # Get the actual table name (raw version by default)
-    table_info = TABLES.get(table_name, {})
-    actual_table = table_info.get("raw", f"{table_name}_v1")
-    
+        
     # Try to load table-specific dashboard module
     try:
         module_name = f"dashboards.{table_name}"
@@ -111,8 +108,7 @@ def render_dashboard(table_name):
         
         # Pass context to the dashboard
         ctx = {
-            "table": actual_table,
-            "table_name": table_name
+            "table": table_name,
         }
         
         dashboard_content = module.render(ctx)
@@ -143,7 +139,7 @@ if __name__ == "__main__":
     print("\n" + "="*60)
     print("🚀 Starting Telemetry Dashboard")
     print("="*60)
-    print(f"Available tables: {list(TABLES.keys())}")
+    print(f"Available tables: {tables}")
     print("="*60 + "\n")
     
     app.run(debug=True, port=8050, use_reloader=True)

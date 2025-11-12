@@ -18,11 +18,6 @@
       "desc": "Unix time nanoseconds (mapped to DB time column)"
     },
   
-    "seq_no": {
-      "type": "uint32",
-      "desc": "Monotonic packet sequence"
-    },
-  
     "metric_id": {
       "type": "enum",
       "values": [
@@ -37,11 +32,5 @@
     "value_float": {
       "type": "float32",
       "desc": "Decoded metric value"
-    },
-  
-    "unit_code": {
-      "type": "enum",
-      "values": ["%", "MHz"],
-      "desc": "Unit of metric value"
-    }
-  }
+    }  
+}
