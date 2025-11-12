@@ -4,7 +4,6 @@ from dash import Dash, dcc, html, Input, Output, State
 from utils.data_loader import get_available_tables
 from dash.exceptions import PreventUpdate
 
-# Initialize Dash app FIRST
 app = Dash(__name__, suppress_callback_exceptions=True)
 server = app.server
 
@@ -20,6 +19,12 @@ try:
 except ImportError as e:
     print(f"⚠️ Could not import gpu_cache_telemetry: {e}")
 
+try:
+    from dashboards import gpu_telemetry
+    print("✅ Imported gpu_telemetry module")
+except ImportError as e:
+    print(f"⚠️ Could not import gpu_telemetry: {e}")
+
 # Load available tables
 try:
     tables_meta = get_available_tables()
@@ -29,11 +34,11 @@ except Exception as e:
     print(f"⚠️ Backend not running or failed to load tables: {e}")
     # Fallback: provide hardcoded table list
     TABLES = {
-        "telemetry": {"name": "telemetry", "raw": "gpu_telemetry_flat_v1", "agg": "telemetry_agg"},
+        "gpu_telemetry": {"name": "gpu_telemetry", "raw": "gpu_telemetry_v1", "agg": "gpu_telemetry_agg"},
         "gpu_cache_telemetry": {"name": "gpu_cache_telemetry", "raw": "gpu_cache_telemetry_v1", "agg": "gpu_cache_telemetry_agg"},
         "gpu_compute_efficiency": {"name": "gpu_compute_efficiency", "raw": "gpu_compute_efficiency_v1", "agg": "gpu_compute_efficiency_agg"},
         "gpu_edc_telemetry": {"name": "gpu_edc_telemetry", "raw": "gpu_edc_telemetry_v1", "agg": "gpu_edc_telemetry_agg"},
-        "gpu_mig_telemetry": {"name": "gpu_mig_telemetry", "raw": "gpu_mig_telemetry_v1", "agg": "gpu_mig_telemetry_agg"}
+        "gpu_mig_telemetry": {"name": "gpu_mig_telemetry", "raw": "gpu_mig_telemetry_v1", "agg": "gpu_mig_telemetry_agg"},
     }
 
 # Main layout
