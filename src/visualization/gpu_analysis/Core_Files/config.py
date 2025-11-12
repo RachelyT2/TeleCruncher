@@ -4,7 +4,7 @@ Configuration Management for GPU Performance Analysis
 ====================================================
 
 This module handles all configuration settings for the GPU analysis tool.
-Includes InfluxDB connection settings, analysis parameters, and visualization options.
+Includes InfluxDB connection settings, analysis parameters, and visualization .
 
 Author: GPU Analysis Tool
 Version: 1.0

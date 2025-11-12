@@ -1,9 +1,3 @@
-"""
-GPU Cache Telemetry Aggregation
-Fetches and aggregates cache metrics directly from InfluxDB
-Place in: telemetry_dashboard/backend/aggregations/cache_queries_aggregation.py
-"""
-
 import pandas as pd
 from telemetry_dashboard.backend.core.db_connector import InfluxDBConnector as InfluxReader
 from telemetry_dashboard.backend.config import get_columns

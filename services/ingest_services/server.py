@@ -203,7 +203,7 @@ async def serve(schema_path: str = None, batch_size: int = None, smart_threshold
         TelemetryIngestServicer(schema_path, batch_size, smart_threshold),
         server
     )
-    listen_addr = "[::]:50051"
+    listen_addr = "[::]:50053"
     server.add_insecure_port(listen_addr)
     await server.start()
     await server.wait_for_termination()

@@ -1,8 +1,3 @@
-"""
-Telemetry API Route - Fixed Version
-Routes requests to appropriate aggregation functions
-"""
-
 from fastapi import APIRouter, HTTPException
 from datetime import datetime
 from telemetry_dashboard.backend.models.query_params import TelemetryQuery
@@ -80,7 +75,7 @@ def choose_table_by_time(table_name: str, start_time: str, end_time: str) -> lis
     delta_seconds = (end_dt - start_dt).total_seconds()
 
     # Choose AGG if > 5 minutes, otherwise RAW
-    chosen_table = agg_table if delta_seconds > 300 else raw_table
+    chosen_table = agg_table if delta_seconds > 1200 else raw_table
     print(f"📊 Time range: {delta_seconds}s → Using table: {chosen_table}")
     return chosen_table
 
@@ -115,10 +110,8 @@ def unwrap_streaming_result(result):
                     print(f"   📦 Unwrapped from generator: {len(last_result)} rows, {list(last_result.columns)}")
                     return last_result
         
-        # If tuple but not what we expected, return last element
         return result[-1]
     
-    # If not a tuple, return as-is
     return result
 
 
@@ -140,12 +133,12 @@ def get_table_options(table_name: str):
     if not class_name:
         raise HTTPException(status_code=400, detail=f"No class mapped for table: {table_name}")
     
-    # בדוק אם יש מתודות מוגדרות לטבלה זו
+    # check if table_name has options configured
     if table_name not in OPTIONS_METHODS_MAP:
-        return {}  # או החזר dict ריק עם keys ברירת מחדל
-    
+        return {}  # or return empty dict with default keys
+
     try:
-        # קבל את ה-instance מה-dispatcher
+        # Get the instance from the dispatcher
         from telemetry_dashboard.backend.dispatcher import GRAPH_DISPATCHER
         
         if class_name not in GRAPH_DISPATCHER:
@@ -153,8 +146,8 @@ def get_table_options(table_name: str):
                 status_code=400, 
                 detail=f"No aggregation instance found for class: {class_name}"
             )
-        
-        # קבל את ה-instance הראשון מה-dispatcher (כל המתודות שייכות לאותו instance)
+
+        # Get the first instance from the dispatcher (all methods belong to the same instance)
         agg_instance = None
         for method in GRAPH_DISPATCHER[class_name].values():
             agg_instance = method.__self__
@@ -165,8 +158,8 @@ def get_table_options(table_name: str):
                 status_code=500,
                 detail=f"Could not retrieve instance for {class_name}"
             )
-        
-        # בנה את ה-response באופן דינמי
+
+        # Build the response dynamically
         result = {}
         methods_config = OPTIONS_METHODS_MAP[table_name]
         
@@ -188,20 +181,7 @@ def get_table_options(table_name: str):
 
 @router.post("/")
 def get_telemetry(query: TelemetryQuery):
-    """
-    Fetch telemetry data using aggregation functions.
-    Routes to appropriate function based on func_name.
-    
-    Expected payload:
-    {
-        "table_name": "gpu_mig_telemetry",
-        "func_name": "compute_tab1_agg",
-        "selected": {"metric": "GPU_UTILIZATION", "gpu_index": 0, ...},
-        "start_time": "2024-01-01T00:00:00Z",
-        "end_time": "2024-01-01T01:00:00Z"
-    }
-    """
-    
+   
     if not query.table_name or query.table_name not in TABLE_LEVELS:
         raise HTTPException(status_code=400, detail=f"Invalid table name: {query.table_name}")
     
@@ -212,7 +192,6 @@ def get_telemetry(query: TelemetryQuery):
     # tables = get_tables()
     chosen_table = choose_table_by_time(query.table_name, query.start_time, query.end_time)
     
-    # Get the aggregation class and function
     class_name = CLASSES_MAP.get(query.table_name)
     if not class_name:
         raise HTTPException(status_code=400, detail=f"No class mapped for table: {query.table_name}")
@@ -236,14 +215,6 @@ def get_telemetry(query: TelemetryQuery):
             query.selected
         )
         
-        print(f"   🔍 Raw result type: {type(result)}")
-        if isinstance(result, tuple):
-            print(f"   🔍 Tuple length: {len(result)}")
-            print(f"   🔍 First element type: {type(result[0])}")
-            if len(result) > 1:
-                print(f"   🔍 Second element type: {type(result[1])}")
-        
-        # Unwrap if needed (streaming decorators return tuples)
         df = unwrap_streaming_result(result)
         df = to_pandas_safe(df)
         
@@ -251,7 +222,6 @@ def get_telemetry(query: TelemetryQuery):
             print(f"⚠️ No data returned from {query.func_name}")
             return {"data": [], "table_used": chosen_table, "message": "No data found"}
         
-        # Convert to JSON-safe format
         data = safe_to_json(df)
         
         print(f"✅ Returning {len(data)} rows from {chosen_table}")

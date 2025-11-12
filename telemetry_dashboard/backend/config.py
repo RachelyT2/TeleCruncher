@@ -45,6 +45,30 @@ COLUMN_MAP = {
         "metric_id": "metric_id",
         "value_bits": "value_bits_mean"
     },
+    "gpu_telemetry_v1": {
+        "device_id_ascii": "device_id_ascii",
+        "gpu_index": "gpu_index",
+        "time": "time",
+        "scope": "scope",
+        "block_id": "block_id",
+        "thread_id": "thread_id",
+        "metric_id": "metric_id",
+        "value_bits": "value_bits",
+        "unit_code": "unit_code",
+        "scale_1eN": "scale_1eN"
+    },
+    "gpu_telemetry_agg": {
+        "device_id_ascii": "device_id_ascii",
+        "gpu_index": "gpu_index",
+        "time": "time",
+        "scope": "scope",
+        "block_id": "block_id",
+        "thread_id": "thread_id",
+        "metric_id": "metric_id",
+        "value_bits": "value_bits_mean",
+        "unit_code": "unit_code",
+        "scale_1eN": "scale_1eN"
+    },
     "gpu_compute_efficiency_v1": {
         "device_id_ascii": "device_id_ascii",
         "gpu_index": "gpu_index",
@@ -63,20 +87,6 @@ COLUMN_MAP = {
 
 
 def get_columns(table_name: str, col_name: str) -> str:
-    """
-    Return the actual column name for a logical column in a specific table.
-    Handles differences between raw and aggregated tables.
-    
-    Args:
-        table_name: Physical table name (e.g., "gpu_mig_telemetry_v1")
-        col_name: Logical column name (e.g., "value_bits")
-    
-    Returns:
-        Actual column name in the table
-    
-    Raises:
-        ValueError: If table or column is not found
-    """
     if table_name not in COLUMN_MAP:
         raise ValueError(f"Unknown table name: {table_name}")
     

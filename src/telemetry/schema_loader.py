@@ -78,7 +78,7 @@ SCHEMA_AGG = {
     5: {
         "name": "gpu_telemetry_agg",
         #"group_by": ["composite_tag"],
-        "group_by": ["metric_id", "gpu_index","device_id_ascii"],
+        "group_by": ["metric_id", "gpu_index","device_id_ascii","scope", "block_id","thread_id"],
         "agg_fields": ["value_bits"]
     }
 }

@@ -5,7 +5,6 @@ from utils.data_loader import get_available_tables
 from dash.exceptions import PreventUpdate
 from dashboards import cache_efficiency
 
-# Initialize Dash app FIRST
 app = Dash(__name__, suppress_callback_exceptions=True)
 server = app.server
 
@@ -29,6 +28,12 @@ try:
     print("✅ Imported gpu_cache_telemetry module")
 except ImportError as e:
     print(f"⚠️ Could not import gpu_cache_telemetry: {e}")
+
+try:
+    from dashboards import gpu_telemetry
+    print("✅ Imported gpu_telemetry module")
+except ImportError as e:
+    print(f"⚠️ Could not import gpu_telemetry: {e}")
 
 # Load available tables
 try:
