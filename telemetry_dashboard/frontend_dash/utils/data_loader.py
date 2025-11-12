@@ -28,11 +28,6 @@ def get_available_options(table_name: str):
         print(f"  - Metrics: {len(data.get('metrics', []))}")
         print(f"  - GPUs: {len(data.get('gpus', []))}")
         
-        # Support both 'profiles' (MIG) and 'scopes' (Cache)
-        if 'scopes' in data:
-            print(f"  - Scopes: {len(data.get('scopes', []))}")
-        if 'profiles' in data:
-            print(f"  - Profiles: {len(data.get('profiles', []))}")
         
         return data
         

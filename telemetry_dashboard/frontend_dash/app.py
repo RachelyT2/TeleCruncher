@@ -16,13 +16,6 @@ try:
 except ImportError as e:
     print(f"⚠️ Could not import gpu_mig_telemetry: {e}")
 
-# Load available tables
-try:
-    from dashboards import gpu_mig_telemetry
-    print("✅ Imported gpu_mig_telemetry module")
-except ImportError as e:
-    print(f"⚠️ Could not import gpu_mig_telemetry: {e}")
-
 try:
     from dashboards import gpu_cache_telemetry
     print("✅ Imported gpu_cache_telemetry module")
@@ -34,6 +27,12 @@ try:
     print("✅ Imported gpu_telemetry module")
 except ImportError as e:
     print(f"⚠️ Could not import gpu_telemetry: {e}")
+
+try:
+    from dashboards import gpu_compute_efficiency
+    print("✅ Imported gpu_compute_efficiency module")
+except ImportError as e:
+    print(f"⚠️ Could not import gpu_compute_efficiency: {e}")
 
 # Load available tables
 try:
