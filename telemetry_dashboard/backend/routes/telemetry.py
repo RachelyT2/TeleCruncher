@@ -59,12 +59,12 @@ def choose_table_by_time(table_name: str, start_time: str, end_time: str) -> lis
     If range > 5 minutes (300 seconds), use AGG table.
     Otherwise use RAW table.
     """
-    levels = TABLE_LEVELS.get(table_name) 
+    levels = TABLE_LEVELS.get(table_name)
     if not levels:
         raise ValueError(f"Unknown table: {table_name}")
 
     raw_table = levels["raw"]
-    agg_table = levels.get("agg", raw_table)  # Fallback to raw if no agg
+    agg_table = levels.get("agg", raw_table)
 
     # Parse datetime strings
     fmt = "%Y-%m-%dT%H:%M:%SZ"
@@ -81,7 +81,6 @@ def choose_table_by_time(table_name: str, start_time: str, end_time: str) -> lis
 
     # Choose AGG if > 5 minutes, otherwise RAW
     chosen_table = agg_table if delta_seconds > 300 else raw_table
-
     print(f"📊 Time range: {delta_seconds}s → Using table: {chosen_table}")
     return chosen_table
 

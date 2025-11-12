@@ -18,10 +18,7 @@ CLASSES_MAP = {
     "gpu_edc_telemetry": "EdcTelemetryAggregation",
     "gpu_mig_telemetry": "MigQueriesAggregation",
     "cache_efficiency": "CacheEfficiencyQueries",
-
 }
-
-# def get_tables
 
 @router.get("/")
 def get_available_tables():

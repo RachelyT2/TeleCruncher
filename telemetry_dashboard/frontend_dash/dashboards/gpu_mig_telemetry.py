@@ -245,9 +245,8 @@ def update_tab1(n, metric, gpu, profile, table_name, s_date, s_time, e_date, e_t
         return html.Div("⚠️ No data found for the selected combination.")
     
     # Convert column names to lowercase for consistency
-        # Convert column names to lowercase for consistency
+    # Convert column names to lowercase for consistency
     df.columns = df.columns.str.lower()
-    
     
     fig = px.line(
         df, x='time', y='value_numeric', color='instance_key',
