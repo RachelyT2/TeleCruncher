@@ -1,15 +1,13 @@
-"""
-Dispatcher for routing aggregation functions
-"""
-
 from telemetry_dashboard.backend.aggregations.mig_queries_aggregation import MigQueriesAggregation
 from telemetry_dashboard.backend.aggregations.cache_queries_aggregation import CacheQueriesAggregation
 from telemetry_dashboard.backend.aggregations.telemetry_queries_aggregation import TelemetryQueriesAggregation
+from telemetry_dashboard.backend.aggregations.cache_efficiency_queries import CacheEfficiencyQueries
 
 # Create singleton instances
 _mig_aggregations = MigQueriesAggregation()
 _cache_aggregations = CacheQueriesAggregation()
 _telemetry_aggregations = TelemetryQueriesAggregation()
+_cache_efficiency = CacheEfficiencyQueries()
 
 # Map of class names to instance methods
 GRAPH_DISPATCHER = {
@@ -31,12 +29,17 @@ GRAPH_DISPATCHER = {
         "compute_tab6_radar": _cache_aggregations.compute_tab6_radar,
         "compute_tab7_distribution": _cache_aggregations.compute_tab7_distribution
     },
-        "TelemetryQueriesAggregation": {
+    "TelemetryQueriesAggregation": {
         "compute_tab1_timeseries": _telemetry_aggregations.compute_tab1_timeseries,
         "compute_tab2_top": _telemetry_aggregations.compute_tab2_top,
         "compute_tab3_heatmap": _telemetry_aggregations.compute_tab3_heatmap,
         "compute_tab4_distribution": _telemetry_aggregations.compute_tab4_distribution,
         "compute_tab5_radar": _telemetry_aggregations.compute_tab5_radar
+    },
+    "CacheEfficiencyQueries": {
+        "compute_cache_timebucketed": _cache_efficiency.compute_cache_timebucketed,
+        "compute_cache_scatter": _cache_efficiency.compute_cache_scatter,
+        "compute_anomalies": _cache_efficiency.compute_anomalies,
     }
 }
 
