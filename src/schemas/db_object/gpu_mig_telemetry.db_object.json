@@ -53,12 +53,6 @@
   "value_bits": {
     "type": "uint64",
     "desc": "Raw value payload; parse according to value_type"
-  },
-
-  "scale_1eN": {
-    "type": "int8",
-    "min": -9,
-    "max": 9,
-    "desc": "Decimal scale 10^N (e.g., -3 = milli)"
   }
+
 }

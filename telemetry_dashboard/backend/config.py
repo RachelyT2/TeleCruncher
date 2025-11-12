@@ -1,4 +1,3 @@
-# --- Column mapping for each table type ---
 COLUMN_MAP = {
     "gpu_cache_telemetry_v1": {
         "composite_tag": "composite_tag",
@@ -69,7 +68,21 @@ COLUMN_MAP = {
         "value_bits": "value_bits_mean",
         "unit_code": "unit_code",
         "scale_1eN": "scale_1eN"
-    }
+    },
+    "gpu_compute_efficiency_v1": {
+        "device_id_ascii": "device_id_ascii",
+        "gpu_index": "gpu_index",
+        "time": "time",
+        "metric_id": "metric_id",
+        "value_float": "value_float"
+    },
+    "gpu_compute_efficiency_agg": {
+        "device_id_ascii": "device_id_ascii",
+        "gpu_index": "gpu_index",
+        "time": "time",
+        "metric_id": "metric_id",
+        "value_float": "value_float_mean"
+    },
 }
 
 
@@ -81,3 +94,21 @@ def get_columns(table_name: str, col_name: str) -> str:
         raise ValueError(f"Unknown column '{col_name}' for table '{table_name}'")
     
     return COLUMN_MAP[table_name][col_name]
+
+
+OPTIONS_METHODS_MAP = {
+    "gpu_mig_telemetry": {
+        "metrics": "get_available_metrics",
+        "gpus": "get_available_gpus",
+        "profiles": "get_available_profiles"
+    },
+    "gpu_cache_telemetry": {
+        "metrics": "get_available_metrics",
+        "gpus": "get_available_gpus",
+        "scopes": "get_available_scopes"
+    },
+    "cache_efficiency": {
+        "gpus": "get_available_gpus"
+    },
+}
+

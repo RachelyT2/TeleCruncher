@@ -71,7 +71,7 @@ SCHEMA_AGG = {
     },
     4: {
         "name": "gpu_compute_efficiency_agg",
-        "group_by": ["device_id_ascii", "metric_id"],
+        "group_by": ["device_id_ascii", "gpu_index", "metric_id"],
         #"group_by": ["composite_tag"],
         "agg_fields": ["value_float"]
     },

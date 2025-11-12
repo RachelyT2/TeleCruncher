@@ -54,11 +54,15 @@ class MigQueriesAggregation(MigAggregations):
             return []
         return sorted(df['gpu_i_profile'].dropna().astype(str).tolist())
 
+    def _unwrap_table(self, table_name: list[str]) -> str:
+        if not table_name:
+            return "gpu_mig_telemetry_v1"
+        return table_name[0]
 
     # 1. Tab1: Time-Bucketed Aggregation
     # @measure_performance_streaming  # REMOVED
     # @auto_streaming_wrapper  # REMOVED
-    def compute_tab1_agg(self, table, start_time, end_time, selected: dict, time_bucket = '1s'):
+    def compute_tab1_agg(self, table: list[str], start_time, end_time, selected: dict, time_bucket = '1s'):
         """
         Equivalent to:
         - Filter by metric and GPU
@@ -66,6 +70,7 @@ class MigQueriesAggregation(MigAggregations):
         - Group by time bucket and instance_key
         - Compute mean of value_numeric
         """
+        table = self._unwrap_table(table)
         profile_filter = f"AND gpu_i_profile = '{selected['profile']}'" if 'profile' in selected else ""
         query = f"""
         SELECT
@@ -85,6 +90,7 @@ class MigQueriesAggregation(MigAggregations):
     # @measure_performance_streaming  # REMOVED
     # @auto_streaming_wrapper  # REMOVED
     def compute_tab2_efficiency(self, table, start_time, end_time, selected: dict, time_bucket = '1s'):
+        table = self._unwrap_table(table)
         gpu_filter = (
             f"{get_columns(table,'gpu_index')} IN ({','.join(map(str, selected['selected_gpu']))})"
             if isinstance(selected['selected_gpu'], (list, tuple, set))
@@ -121,6 +127,7 @@ class MigQueriesAggregation(MigAggregations):
         - Pivot by metric_id to get GPU_UTILIZATION and TEMPERATURE
         - Drop rows with NULL values (using HAVING in SQL)
         """
+        table = self._unwrap_table(table)
         query = f"""
         SELECT
             time_bucket,
@@ -157,6 +164,7 @@ class MigQueriesAggregation(MigAggregations):
         - Pivot by metric_id (MEMORY_UTILIZATION, POWER_USAGE)
         - Drop rows with NULLs
         """
+        table = self._unwrap_table(table)
         query = f"""
         SELECT
             time_bucket,
@@ -193,6 +201,7 @@ class MigQueriesAggregation(MigAggregations):
         - Group by GPU and profile
         - Compute mean value
         """
+        table = self._unwrap_table(table)
         query = f"""
         SELECT
             {get_columns(table, 'gpu_index')} AS gpu_index,
@@ -216,6 +225,7 @@ class MigQueriesAggregation(MigAggregations):
         - Pivot to get all metrics per profile
         - Fill NULL with 0
         """
+        table = self._unwrap_table(table)
         query = f"""
         SELECT
             {get_columns(table, 'gpu_i_profile')} AS gpu_i_profile,
@@ -242,6 +252,7 @@ class MigQueriesAggregation(MigAggregations):
         - Filter by metric and GPU
         - Return all raw values (no aggregation)
         """
+        table = self._unwrap_table(table)
         query = f"""
         SELECT
             {get_columns(table, 'gpu_index')} AS gpu_index,

@@ -21,13 +21,11 @@ def render(ctx):
     Note: This module doesn't use pre-loaded data.
     Each tab loads its own data via backend aggregations.
     """
-    table_name = ctx.get("table", "gpu_mig_telemetry_v1")
+    table_name = ctx.get("table")
     
     # Fetch available options from backend
     try:
-        # Extract base name without _v1 suffix
-        base_table = table_name.replace("_v1", "").replace("_agg", "")
-        options = get_available_options(base_table)
+        options = get_available_options(table_name)
         available_metrics = options.get("metrics", [])
         available_gpus = options.get("gpus", [])
         available_profiles = options.get("profiles", [])
@@ -236,8 +234,7 @@ def update_tab1(n, metric, gpu, profile, table_name, s_date, s_time, e_date, e_t
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
     
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab1_agg", base_table, selected, start_iso, end_iso)
+    df, _ = load_data("compute_tab1_agg", table_name, selected, start_iso, end_iso)
     
     print(f"📊 Tab1 received data: {len(df)} rows")
     if not df.empty:
@@ -247,14 +244,22 @@ def update_tab1(n, metric, gpu, profile, table_name, s_date, s_time, e_date, e_t
         return html.Div("⚠️ No data found for the selected combination.")
     
     # Convert column names to lowercase for consistency
+    # Convert column names to lowercase for consistency
     df.columns = df.columns.str.lower()
     
     fig = px.line(
         df, x='time', y='value_numeric', color='instance_key',
         title=f"{metric} over Time — GPU {gpu}" + (f" | Profile: {profile}" if profile else ""),
-        template='plotly_dark'
+        template='plotly_dark',
+        markers=True  # Add markers to see data points
     )
-    fig.update_layout(hovermode='x unified', height=600)
+    fig.update_layout(
+        hovermode='x unified', 
+        height=600,
+        xaxis_title="Time",
+        yaxis_title=metric
+    )
+    fig.update_traces(line=dict(width=2), marker=dict(size=6))
     return dcc.Graph(figure=fig)
 
 
@@ -277,10 +282,9 @@ def update_tab2(n, gpu, table_name, s_date, s_time, e_date, e_time):
     selected = {"selected_gpu": int(gpu)}
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab2_efficiency", base_table, selected, start_iso, end_iso)
-    
+
+    df, _ = load_data("compute_tab2_efficiency", table_name, selected, start_iso, end_iso)
+
     print(f"📊 Tab2 received data: {len(df)} rows")
     if not df.empty:
         print(f"   Columns: {df.columns.tolist()}")
@@ -319,10 +323,9 @@ def update_tab3(n, gpu, table_name, s_date, s_time, e_date, e_time):
     selected = {"gpu_index": int(gpu)}
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab3_wide", base_table, selected, start_iso, end_iso)
-    
+
+    df, _ = load_data("compute_tab3_wide", table_name, selected, start_iso, end_iso)
+
     print(f"📊 Tab3 received data: {len(df)} rows")
     if not df.empty:
         print(f"   Columns: {df.columns.tolist()}")
@@ -360,10 +363,9 @@ def update_tab4(n, gpu, table_name, s_date, s_time, e_date, e_time):
     selected = {"gpu_index": int(gpu)}
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab4_wide", base_table, selected, start_iso, end_iso)
-    
+
+    df, _ = load_data("compute_tab4_wide", table_name, selected, start_iso, end_iso)
+
     print(f"📊 Tab4 received data: {len(df)} rows")
     if not df.empty:
         print(f"   Columns: {df.columns.tolist()}")
@@ -401,10 +403,9 @@ def update_tab5(n, metric, table_name, s_date, s_time, e_date, e_time):
     selected = {"metric": metric}
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab5_heatmap", base_table, selected, start_iso, end_iso)
-    
+
+    df, _ = load_data("compute_tab5_heatmap", table_name, selected, start_iso, end_iso)
+
     print(f"📊 Tab5 received data: {len(df)} rows")
     if not df.empty:
         print(f"   Columns: {df.columns.tolist()}")
@@ -462,10 +463,9 @@ def update_tab6(n, gpu, table_name, s_date, s_time, e_date, e_time):
     selected = {"selected_gpu": int(gpu)}
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab6_radar", base_table, selected, start_iso, end_iso)
-    
+
+    df, _ = load_data("compute_tab6_radar", table_name, selected, start_iso, end_iso)
+
     print(f"📊 Tab6 received data: {len(df)} rows")
     if not df.empty:
         print(f"   Columns: {df.columns.tolist()}")
@@ -531,10 +531,9 @@ def update_tab7(n, metric, gpu, table_name, s_date, s_time, e_date, e_time):
     selected = {"metric": metric, "gpu": int(gpu)}
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab7_box", base_table, selected, start_iso, end_iso)
-    
+
+    df, _ = load_data("compute_tab7_box", table_name, selected, start_iso, end_iso)
+
     print(f"📊 Tab7 received data: {len(df)} rows")
     if not df.empty:
         print(f"   Columns: {df.columns.tolist()}")
