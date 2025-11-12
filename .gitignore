@@ -3,6 +3,7 @@ __pycache__/
 *.pyo
 *.pyd
 .env
+data_generators_2.py
 
 # Ignore bin folders and binary files
 bin/
@@ -11,3 +12,6 @@ venv/
 logs.db
 plugins/*
 .vscode/
+
+
+fake_data_generator/custom_input_csv/

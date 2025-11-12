@@ -113,8 +113,7 @@ class GPUBatchGenerator:
     ) -> List[TelemetryRecord]:
         """Fallback to regular generation without GPU"""
         try:
-            from .data_generators import RecordDataPopulator
-            
+            from .data_generators import RecordDataPopulator            
             populator = RecordDataPopulator(self.schema_processor)
             records = []
             
