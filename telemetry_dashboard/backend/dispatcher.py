@@ -2,12 +2,14 @@ from telemetry_dashboard.backend.aggregations.mig_queries_aggregation import Mig
 from telemetry_dashboard.backend.aggregations.cache_queries_aggregation import CacheQueriesAggregation
 from telemetry_dashboard.backend.aggregations.telemetry_queries_aggregation import TelemetryQueriesAggregation
 from telemetry_dashboard.backend.aggregations.cache_efficiency_queries import CacheEfficiencyQueries
+from telemetry_dashboard.backend.aggregations.edc_queries_aggregation import EdcQueriesAggregation
 
 # Create singleton instances
 _mig_aggregations = MigQueriesAggregation()
 _cache_aggregations = CacheQueriesAggregation()
 _telemetry_aggregations = TelemetryQueriesAggregation()
 _cache_efficiency = CacheEfficiencyQueries()
+_edc_aggregations = EdcQueriesAggregation()
 
 # Map of class names to instance methods
 GRAPH_DISPATCHER = {
@@ -28,6 +30,15 @@ GRAPH_DISPATCHER = {
         "compute_tab5_evictions": _cache_aggregations.compute_tab5_evictions,
         "compute_tab6_radar": _cache_aggregations.compute_tab6_radar,
         "compute_tab7_distribution": _cache_aggregations.compute_tab7_distribution
+    },
+      "EdcQueriesAggregation": {
+        "compute_tab1_timeseries": _edc_aggregations.compute_tab1_timeseries,
+        "compute_tab2_error_by_category": _edc_aggregations.compute_tab2_error_by_category,
+        "compute_tab3_error_by_severity": _edc_aggregations.compute_tab3_error_by_severity,
+        "compute_tab4_heatmap": _edc_aggregations.compute_tab4_heatmap,
+        "compute_tab5_memory_location": _edc_aggregations.compute_tab5_memory_location,
+        "compute_tab6_radar": _edc_aggregations.compute_tab6_radar,
+        "compute_tab7_distribution": _edc_aggregations.compute_tab7_distribution
     },
     "TelemetryQueriesAggregation": {
         "compute_tab1_timeseries": _telemetry_aggregations.compute_tab1_timeseries,
