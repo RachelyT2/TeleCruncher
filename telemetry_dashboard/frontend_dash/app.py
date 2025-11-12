@@ -1,9 +1,13 @@
+import sys
+import os
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 import importlib
 import datetime
 from dash import Dash, dcc, html, Input, Output, State
 from utils.data_loader import get_available_tables
 from dash.exceptions import PreventUpdate
 from dashboards import cache_efficiency
+from telemetry_dashboard.frontend_dash.dashboards import gpu_edc_telemetry
 
 app = Dash(__name__, suppress_callback_exceptions=True)
 server = app.server
@@ -27,6 +31,12 @@ try:
     print("✅ Imported gpu_telemetry module")
 except ImportError as e:
     print(f"⚠️ Could not import gpu_telemetry: {e}")
+    
+try:
+    from telemetry_dashboard.frontend_dash.dashboards import gpu_edc_telemetry
+    print("✅ Imported gpu_edg_telemetry module")
+except ImportError as e:
+    print(f"⚠️ Could not import gpu_edg_telemetry: {e}")
 
 try:
     from dashboards import gpu_compute_efficiency

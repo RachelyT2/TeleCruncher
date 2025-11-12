@@ -49,14 +49,14 @@ class ComputeQueriesAggregation:
         device_filter = f"AND {get_columns(table,'device_id_ascii')} = '{selected['device_id']}'" if 'device_id' in selected and selected['device_id'] else ""
         
         query = f"""
-        SELECT date_bin('{time_bucket}', {get_columns(table,'timestamp_ns')}) AS time,
+        SELECT date_bin('{time_bucket}', {get_columns(table,'time')}) AS time,
                {get_columns(table,'gpu_index')} AS gpu_index,
                {get_columns(table,'metric_id')} AS metric_id,
                {get_columns(table,'device_id_ascii')} AS device_id,
                AVG(CAST({get_columns(table,'value_float')} AS FLOAT)) AS value_float
         FROM {table}
-        WHERE {get_columns(table,'timestamp_ns')} >= '{start_time}' 
-          AND {get_columns(table,'timestamp_ns')} <= '{end_time}'
+        WHERE {get_columns(table,'time')} >= '{start_time}' 
+          AND {get_columns(table,'time')} <= '{end_time}'
           {gpu_filter} {metric_filter} {device_filter}
         GROUP BY time, gpu_index, metric_id, device_id
         ORDER BY time ASC
@@ -86,8 +86,8 @@ class ComputeQueriesAggregation:
                AVG(CASE WHEN {metric_id_col} = 'SM_CLOCK_MHZ' 
                    THEN CAST({value_col} AS FLOAT) END) AS sm_clock_mhz
         FROM {table}
-        WHERE {get_columns(table,'timestamp_ns')} >= '{start_time}' 
-          AND {get_columns(table,'timestamp_ns')} <= '{end_time}' {gpu_filter} {device_filter}
+        WHERE {get_columns(table,'time')} >= '{start_time}' 
+          AND {get_columns(table,'time')} <= '{end_time}' {gpu_filter} {device_filter}
         GROUP BY gpu_index, device_id
         ORDER BY gpu_index
         """
@@ -106,8 +106,8 @@ class ComputeQueriesAggregation:
                {get_columns(table,'device_id_ascii')} AS device_id,
                AVG(CAST({value_col} AS FLOAT)) AS avg_value
         FROM {table}
-        WHERE {get_columns(table,'timestamp_ns')} >= '{start_time}' 
-          AND {get_columns(table,'timestamp_ns')} <= '{end_time}' {metric_filter}
+        WHERE {get_columns(table,'time')} >= '{start_time}' 
+          AND {get_columns(table,'time')} <= '{end_time}' {metric_filter}
         GROUP BY gpu_index, device_id
         ORDER BY device_id, gpu_index
         """
@@ -125,7 +125,7 @@ class ComputeQueriesAggregation:
         value_col = get_columns(table, 'value_float')
         
         query = f"""
-        SELECT date_bin('{time_bucket}', {get_columns(table,'timestamp_ns')}) AS time,
+        SELECT date_bin('{time_bucket}', {get_columns(table,'time')}) AS time,
                AVG(CASE WHEN {metric_id_col} = 'GPU_UTILIZATION_PCT' 
                    THEN CAST({value_col} AS FLOAT) END) AS gpu_utilization_pct,
                AVG(CASE WHEN {metric_id_col} = 'SM_OCCUPANCY_PCT' 
@@ -135,8 +135,8 @@ class ComputeQueriesAggregation:
                AVG(CASE WHEN {metric_id_col} = 'SM_CLOCK_MHZ' 
                    THEN CAST({value_col} AS FLOAT) END) AS sm_clock_mhz
         FROM {table}
-        WHERE {get_columns(table,'timestamp_ns')} >= '{start_time}' 
-          AND {get_columns(table,'timestamp_ns')} <= '{end_time}'
+        WHERE {get_columns(table,'time')} >= '{start_time}' 
+          AND {get_columns(table,'time')} <= '{end_time}'
           {gpu_filter} {device_filter}
         GROUP BY time
         ORDER BY time ASC
@@ -153,11 +153,11 @@ class ComputeQueriesAggregation:
         metric_filter = f"AND {get_columns(table,'metric_id')} = 'SM_CLOCK_MHZ'"
         
         query = f"""
-        SELECT date_bin('{time_bucket}', {get_columns(table,'timestamp_ns')}) AS time,
+        SELECT date_bin('{time_bucket}', {get_columns(table,'time')}) AS time,
                AVG(CAST({get_columns(table,'value_float')} AS FLOAT)) AS sm_clock_mhz
         FROM {table}
-        WHERE {get_columns(table,'timestamp_ns')} >= '{start_time}' 
-          AND {get_columns(table,'timestamp_ns')} <= '{end_time}'
+        WHERE {get_columns(table,'time')} >= '{start_time}' 
+          AND {get_columns(table,'time')} <= '{end_time}'
           {gpu_filter} {device_filter} {metric_filter}
         GROUP BY time
         ORDER BY time ASC
@@ -183,8 +183,8 @@ class ComputeQueriesAggregation:
                AVG(CASE WHEN {metric_id_col} = 'WARP_EXECUTION_EFFICIENCY_PCT' 
                    THEN CAST({value_col} AS FLOAT) END) AS WARP_EXECUTION_EFFICIENCY_PCT
         FROM {table}
-        WHERE {get_columns(table,'timestamp_ns')} >= '{start_time}' 
-          AND {get_columns(table,'timestamp_ns')} <= '{end_time}' {device_filter}
+        WHERE {get_columns(table,'time')} >= '{start_time}' 
+          AND {get_columns(table,'time')} <= '{end_time}' {device_filter}
         GROUP BY gpu_index
         ORDER BY gpu_index
         """
@@ -202,13 +202,13 @@ class ComputeQueriesAggregation:
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
         
         query = f"""
-        SELECT {get_columns(table,'timestamp_ns')} AS time,
+        SELECT {get_columns(table,'time')} AS time,
                {get_columns(table,'gpu_index')} AS gpu_index,
                {get_columns(table,'device_id_ascii')} AS device_id,
                CAST({get_columns(table,'value_float')} AS FLOAT) AS value_float
         FROM {table}
-        WHERE {get_columns(table,'timestamp_ns')} >= '{start_time}' 
-          AND {get_columns(table,'timestamp_ns')} <= '{end_time}'
+        WHERE {get_columns(table,'time')} >= '{start_time}' 
+          AND {get_columns(table,'time')} <= '{end_time}'
           {metric_filter} {gpu_filter}
         ORDER BY time ASC
         """
