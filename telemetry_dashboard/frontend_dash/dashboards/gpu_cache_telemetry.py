@@ -281,10 +281,7 @@ def update_tab1(load_clicks, relayout_data, gpu, scope, table_name, s_date, s_ti
     if scope:
         selected["scope"] = scope
 
-
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    
-    df, table_used = load_data("compute_tab1_timeseries", base_table, selected, start_iso, end_iso)
+    df, table_used = load_data("compute_tab1_timeseries", table_name, selected, start_iso, end_iso)
 
     if df.empty:
         fig = go.Figure()
@@ -343,10 +340,9 @@ def update_tab2(n, gpu, table_name, s_date, s_time, e_date, e_time):
     
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab2_hit_rates", base_table, selected, start_iso, end_iso)
-    
+
+    df, _ = load_data("compute_tab2_hit_rates", table_name, selected, start_iso, end_iso)
+
     if df.empty:
         return html.Div("⚠️ No data found.")
     
@@ -393,10 +389,9 @@ def update_tab3(n, gpu, table_name, s_date, s_time, e_date, e_time):
     
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab3_bytes", base_table, selected, start_iso, end_iso)
-    
+
+    df, _ = load_data("compute_tab3_bytes", table_name, selected, start_iso, end_iso)
+
     if df.empty:
         return html.Div("⚠️ No data found.")
     
@@ -437,10 +432,9 @@ def update_tab4(n, metric, table_name, s_date, s_time, e_date, e_time):
     selected = {"metric": metric}
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab4_heatmap", base_table, selected, start_iso, end_iso)
-    
+
+    df, _ = load_data("compute_tab4_heatmap", table_name, selected, start_iso, end_iso)
+
     if df.empty:
         return html.Div("⚠️ No data found.")
     
@@ -524,9 +518,7 @@ def update_tab5(load_clicks, relayout_data, gpu, scope, table_name,
     if scope:
         selected["scope"] = scope
 
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-
-    df, table_used = load_data("compute_tab5_evictions", base_table, selected, start_iso, end_iso)
+    df, table_used = load_data("compute_tab5_evictions", table_name, selected, start_iso, end_iso)
 
     if df.empty:
         fig = go.Figure()
@@ -591,10 +583,9 @@ def update_tab6(n, gpu, table_name, s_date, s_time, e_date, e_time):
     selected = {"gpu_index": int(gpu)}
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab6_radar", base_table, selected, start_iso, end_iso)
-    
+
+    df, _ = load_data("compute_tab6_radar", table_name, selected, start_iso, end_iso)
+
     if df.empty:
         return html.Div("⚠️ No data found.")
     
@@ -651,10 +642,9 @@ def update_tab7(n, metric, gpu, table_name, s_date, s_time, e_date, e_time):
     selected = {"metric": metric, "gpu_index": int(gpu)}
     start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    base_table = table_name.replace("_v1", "").replace("_agg", "")
-    df, _ = load_data("compute_tab7_distribution", base_table, selected, start_iso, end_iso)
-    
+
+    df, _ = load_data("compute_tab7_distribution", table_name, selected, start_iso, end_iso)
+
     if df.empty:
         return html.Div("⚠️ No data found.")
     
