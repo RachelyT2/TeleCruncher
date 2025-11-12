@@ -6,7 +6,7 @@ from src.telemetry.schema_loader import SCHEMA_AGG
 
 
 class TelemetryAggregator:
-    def __init__(self, db_writer, flush_interval: int = 60, bucket_seconds: int = 60):
+    def __init__(self, db_writer, flush_interval: int = 360, bucket_seconds: int = 360):
         self.db_writer = db_writer
         self.flush_interval = flush_interval
         self.bucket_seconds = bucket_seconds
