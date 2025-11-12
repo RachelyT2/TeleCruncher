@@ -110,6 +110,5 @@ OPTIONS_METHODS_MAP = {
     "cache_efficiency": {
         "gpus": "get_available_gpus"
     },
-    # הוסף כאן טבלאות נוספות בצורה דומה
 }
 

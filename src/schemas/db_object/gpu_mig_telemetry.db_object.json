@@ -9,7 +9,7 @@
   "gpu_index": {
     "type": "uint8",
     "min": 0,
-    "max": 15,
+    "max": 5,
     "desc": "GPU index in host (0..N-1)"
   },
   "timestamp_ns": {
@@ -53,12 +53,6 @@
   "value_bits": {
     "type": "uint64",
     "desc": "Raw value payload; parse according to value_type"
-  },
-
-  "scale_1eN": {
-    "type": "int8",
-    "min": -9,
-    "max": 9,
-    "desc": "Decimal scale 10^N (e.g., -3 = milli)"
   }
+
 }

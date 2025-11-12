@@ -34,7 +34,7 @@ GRAPH_DISPATCHER = {
         "compute_tab2_top": _telemetry_aggregations.compute_tab2_top,
         "compute_tab3_heatmap": _telemetry_aggregations.compute_tab3_heatmap,
         "compute_tab4_distribution": _telemetry_aggregations.compute_tab4_distribution,
-        "compute_tab5_radar": _telemetry_aggregations.compute_tab5_radar,
+        "compute_tab5_radar": _telemetry_aggregations.compute_tab5_radar
     },
     "CacheEfficiencyQueries": {
         "compute_cache_timebucketed": _cache_efficiency.compute_cache_timebucketed,
