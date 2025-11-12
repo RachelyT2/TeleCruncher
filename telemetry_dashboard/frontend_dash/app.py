@@ -4,6 +4,7 @@ from dash import Dash, dcc, html, Input, Output, State
 from utils.data_loader import get_available_tables
 from dash.exceptions import PreventUpdate
 from dashboards import cache_efficiency
+from dashboards import mig_cache_efficiency
 
 app = Dash(__name__, suppress_callback_exceptions=True)
 server = app.server

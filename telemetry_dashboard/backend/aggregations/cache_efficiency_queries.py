@@ -1,21 +1,12 @@
 import os
 import sys
 import pandas as pd
-import numpy as np
 from datetime import datetime
-
-
-from dash import Dash, dcc, html, Input, Output
-import plotly.express as px
-import plotly.graph_objects as go
-from plotly.subplots import make_subplots
-from dash.exceptions import PreventUpdate
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 sys.path.append(BASE_DIR)
 from telemetry_dashboard.backend.core.db_connector import InfluxDBConnector as InfluxReader
 from telemetry_dashboard.backend.aggregations.research.mig_aggregations import MigAggregations
-from src.utils.decorators import measure_performance_streaming, auto_streaming_wrapper
 from telemetry_dashboard.backend.config import get_columns
 
 
@@ -96,19 +87,23 @@ class CacheEfficiencyQueries(MigAggregations):
                 ELSE NULL 
             END) AS l2_hit_ratio,
 
-            AVG(CASE WHEN compute_sub.metric_id = 'GPU_UTILIZATION_PCT' THEN CAST(compute_sub.value_float AS FLOAT) END) AS GPU_UTILIZATION_PCT,
-            AVG(CASE WHEN compute_sub.metric_id = 'SM_OCCUPANCY_PCT' THEN CAST(compute_sub.value_float AS FLOAT) END) AS SM_OCCUPANCY_PCT,
-            AVG(CASE WHEN compute_sub.metric_id = 'WARP_EXECUTION_EFFICIENCY_PCT' THEN CAST(compute_sub.value_float AS FLOAT) END) AS WARP_EXECUTION_EFFICIENCY_PCT
+            AVG(CASE WHEN compute_sub.metric_id = 'GPU_UTILIZATION_PCT' THEN CAST(compute_sub.{get_columns(compute_table, 'value_float')} AS FLOAT) END) AS GPU_UTILIZATION_PCT,
+            AVG(CASE WHEN compute_sub.metric_id = 'SM_OCCUPANCY_PCT' THEN CAST(compute_sub.{get_columns(compute_table, 'value_float')} AS FLOAT) END) AS SM_OCCUPANCY_PCT,
+            AVG(CASE WHEN compute_sub.metric_id = 'WARP_EXECUTION_EFFICIENCY_PCT' THEN CAST(compute_sub.{get_columns(compute_table, 'value_float')} AS FLOAT) END) AS WARP_EXECUTION_EFFICIENCY_PCT
 
         FROM (
             SELECT {get_columns(cache_table, 'time')}, {get_columns(cache_table, 'l1_hits')}, {get_columns(cache_table, 'l1_misses')}, {get_columns(cache_table, 'l2_hits')}, {get_columns(cache_table, 'l2_misses')}, {get_columns(cache_table, 'gpu_index')}
             FROM {cache_table}
             WHERE {get_columns(cache_table, 'gpu_index')} = {int(selected['gpu_index'])}
+            AND {get_columns(cache_table, 'time')} >= '{start_time}'
+            AND {get_columns(cache_table, 'time')} <= '{end_time}'
         ) AS cache_sub
         LEFT JOIN (
             SELECT {get_columns(compute_table, 'time')}, {get_columns(compute_table, 'metric_id')}, {get_columns(compute_table, 'value_float')}, {get_columns(compute_table, 'gpu_index')}
             FROM {compute_table}
             WHERE {get_columns(compute_table, 'gpu_index')} = {int(selected['gpu_index'])}
+            AND {get_columns(compute_table, 'time')} >= '{start_time}'
+            AND {get_columns(compute_table, 'time')} <= '{end_time}'
         ) AS compute_sub
         ON cache_sub.{get_columns(cache_table, 'time')} = compute_sub.time AND cache_sub.{get_columns(cache_table, 'gpu_index')} = compute_sub.gpu_index
         GROUP BY time_bucket
@@ -145,19 +140,23 @@ class CacheEfficiencyQueries(MigAggregations):
             -- Warp Execution Efficiency
             AVG(CASE 
                 WHEN compute_sub.metric_id = 'WARP_EXECUTION_EFFICIENCY_PCT' 
-                THEN CAST(compute_sub.value_float AS FLOAT)
+                THEN CAST(compute_sub.{get_columns(compute_table, 'value_float')} AS FLOAT)
             END) AS WARP_EXECUTION_EFFICIENCY_PCT
 
         FROM (
             SELECT {get_columns(cache_table, 'time')}, {get_columns(cache_table, 'l1_hits')}, {get_columns(cache_table, 'l1_misses')}, {get_columns(cache_table, 'gpu_index')}
             FROM {cache_table}
             WHERE {get_columns(cache_table, 'gpu_index')} = {int(selected['gpu_index'])}
+            AND {get_columns(cache_table, 'time')} >= '{start_time}'
+            AND {get_columns(cache_table, 'time')} <= '{end_time}'
         ) AS cache_sub
         LEFT JOIN (
             SELECT {get_columns(compute_table, 'time')}, {get_columns(compute_table, 'metric_id')}, {get_columns(compute_table, 'value_float')}, {get_columns(compute_table, 'gpu_index')}
             FROM {compute_table}
             WHERE {get_columns(compute_table, 'gpu_index')} = {int(selected['gpu_index'])}
             AND {get_columns(compute_table, 'metric_id')} = 'WARP_EXECUTION_EFFICIENCY_PCT'
+            AND {get_columns(compute_table, 'time')} >= '{start_time}'
+            AND {get_columns(compute_table, 'time')} <= '{end_time}'
         ) AS compute_sub
         ON cache_sub.{get_columns(cache_table, 'time')} = compute_sub.time AND cache_sub.{get_columns(cache_table, 'gpu_index')} = compute_sub.gpu_index
 
@@ -195,18 +194,22 @@ class CacheEfficiencyQueries(MigAggregations):
                     ELSE NULL
                 END) AS l1_miss_ratio,
                 AVG(CASE WHEN compute_sub.metric_id = 'GPU_UTILIZATION_PCT'
-                        THEN CAST(compute_sub.value_float AS FLOAT)
+                        THEN CAST(compute_sub.{get_columns(compute_table, 'value_float')} AS FLOAT)
                 END) AS GPU_UTILIZATION_PCT
             FROM (
                 SELECT {get_columns(cache_table, 'time')}, {get_columns(cache_table, 'l1_hits')}, {get_columns(cache_table, 'l1_misses')}, {get_columns(cache_table, 'gpu_index')}
                 FROM {cache_table}
                 WHERE {get_columns(cache_table, 'gpu_index')} = {int(selected['gpu_index'])}
+                AND {get_columns(cache_table, 'time')} >= '{start_time}'
+                AND {get_columns(cache_table, 'time')} <= '{end_time}'
             ) AS cache_sub
             LEFT JOIN (
                 SELECT {get_columns(compute_table, 'time')}, {get_columns(compute_table, 'metric_id')}, {get_columns(compute_table, 'value_float')}, {get_columns(compute_table, 'gpu_index')}
                 FROM {compute_table}
                 WHERE {get_columns(compute_table, 'gpu_index')} = {int(selected['gpu_index'])}
                 AND {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
+                AND {get_columns(compute_table, 'time')} >= '{start_time}'
+                AND {get_columns(compute_table, 'time')} <= '{end_time}'
             ) AS compute_sub
             ON cache_sub.{get_columns(cache_table, 'time')} = compute_sub.time AND cache_sub.{get_columns(cache_table, 'gpu_index')} = compute_sub.gpu_index
             GROUP BY time_bucket
