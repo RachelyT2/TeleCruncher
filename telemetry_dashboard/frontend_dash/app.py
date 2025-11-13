@@ -37,6 +37,16 @@ try:
 except ImportError as e:
     LOGGER.warning(f"Could not import gpu_compute_efficiency: {e}")
 
+try:
+    from dashboards import cache_efficiency
+except ImportError as e:
+    LOGGER.warning(f"Could not import gpu_compute_efficiency: {e}")
+
+try:
+    from dashboards import mig_cache_efficiency
+except ImportError as e:
+    LOGGER.warning(f"Could not import gpu_compute_efficiency: {e}")
+
 
 try:
     tables = get_available_tables()
