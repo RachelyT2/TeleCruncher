@@ -11,7 +11,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from src.telemetry.schema_loader import SCHEMA_METADATA
 from src.utils.decorators import log_latency
 from influxdb_client_3 import InfluxDBClient3
-from src.telemetry.Split_tags_and_fields import SplitTagsAndFields
+from src.telemetry.split_tags_and_fields import SplitTagsAndFields
 from src.telemetry.schema_loader import COMPOSITE_TAG_FIELDS 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
