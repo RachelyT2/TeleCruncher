@@ -158,13 +158,6 @@ class RecordDataPopulator:
     ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
         """Populate record data for schema"""
         data = self._generate_clean(seq_id, timestamp)
-        # ts = data.get("timestamp", 0)
-        # if not ts:
-        #     ts = data.get("timestamp_ns", 0)
-        # from datetime import datetime
-        # readable = datetime.fromtimestamp(ts / 1e9)
-        # print("Current time:", readable)
-
 
         fault_details: List[Dict[str, Any]] = []
 

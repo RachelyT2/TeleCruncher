@@ -1,10 +1,7 @@
-"""
-Updated Binary schema processor with enhanced enum support
-"""
-
 from typing import Dict, Any, Optional, List
 import json
 import os
+import logging
 
 # Check numpy availability
 try:
@@ -18,8 +15,7 @@ class BinarySchemaProcessor:
     
     def __init__(self, schema: Dict[str, Any], types_file: Optional[str] = None):
         """
-        Initialize the binary schema processor
-        
+        Initialize the binary schema processor        
         Args:
             schema: Schema dictionary containing field definitions
             types_file: Optional path to external types mapping file
@@ -81,10 +77,8 @@ class BinarySchemaProcessor:
     def _load_type_mapping(self, types_file: Optional[str]) -> Dict[str, str]:
         """
         Load type mapping from external file
-        
         Args:
             types_file: Path to JSON file containing type mappings
-            
         Returns:
             Dictionary mapping original types to target types
         """
@@ -93,7 +87,7 @@ class BinarySchemaProcessor:
                 with open(types_file, 'r', encoding='utf-8') as f:
                     return json.load(f)
             except Exception as e:
-                print(f"Warning: Could not load types file: {e}")
+                logging.warning(f"Could not load types file: {e}")
         
         # Default mapping updated for new schema
         return {
@@ -111,10 +105,8 @@ class BinarySchemaProcessor:
     def _map_type(self, original_type: str) -> str:
         """
         Map type from schema to Python/NumPy type
-        
         Args:
             original_type: Original type string from schema
-            
         Returns:
             Mapped type string
         """
@@ -125,10 +117,8 @@ class BinarySchemaProcessor:
     def _process_enum(self, field_info: Dict[str, Any]) -> Dict[str, Any]:
         """
         Process enum from new format with values array
-        
         Args:
             field_info: Field information dictionary
-            
         Returns:
             Dictionary mapping enum indices to values
         """
@@ -149,10 +139,8 @@ class BinarySchemaProcessor:
     def get_enum_values(self, field_name: str) -> List[str]:
         """
         Get enum values for a field
-        
         Args:
             field_name: Name of the enum field
-            
         Returns:
             List of enum string values
         """
@@ -164,11 +152,9 @@ class BinarySchemaProcessor:
     def get_enum_index(self, field_name: str, value: str) -> Optional[int]:
         """
         Get enum index for a string value
-        
         Args:
             field_name: Name of the enum field
             value: String value to find
-            
         Returns:
             Index of the value, or None if not found
         """
@@ -183,11 +169,9 @@ class BinarySchemaProcessor:
     def validate_enum_value(self, field_name: str, index: int) -> bool:
         """
         Validate that an enum index is valid
-        
         Args:
             field_name: Name of the enum field
             index: Index to validate
-            
         Returns:
             True if valid, False otherwise
         """
@@ -199,11 +183,9 @@ class BinarySchemaProcessor:
     def validate_constrained_value(self, field_name: str, value: Any) -> bool:
         """
         Validate value against field constraints
-        
         Args:
             field_name: Name of the field
             value: Value to validate
-            
         Returns:
             True if valid, False otherwise
         """
@@ -224,7 +206,6 @@ class BinarySchemaProcessor:
     def _validate_schema(self):
         """
         Validate the new schema format with enhanced checks
-        
         Raises:
             ValueError: If schema validation fails
         """
@@ -302,7 +283,6 @@ class BinarySchemaProcessor:
     def get_schema_summary(self) -> Dict[str, Any]:
         """
         Get summary information about the schema
-        
         Returns:
             Dictionary with schema statistics and information
         """

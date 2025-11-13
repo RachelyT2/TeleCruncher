@@ -1,12 +1,4 @@
-
-"""
-Binary record packer with CRC and fixed bit support
-"""
 import logging
-import math
-import struct
-from typing import Dict, Any
-
 from .binary_schema import BinarySchemaProcessor
 # from .crc32c import crc32c
 from . import crc32c

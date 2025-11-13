@@ -54,7 +54,7 @@ SCHEMA_AGG = {
     1: {
         "name": "gpu_edc_telemetry_agg",
         #"group_by": ["composite_tag"],
-        "group_by": ["error_category", "error_severity", "gpu_index"],
+        "group_by": ["error_category", "error_severity", "gpu_index","device_id_ascii","memory_location","recovery_action","affected_component","error_signature"],
         "agg_fields": ["error_count"]
     },
     2: {
@@ -71,14 +71,14 @@ SCHEMA_AGG = {
     },
     4: {
         "name": "gpu_compute_efficiency_agg",
-        "group_by": ["device_id_ascii", "metric_id"],
+        "group_by": ["device_id_ascii", "gpu_index", "metric_id"],
         #"group_by": ["composite_tag"],
         "agg_fields": ["value_float"]
     },
     5: {
         "name": "gpu_telemetry_agg",
         #"group_by": ["composite_tag"],
-        "group_by": ["metric_id", "gpu_index","device_id_ascii"],
+        "group_by": ["metric_id", "gpu_index","device_id_ascii","scope", "block_id","thread_id"],
         "agg_fields": ["value_bits"]
     }
 }
@@ -92,6 +92,9 @@ COMPOSITE_TAG_FIELDS = {
         "error_category",
         "error_severity",
         "recovery_action",
+        "error_signature",
+        "affected_component",
+        "memory_location"
     ],
     2: [  
         "device_id_ascii",

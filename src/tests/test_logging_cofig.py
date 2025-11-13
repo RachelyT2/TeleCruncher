@@ -1,4 +1,3 @@
-# tests/test_logging_console.py
 import logging
 from src.utils.logging_config import setup_logging
 

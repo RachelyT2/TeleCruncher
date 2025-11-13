@@ -11,10 +11,6 @@
       "min": 0,
       "max": 5
     },
-    "seq_no": {
-      "type": "uint32",
-      "desc": "Monotonic packet sequence"
-    },
     "timestamp_ns": {
       "type": "uint64",
       "desc": "Unix time nanoseconds"

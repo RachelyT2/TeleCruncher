@@ -1,13 +1,8 @@
-"""
-Data Loader Utility
-Communicates with backend API to fetch telemetry data
-"""
-
 import requests
 import pandas as pd
 
+from telemetry_dashboard.frontend_dash.app import LOGGER
 API_BASE = "http://127.0.0.1:8000/api"
-
 
 def get_available_tables():
     """Return list of table metadata from backend /api/tables"""
@@ -16,7 +11,7 @@ def get_available_tables():
         r.raise_for_status()
         return r.json()
     except Exception as e:
-        print(f"[GET_TABLES] ❌ Failed to fetch tables: {e}")
+        LOGGER.warning(f"[GET_TABLES] Failed to fetch tables: {e}")
         return []
 
 
@@ -27,22 +22,11 @@ def get_available_options(table_name: str):
     try:
         r = requests.get(f"{API_BASE}/telemetry/options/{table_name}", timeout=10)
         r.raise_for_status()
-        data = r.json()
-        
-        print(f"[GET_OPTIONS] ✅ Fetched options for {table_name}:")
-        print(f"  - Metrics: {len(data.get('metrics', []))}")
-        print(f"  - GPUs: {len(data.get('gpus', []))}")
-        
-        # Support both 'profiles' (MIG) and 'scopes' (Cache)
-        if 'scopes' in data:
-            print(f"  - Scopes: {len(data.get('scopes', []))}")
-        if 'profiles' in data:
-            print(f"  - Profiles: {len(data.get('profiles', []))}")
-        
+        data = r.json()       
         return data
         
     except Exception as e:
-        print(f"[GET_OPTIONS] ⚠️ Failed: {e}")
+        LOGGER.warning(f"[GET_OPTIONS] Failed: {e}")
         return {"metrics": [], "gpus": [], "scopes": [], "profiles": []}
 
 
@@ -61,25 +45,22 @@ def load_data(func_name: str, table_name: str, selected: dict, start_iso: str, e
         r.raise_for_status()
         res = r.json()
     except requests.exceptions.Timeout:
-        print(f"[LOAD_DATA] ⏱️ Request timeout for {func_name}")
+        LOGGER.warning(f"[LOAD_DATA] Request timeout for {func_name}")
         return pd.DataFrame(), table_name
     except requests.exceptions.RequestException as e:
-        print(f"[LOAD_DATA] ❌ Request failed: {e}")
+        LOGGER.warning(f"[LOAD_DATA] Request failed: {e}")
         return pd.DataFrame(), table_name
     except Exception as e:
-        print(f"[LOAD_DATA] ❌ Unexpected error: {e}")
+        LOGGER.warning(f"[LOAD_DATA] Unexpected error: {e}")
         return pd.DataFrame(), table_name
     
-    # Handle empty or missing data
     if not res.get("data"):
-        print(f"[LOAD_DATA] ⚠️ No data returned for {func_name} on {table_name}")
+        LOGGER.warning(f"[LOAD_DATA] No data returned for {func_name} on {table_name}")
         return pd.DataFrame(), res.get("table_used", table_name)
     
-    # Convert to DataFrame
     df = pd.DataFrame(res["data"])
     used_table = res.get("table_used", table_name)
     
-    # Unwrap single-element lists (common in InfluxDB results)
     for col in df.columns:
         try:
             if df[col].apply(lambda x: isinstance(x, list) and len(x) == 1).all():
@@ -87,7 +68,6 @@ def load_data(func_name: str, table_name: str, selected: dict, start_iso: str, e
         except Exception:
             pass
     
-    # Parse time columns if they exist
     time_cols = [c for c in df.columns if 'time' in c.lower()]
     for col in time_cols:
         try:
@@ -95,5 +75,4 @@ def load_data(func_name: str, table_name: str, selected: dict, start_iso: str, e
         except Exception:
             pass
     
-    print(f"[LOAD_DATA] ✅ Loaded {len(df)} rows from {used_table} via {func_name}")
     return df, used_table

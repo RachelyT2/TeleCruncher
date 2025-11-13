@@ -1,42 +1,48 @@
+import sys
+import os
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 import importlib
 import datetime
 from dash import Dash, dcc, html, Input, Output, State
 from utils.data_loader import get_available_tables
 from dash.exceptions import PreventUpdate
-
-# Initialize Dash app FIRST
+import logging
+LOGGER = logging.getLogger(__name__)
+LOGGER.setLevel(logging.INFO)
 app = Dash(__name__, suppress_callback_exceptions=True)
 server = app.server
 
 try:
     from dashboards import gpu_mig_telemetry
-    print("✅ Imported gpu_mig_telemetry module")
 except ImportError as e:
-    print(f"⚠️ Could not import gpu_mig_telemetry: {e}")
+    LOGGER.warning(f"Could not import gpu_mig_telemetry: {e}")
 
 try:
     from dashboards import gpu_cache_telemetry
-    print("✅ Imported gpu_cache_telemetry module")
 except ImportError as e:
-    print(f"⚠️ Could not import gpu_cache_telemetry: {e}")
+    LOGGER.warning(f"Could not import gpu_cache_telemetry: {e}")
 
-# Load available tables
 try:
-    tables_meta = get_available_tables()
-    TABLES = {t['name']: t for t in tables_meta}
-    print(f"✅ Loaded {len(TABLES)} tables: {list(TABLES.keys())}")
-except Exception as e:
-    print(f"⚠️ Backend not running or failed to load tables: {e}")
-    # Fallback: provide hardcoded table list
-    TABLES = {
-        "telemetry": {"name": "telemetry", "raw": "gpu_telemetry_flat_v1", "agg": "telemetry_agg"},
-        "gpu_cache_telemetry": {"name": "gpu_cache_telemetry", "raw": "gpu_cache_telemetry_v1", "agg": "gpu_cache_telemetry_agg"},
-        "gpu_compute_efficiency": {"name": "gpu_compute_efficiency", "raw": "gpu_compute_efficiency_v1", "agg": "gpu_compute_efficiency_agg"},
-        "gpu_edc_telemetry": {"name": "gpu_edc_telemetry", "raw": "gpu_edc_telemetry_v1", "agg": "gpu_edc_telemetry_agg"},
-        "gpu_mig_telemetry": {"name": "gpu_mig_telemetry", "raw": "gpu_mig_telemetry_v1", "agg": "gpu_mig_telemetry_agg"}
-    }
+    from dashboards import gpu_telemetry
+except ImportError as e:
+    LOGGER.warning(f"Could not import gpu_telemetry: {e}")
 
-# Main layout
+try:
+    from dashboards import gpu_edc_telemetry
+except ImportError as e:
+    LOGGER.warning(f" Could not import gpu_edg_telemetry: {e}")
+
+try:
+    from dashboards import gpu_compute_efficiency
+except ImportError as e:
+    LOGGER.warning(f"Could not import gpu_compute_efficiency: {e}")
+
+
+try:
+    tables = get_available_tables()
+except Exception as e:
+    LOGGER.warning(f"Backend not running or failed to load tables: {e}")
+
 app.layout = html.Div([
     html.H1("Telemetry Multi-Table Dashboard", style={"textAlign": "center", "marginBottom": "30px"}),
 
@@ -44,8 +50,8 @@ app.layout = html.Div([
         html.Label("Select Table:"),
         dcc.Dropdown(
             id="table-select",
-            options=[{"label": k, "value": k} for k in TABLES.keys()],
-            value=list(TABLES.keys())[0] if TABLES else None,
+            options=[{"label": k, "value": k} for k in tables],
+            value=tables[0] if tables else None,
             clearable=False,
             style={"width": "400px"}
         )
@@ -65,7 +71,6 @@ app.layout = html.Div([
 
     dcc.Store(id="store-current-table"),
     
-    # This is where the dashboard module will be injected
     dcc.Loading(html.Div(id="dashboard-container"), type="default")
 ])
 
@@ -79,40 +84,24 @@ def render_dashboard(table_name):
     """Load and render the appropriate dashboard module"""
     if not table_name:
         raise PreventUpdate
-
-    print(f"\n{'='*60}")
-    print(f"🔄 Loading dashboard for: {table_name}")
-    print(f"{'='*60}")
-    
-    # Get the actual table name (raw version by default)
-    table_info = TABLES.get(table_name, {})
-    actual_table = table_info.get("raw", f"{table_name}_v1")
-    
-    # Try to load table-specific dashboard module
+        
     try:
         module_name = f"dashboards.{table_name}"
-        print(f"📦 Importing module: {module_name}")
         
-        # Force reload to pick up any changes
         if module_name in globals():
             importlib.reload(globals()[module_name])
         
         module = importlib.import_module(module_name)
-        print(f"✅ Module loaded successfully")
         
-        # Pass context to the dashboard
         ctx = {
-            "table": actual_table,
-            "table_name": table_name
+            "table": table_name,
         }
         
         dashboard_content = module.render(ctx)
-        print(f"✅ Dashboard rendered")
         
         return dashboard_content, table_name
         
     except ImportError as e:
-        print(f"❌ No dashboard module for {table_name}: {e}")
         return html.Div([
             html.H3(f"No dashboard available for {table_name}"),
             html.P("This table does not have a custom dashboard yet."),
@@ -120,7 +109,6 @@ def render_dashboard(table_name):
         ]), table_name
         
     except Exception as e:
-        print(f"❌ Error rendering dashboard for {table_name}: {e}")
         import traceback
         traceback.print_exc()
         return html.Div([
@@ -131,10 +119,5 @@ def render_dashboard(table_name):
 
 
 if __name__ == "__main__":
-    print("\n" + "="*60)
-    print("🚀 Starting Telemetry Dashboard")
-    print("="*60)
-    print(f"Available tables: {list(TABLES.keys())}")
-    print("="*60 + "\n")
     
     app.run(debug=True, port=8050, use_reloader=True)

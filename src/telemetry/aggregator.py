@@ -6,7 +6,7 @@ from src.telemetry.schema_loader import SCHEMA_AGG
 
 
 class TelemetryAggregator:
-    def __init__(self, db_writer, flush_interval: int = 360, bucket_seconds: int = 360):
+    def __init__(self, db_writer, flush_interval: int = 120, bucket_seconds: int = 120):
         self.db_writer = db_writer
         self.flush_interval = flush_interval
         self.bucket_seconds = bucket_seconds
@@ -60,7 +60,6 @@ class TelemetryAggregator:
             name = schema_meta.get("name", f"schema_{schema_id}_agg")
             group_by = schema_meta.get("group_by", [])
             agg_fields = schema_meta.get("agg_fields", [])
-            print(f"AGG>> Processing group by: {group_by}, agg: {agg_fields}")
             for f in agg_fields:
                 if f in df.columns:
                     df[f] = pd.to_numeric(df[f], errors="coerce")
@@ -79,10 +78,16 @@ class TelemetryAggregator:
                 bucket_start_ns = record.pop("_bucket_start_ns")
                 
                 record["bucket_start_ns"] = int(bucket_start_ns)
-                record["telemetry_time_ns"] = int(bucket_start_ns)  
+                record["telemetry_time_ns"] = int(bucket_start_ns)
                 record["bucket_end_ns"] = int((bucket_time + self.bucket_seconds) * 1_000_000_000)
 
-                record = {k: v for k, v in record.items() 
+                for key, val in record.items():
+                    if key.endswith(("_count", "_min", "_max", "_sum")) and pd.notna(val):
+                        record[key] = int(val)
+                    elif key.endswith("_mean") and pd.notna(val):
+                        record[key] = float(val)
+
+                record = {k: v for k, v in record.items()
                         if v is not None and not (isinstance(v, float) and pd.isna(v))}
 
                 self.db_writer.write(name, record, schema_id=schema_id)

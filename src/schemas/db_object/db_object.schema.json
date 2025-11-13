@@ -1,5 +1,5 @@
 {
-    "schema_name": "gpu_telemetry_flat_v1",
+    "schema_name": "gpu_telemetry_v1",
 
     "device_id_ascii": {
       "type": "bytes",
@@ -27,14 +27,14 @@
       "type": "uint16",
       "desc": "CTA/Block id (0xFFFF if N/A)",
       "min": 0,
-      "max": 65534,
+      "max": 5,
       "na_value": 65535
     },
     "thread_id": {
       "type": "uint16",
       "desc": "Thread/lane id (0xFFFF if N/A)",
       "min": 0,
-      "max": 1023,
+      "max": 5,
       "na_value": 65535
     },
     "metric_id": {
@@ -44,18 +44,6 @@
     "value_bits": {
       "type": "uint64",
       "desc": "Raw value payload; parse by value_type (LE)"
-    },
-    "unit_code": {
-      "type": "uint8",
-      "desc": "Unit (e.g., C,W,%,MHz) via catalog",
-      "min": 0,
-      "max": 255
-    },
-    "scale_1eN": {
-      "type": "int8",
-      "desc": "Decimal scale 10^N (e.g., -3=milli)",
-      "min": -9,
-      "max": 9
     }
   }
   

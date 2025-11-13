@@ -1,11 +1,9 @@
 {
   "schema_name": "gpu_mig_telemetry_v1",
-
   "device_id_ascii": {
     "type": "bytes",
     "desc": "8 ASCII chars device id"
   },
-
   "gpu_index": {
     "type": "uint8",
     "min": 0,
@@ -16,7 +14,6 @@
     "type": "uint64",
     "desc": "Unix time nanoseconds"
   },
-
   "gpu_i_profile": {
     "type": "enum",
     "values": [
@@ -28,14 +25,12 @@
     ],
     "desc": "MIG profile"
   },
-
   "gpu_i_id": {
     "type": "uint8",
     "min": 0,
     "max": 7,
     "desc": "GPU Instance ID (depends on gpu_i_profile)"
   },
-
   "metric_id": {
     "type": "enum",
     "values": [
@@ -49,16 +44,8 @@
     ],
     "desc": "Catalog id of metric"
   },
-
   "value_bits": {
     "type": "uint64",
     "desc": "Raw value payload; parse according to value_type"
-  },
-
-  "scale_1eN": {
-    "type": "int8",
-    "min": -9,
-    "max": 9,
-    "desc": "Decimal scale 10^N (e.g., -3 = milli)"
   }
 }

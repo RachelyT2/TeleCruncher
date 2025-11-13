@@ -1,9 +1,3 @@
-
-"""
-types_and_enums.py
-Basic definitions, enums and data types for the telemetry system
-"""
-
 from enum import Enum
 from dataclasses import dataclass
 from typing import Dict, Any, Union

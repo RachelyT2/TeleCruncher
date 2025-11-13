@@ -1,4 +1,5 @@
-# --- Column mapping for each table type ---
+AGG_THRESHOLD_SECONDS = 600
+
 COLUMN_MAP = {
     "gpu_cache_telemetry_v1": {
         "composite_tag": "composite_tag",
@@ -45,25 +46,72 @@ COLUMN_MAP = {
         "gpu_i_id": "gpu_i_id",
         "metric_id": "metric_id",
         "value_bits": "value_bits_mean"
+    },
+    "gpu_telemetry_v1": {
+        "device_id_ascii": "device_id_ascii",
+        "gpu_index": "gpu_index",
+        "time": "time",
+        "scope": "scope",
+        "block_id": "block_id",
+        "thread_id": "thread_id",
+        "metric_id": "metric_id",
+        "value_bits": "value_bits",
+        "unit_code": "unit_code",
+        "scale_1eN": "scale_1eN"
+    },
+    "gpu_telemetry_agg": {
+        "device_id_ascii": "device_id_ascii",
+        "gpu_index": "gpu_index",
+        "time": "time",
+        "scope": "scope",
+        "block_id": "block_id",
+        "thread_id": "thread_id",
+        "metric_id": "metric_id",
+        "value_bits": "value_bits_mean",
+        "unit_code": "unit_code",
+        "scale_1eN": "scale_1eN"
+    },
+    "gpu_compute_efficiency_v1": {
+        "device_id_ascii": "device_id_ascii",
+        "gpu_index": "gpu_index",
+        "time": "time",
+        "metric_id": "metric_id",
+        "value_float": "value_float"
+    },
+    "gpu_compute_efficiency_agg": {
+        "device_id_ascii": "device_id_ascii",
+        "gpu_index": "gpu_index",
+        "time": "time",
+        "metric_id": "metric_id",
+        "value_float": "value_float_mean"
+    },
+    "gpu_edc_telemetry_v1":{
+        "error_category":"error_category",
+        "error_severity":"error_severity",
+        "gpu_index":"gpu_index",
+        "error_count":"error_count",
+        "device_id_ascii":"device_id_ascii",
+        "memory_location":"memory_location",
+        "recovery_action":"recovery_action",
+        "affected_component":"affected_component",
+        "error_signature":"error_signature",
+        "time":"time"
+    },
+    "gpu_edc_telemetry_agg":{
+        "error_category":"error_category",
+        "error_severity":"error_severity",
+        "gpu_index":"gpu_index",
+        "error_count":"error_count_mean",
+        "device_id_ascii":"device_id_ascii",
+        "memory_location":"memory_location",
+        "recovery_action":"recovery_action",
+        "affected_component":"affected_component",
+        "error_signature":"error_signature",
+        "time":"time"
     }
 }
 
-
 def get_columns(table_name: str, col_name: str) -> str:
-    """
-    Return the actual column name for a logical column in a specific table.
-    Handles differences between raw and aggregated tables.
-    
-    Args:
-        table_name: Physical table name (e.g., "gpu_mig_telemetry_v1")
-        col_name: Logical column name (e.g., "value_bits")
-    
-    Returns:
-        Actual column name in the table
-    
-    Raises:
-        ValueError: If table or column is not found
-    """
     if table_name not in COLUMN_MAP:
         raise ValueError(f"Unknown table name: {table_name}")
     
@@ -71,3 +119,36 @@ def get_columns(table_name: str, col_name: str) -> str:
         raise ValueError(f"Unknown column '{col_name}' for table '{table_name}'")
     
     return COLUMN_MAP[table_name][col_name]
+
+
+OPTIONS_METHODS_MAP = {
+    "gpu_mig_telemetry": {
+        "metrics": "get_available_metrics",
+        "gpus": "get_available_gpus",
+        "profiles": "get_available_profiles"
+    },
+    "gpu_cache_telemetry": {
+        "metrics": "get_available_metrics",
+        "gpus": "get_available_gpus",
+        "scopes": "get_available_scopes"
+    },
+    "cache_efficiency": {
+        "gpus": "get_available_gpus"
+    },
+    "mig_cache_efficiency": {
+        "gpus": "get_available_gpus",
+    },
+    "gpu_telemetry":{
+        "metrics": "get_available_metrics",
+        "gpus": "get_available_gpus",
+        "scopes": "get_available_scopes"
+    },
+    "gpu_compute_efficiency": {
+        "metrics": "get_available_metrics",
+        "gpus": "get_available_gpus",
+
+    },
+    "gpu_edc_telemetry": {
+        "gpus": "get_available_gpus",
+    }
+}

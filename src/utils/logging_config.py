@@ -7,7 +7,7 @@ def setup_logging(level=logging.INFO, enable_influx=True, enable_sqlite=True, so
     Configure logging to console, InfluxDB, and/or SQLite.
     'source' indicates the origin of the logs (server/client/fake_gen).
     """
-    logger = logging.getLogger()  # root logger
+    logger = logging.getLogger() 
     logger.setLevel(level)
 
     if not logger.hasHandlers():

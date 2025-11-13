@@ -116,9 +116,6 @@ class InfluxLoggingHandler(logging.Handler):
         finally:
             super().close()
 
-    # ------------------------------
-    #  Internal helpers
-    # ------------------------------
     def _flush_loop(self):
         while not self._stop.wait(self.flush_interval_sec):
             try:
@@ -133,10 +130,8 @@ class InfluxLoggingHandler(logging.Handler):
         batch: List[Point] = list(self._buf)
         self._buf.clear()
         try:
-            # v3: can pass a list of Points directly
             self.client.write(record=batch)
         except Exception as e:
-            # Do not lose logs—restore them back into the buffer for retry
             print(f"[InfluxLoggingHandler] write error (will retry): {e}")
             # Restore in original order
             self._buf.extendleft(reversed(batch))

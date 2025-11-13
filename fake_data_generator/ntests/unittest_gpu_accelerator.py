@@ -91,14 +91,14 @@ class TestGPUAcceleratedGenerator(unittest.TestCase):
         mock_cp.sum.return_value = mock_array
 
         with patch.dict('sys.modules', {'cupy': mock_cp}):
-            # import בתוך הפונקציה כדי שהmock יופעל
+            # import in the function scope to pick up the mocked cupy
             import telemetry_generator.gpu_accelerator as ga
             gen = ga.GPUAcceleratedGenerator(use_gpu=True)
             self.assertTrue(gen.use_gpu)
             self.assertEqual(gen.xp, mock_cp)
 
     def test_init_with_gpu_import_error(self):
-        # Mock ל-importError של CuPy
+        # Mock ImportError for CuPy
         import builtins
         original_import = builtins.__import__
 

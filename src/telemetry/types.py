@@ -47,7 +47,7 @@ def interpret_value_by_type(u64_value: int, type_name: str, na_value: int = None
         v = int(u64_value & 0xFFFFFFFFFFFFFFFF)
         if v & (1 << 63):
             v -= (1 << 64)
-        return TYPES["int64"](v)  # החזרה ל-numpy int64
+        return TYPES["int64"](v)
 
     elif tn == "UINT32":
         return TYPES["uint32"](u64_value & 0xFFFFFFFF)

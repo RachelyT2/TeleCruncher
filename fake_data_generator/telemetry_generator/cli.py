@@ -1,3 +1,4 @@
+import csv
 import click
 import json
 import os
@@ -7,12 +8,12 @@ import random
 import logging
 import math
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Dict, Any
 
 from .telemetry_generator import EnhancedTelemetryGeneratorPro, OutputFormat, RecordType, BinarySchemaProcessor
 from .rolling_writer import RollingFileWriter
 from .rate_control import RateLimiter
-from .load_profiles import LOAD_PROFILES, LoadProfile
+from .load_profiles import LOAD_PROFILES
 from .fault_injector import FaultType
 from . import crc32c
 
@@ -34,7 +35,7 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger('telegen')
-logger.setLevel(logging.DEBUG)
+# logger.setLevel(logging.DEBUG)
 
 def csv_to_records(csv_path: str, schema_processor, logger):
     import csv
@@ -134,7 +135,6 @@ def parse_size(size_str: str) -> int:
     # Parse with suffix using regex
     match = re.match(r'^(\d+(?:\.\d+)?)\s*([KMGT]?B?)$', size_str)
 
-    # match = re.match(r'(\d+(?:\.\d+)?)\s*([KMGT]?B?)', size_str)
     if not match:
         raise ValueError(f"Invalid size format: {size_str}")
     
@@ -189,12 +189,12 @@ def validate_binary_schema(schema_path: str, types_path: str = None) -> Dict[str
             raise ValueError(f"total_bits must be a positive integer, got: {total_bits}")
         
         if total_bits % 8 != 0:
-            click.echo(f"Warning: total_bits ({total_bits}) is not byte-aligned")
+            logger.warning(f"total_bits ({total_bits}) is not byte-aligned")
         
         # Test schema processing
         try:
             processor = BinarySchemaProcessor(schema, types_path)
-            click.echo(f"Schema validation: '{processor.schema_name}' loaded successfully")
+            logger.info(f"Schema validation: '{processor.schema_name}' loaded successfully")
         except Exception as e:
             raise ValueError(f"Schema processing failed: {e}")
         
@@ -224,26 +224,6 @@ def detect_schema_format(schema_path: str) -> str:
     except:
         return "unknown"
 
-def validate_schema_legacy(schema_path: str) -> Dict[str, Any]:
-    """Validate legacy schema format (for backward compatibility)"""
-    if not os.path.exists(schema_path):
-        raise click.ClickException(f"Schema file not found: {schema_path}")
-    
-    try:
-        with open(schema_path, 'r') as f:
-            schema = json.load(f)
-        
-        if not isinstance(schema, dict):
-            raise ValueError("Schema must be a JSON object")
-        
-        if not schema:
-            raise ValueError("Schema cannot be empty")
-            
-        return schema
-    except json.JSONDecodeError as e:
-        raise click.ClickException(f"Invalid JSON in schema file: {e}")
-    except Exception as e:
-        raise click.ClickException(f"Error reading schema: {e}")
 
 @click.group()
 @click.version_option(version='1.0.0')
@@ -257,11 +237,7 @@ def test_crc32c():
     
     click.echo("Testing CRC32C Implementation")
     click.echo("=" * 40)
-    
-    # Check implementation
-    impl = get_crc32c_implementation()
-    click.echo(f"Implementation: {impl}")
-    
+        
     # Basic functionality test - FIXED VALUES
     test_vectors = [
         (b"", 0x00000000),
@@ -309,10 +285,6 @@ def test_crc32c():
     click.echo("\n" + "=" * 40)
     if all_passed:
         click.echo("CRC32C TEST: PASSED")
-        if "native" in impl:
-            click.echo("Using optimized native implementation")
-        else:
-            click.echo("Using Python fallback (consider installing google-crc32c)")
     else:
         click.echo("CRC32C TEST: FAILED")
         click.echo("CRC32C implementation may not be working correctly")
@@ -977,7 +949,7 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
     click.echo("\n" + "="*70)
     if schema_format == "binary":
         click.echo("BINARY TELEMETRY GENERATION COMPLETE")
-        click.echo("="*70)
+        click.echo("\n" + "="*70)
         click.echo(f"Schema:             {processor.schema_name}")
         click.echo(f"Endianness:         {processor.endianness}")
         click.echo(f"Record size:        {math.ceil(processor.total_bits/8)} bytes")
@@ -986,15 +958,11 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
         click.echo("="*70)
     
     click.echo(f"Records generated:  {records_generated:,}")
-    click.echo(f"Time elapsed:       {elapsed_time:.2f} seconds")
-    click.echo(f"Target rate:        {rate:,} records/sec")
-    click.echo(f"Actual rate:        {actual_rate:.1f} records/sec")
     if final_rate_stats:
         click.echo(f"Rate accuracy:      {100*final_rate_stats.actual_rate/final_rate_stats.target_rate:.1f}%")
     if writer:
         click.echo(f"Files created:      {writer.file_count}")
         click.echo(f"Total size:         {writer.total_bytes_written:,} bytes ({writer.total_bytes_written/(1024*1024):.1f} MB)")
-        click.echo(f"Avg file size:      {writer.total_bytes_written/writer.file_count/1024/1024:.1f} MB")
     click.echo(f"Output directory:   {out_dir}")
     if gpu and hasattr(generator, 'gpu_generator') and generator.gpu_generator and generator.gpu_generator.use_gpu:
         click.echo(f"GPU acceleration:   ENABLED")
@@ -1009,7 +977,6 @@ def generate(schema, types, rate, duration, out_dir, rotate_size, format, seed,
             click.echo(f"Records checked:    {total_crc_checks:,} ({crc_sample_rate:.1%} of {records_generated:,})")
             click.echo(f"Verification passed: {crc_verified:,}")
             click.echo(f"Verification failed: {crc_failed:,}")
-            click.echo(f"Success rate:       {success_rate:.1f}%")
             
             if crc_failed > 0:
                 click.echo(f"Warning: {crc_failed} CRC verification failures detected")
@@ -1164,7 +1131,6 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
                     try:
                         if test_faults:
                             record, fault_details = generator.generate_enhanced_record()
-                            # print("DATA BEFORE PACK:", record.data)
 
                             if fault_details:
                                 fault_summary["faulty"] += 1
@@ -1178,7 +1144,6 @@ def validate(schema, types, records, show_sample, check_size, test_faults, fault
                             fault_summary["clean"] += 1
                         
                         binary_data = generator.pack_record_enhanced(record)
-                        # print("BINARY LEN:", len(binary_data), "DATA:", binary_data.hex())
 
                         test_data.append((record, binary_data))
                         sizes.append(len(binary_data))
@@ -1590,6 +1555,28 @@ def profiles():
         except Exception:
             pass  # Skip if resource estimation fails
 
+
+def validate_schema_legacy(schema_path: str) -> Dict[str, Any]:
+    """Validate legacy schema format (for backward compatibility)"""
+    if not os.path.exists(schema_path):
+        raise click.ClickException(f"Schema file not found: {schema_path}")
+    
+    try:
+        with open(schema_path, 'r') as f:
+            schema = json.load(f)
+        
+        if not isinstance(schema, dict):
+            raise ValueError("Schema must be a JSON object")
+        
+        if not schema:
+            raise ValueError("Schema cannot be empty")
+            
+        return schema
+    except json.JSONDecodeError as e:
+        raise click.ClickException(f"Invalid JSON in schema file: {e}")
+    except Exception as e:
+        raise click.ClickException(f"Error reading schema: {e}")
+
 @cli.command()
 @click.argument('schema_file', type=click.Path(exists=True))
 def info(schema_file):
@@ -1618,7 +1605,6 @@ def info(schema_file):
                 click.echo(f"\nCRC32C Configuration:")
                 click.echo(f"  Field: {crc_config.get('field', 'N/A')}")
                 click.echo(f"  Range: {crc_config.get('range_bits', 'N/A')} bits")
-                click.echo(f"  Implementation: {get_crc32c_implementation()}")
             else:
                 click.echo(f"\nCRC32C: Not configured")
             
