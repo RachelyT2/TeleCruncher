@@ -5,6 +5,7 @@ from telemetry_dashboard.backend.aggregations.telemetry_queries_aggregation impo
 from telemetry_dashboard.backend.aggregations.cache_efficiency_queries import CacheEfficiencyQueries
 from telemetry_dashboard.backend.aggregations.mig_cache_efficiency_queries import MigCacheEfficiencyQueries
 from telemetry_dashboard.backend.aggregations.edc_queries_aggregation import EdcQueriesAggregation
+from telemetry_dashboard.backend.aggregations.edc_compute_efficiency_queries import EdcComputeEfficiencyQueries
 
 _mig_aggregations = MigQueriesAggregation()
 _cache_aggregations = CacheQueriesAggregation()
@@ -13,6 +14,7 @@ _cache_efficiency = CacheEfficiencyQueries()
 _mig_cache_efficiency = MigCacheEfficiencyQueries()
 _edc_aggregations = EdcQueriesAggregation()
 _compute_aggregation = ComputeQueriesAggregation()
+_edc_compute_efficiency = EdcComputeEfficiencyQueries()
 
 
 GRAPH_DISPATCHER = {
@@ -75,6 +77,14 @@ GRAPH_DISPATCHER = {
         "compute_tab5_clock_performance": _compute_aggregation.compute_tab5_clock_performance,
         "compute_tab6_radar": _compute_aggregation.compute_tab6_radar,
         "compute_tab7_distribution": _compute_aggregation.compute_tab7_distribution
+    },
+    "EdcComputeEfficiencyQueries": {
+        "compute_gpu_edc_time_series": _edc_compute_efficiency.compute_gpu_edc_time_series,
+        "compute_gpu_edc_scatter": _edc_compute_efficiency.compute_gpu_edc_scatter,
+        "compute_gpu_edc_box_violin": _edc_compute_efficiency.compute_gpu_edc_box_violin,
+        "compute_gpu_edc_heatmap": _edc_compute_efficiency.compute_gpu_edc_heatmap,
+        "compute_gpu_edc_correlation": _edc_compute_efficiency.compute_gpu_edc_correlation,
+        "compute_gpu_edc_timeline": _edc_compute_efficiency.compute_gpu_edc_timeline
     }
 }
 

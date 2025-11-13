@@ -1,4 +1,4 @@
-# gpu_error_load_analysis_clean.py
+from datetime import datetime
 import dash
 from dash import dcc, html, Input, Output, State, callback
 import plotly.express as px
@@ -33,12 +33,12 @@ def render(ctx):
         ]),
         dcc.Store(id="edc-available-gpus", data=available_gpus),
         dcc.Store(id="edc-table-name", data=table_name),
-        html.Div(id="edc-tab-content", style={"marginTop": "20px"})
+        html.Div(id="edc-efficiency-tab-content", style={"marginTop": "20px"})
     ])
 
 
 @callback(
-    Output("edc-tab-content", "children"),
+    Output("edc-efficiency-tab-content", "children"),
     Input("edc-tabs", "value"),
     State("edc-available-gpus", "data")
 )
@@ -88,12 +88,23 @@ def _ensure_cols(df, required_cols):
     return True, None
 
 
+def format_plotly_time(time_str):
+    try:
+        dt = datetime.strptime(time_str.split('.')[0], '%Y-%m-%d %H:%M:%S')
+    except ValueError:
+        try:
+            dt = datetime.fromisoformat(time_str.replace('Z', '+00:00'))
+        except Exception:
+            return time_str
+    return dt.strftime('%Y-%m-%dT%H:%M:%SZ')
+
 # ---------------------------
 # 1) Time Series Overlay
 # ---------------------------
 @callback(
-    Output("edc-time-overlay-graph-inner", "figure"),
+    Output("edc-time-overlay-graph-inner", "figure"),    
     Input("edc-time-overlay-load", "n_clicks"),
+    Input("edc-time-overlay-graph-inner", "relayoutData"), 
     State("edc-time-overlay-gpu-dropdown", "value"),
     State("edc-time-overlay-time-bucket", "value"),
     State("edc-table-name", "data"),
@@ -103,12 +114,48 @@ def _ensure_cols(df, required_cols):
     State("end-time", "value"),
     prevent_initial_call=True
 )
-def time_overlay_cb(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
-    if not n or gpu is None:
+def time_overlay_cb(n, relayoutData, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
+    
+    ctx = dash.callback_context
+    if not ctx.triggered:
+        raise PreventUpdate
+        
+    triggered_id = ctx.triggered[0]["prop_id"].split(".")[0]
+
+    start_iso, end_iso = None, None
+
+    # --- לוגיקת קביעת טווח הזמן ---
+    
+    # 1. 🔍 טיפול בזום/פן
+    if triggered_id == "edc-time-overlay-graph-inner":
+        if not relayoutData:
+            raise PreventUpdate
+        
+        # בודק ויוצר טווח ISO באמצעות format_plotly_time
+        if 'xaxis.range[0]' in relayoutData and 'xaxis.range[1]' in relayoutData:
+            # חייב לוודא ש-format_plotly_time זמינה!
+            start_iso = format_plotly_time(relayoutData['xaxis.range[0]'])
+            end_iso = format_plotly_time(relayoutData['xaxis.range[1]'])
+        else:
+            raise PreventUpdate
+
+    # 2. 🖱️ טיפול בלחיצה על כפתור LOAD
+    elif triggered_id == "edc-time-overlay-load":
+        
+        # בדיקה חזקה לקלטים חיוניים
+        if not n or gpu is None or s_date is None or e_date is None:
+             # ניתן להוסיף כאן לוגיקה להצגת הודעת שגיאה במקום PreventUpdate
+             raise PreventUpdate 
+
+        # שימוש בפונקציית העזר הקיימת
+        start_iso, end_iso = _make_range(s_date, s_time, e_date, e_time)
+        
+    else:
         raise PreventUpdate
 
-    start_iso, end_iso = _make_range(s_date, s_time, e_date, e_time)
-    if not start_iso or not end_iso:
+    # --- טעינת נתונים והצגה (מופעלת בכל זום/Load) ---
+    
+    if not start_iso or not end_iso or gpu is None:
         raise PreventUpdate
 
     selected = {"gpu_index": int(gpu), "time_bucket": time_bucket or "1s"}
@@ -118,13 +165,13 @@ def time_overlay_cb(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_t
 
     # Check required columns exist
     time_col = "timestamp_ns" if "timestamp_ns" in (df.columns if df is not None else []) else "time"
-    ok, err = _ensure_cols(df, [time_col, "GPU_UTILIZATION_PCT", "error_count"])
+    ok, err = _ensure_cols(df, [time_col, "gpu_utilization_pct", "error_count"])
     if not ok:
         return go.Figure(layout={"template": "plotly_dark", "title": err or "No data for Time Series Overlay"})
 
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_trace(
-        go.Scatter(x=df[time_col], y=df["GPU_UTILIZATION_PCT"], name='GPU Utilization (%)', mode='lines',
+        go.Scatter(x=df[time_col], y=df["gpu_utilization_pct"], name='GPU Utilization (%)', mode='lines',
                    line=dict(color='#1f77b4', width=2)),
         secondary_y=False
     )
@@ -149,8 +196,9 @@ def time_overlay_cb(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_t
     fig.update_yaxes(title_text="Util / Warp Eff (%)", secondary_y=False)
     fig.update_yaxes(title_text="Error Count", secondary_y=True)
     fig.update_layout(title=f"Time Series Overlay — GPU {gpu}", template='plotly_dark', height=520, hovermode='x unified')
+    
+    # אין צורך ב-fig.update_xaxes(range=...) כאן, מכיוון שהנתונים נטענו מחדש לטווח הרלוונטי
     return fig
-
 
 # ---------------------------
 # 2) Scatter: Util vs Errors
@@ -180,7 +228,7 @@ def scatter_cb(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
     # Use the new backend function
     df, _ = load_data("compute_gpu_edc_scatter", table_name, selected, start_iso, end_iso)
     
-    ok, err = _ensure_cols(df, ["GPU_UTILIZATION_PCT", "error_count"])
+    ok, err = _ensure_cols(df, ["gpu_utilization_pct", "error_count"])
     if not ok:
         return go.Figure(layout={"template": "plotly_dark", "title": err or "No data for Scatter"})
 
@@ -189,9 +237,9 @@ def scatter_cb(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
 
     hover_cols = [c for c in ["time", "timestamp_ns", "WARP_EXECUTION_EFFICIENCY_PCT"] if c in df.columns]
     
-    fig = px.scatter(df, x="GPU_UTILIZATION_PCT", y="error_count", color=color, size=size,
+    fig = px.scatter(df, x="gpu_utilization_pct", y="error_count", color=color, size=size,
                      hover_data=hover_cols,
-                     labels={"GPU_UTILIZATION_PCT": "GPU Util (%)", "error_count": "Error Count"},
+                     labels={"gpu_utilization_pct": "GPU Util (%)", "error_count": "Error Count"},
                      title=f"Utilization vs Error Count — GPU {gpu}", template='plotly_dark')
     fig.update_layout(height=600, hovermode='closest')
     return fig
@@ -350,7 +398,7 @@ def correlation_cb(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_ti
         return go.Figure(layout={"template": "plotly_dark", "title": "⚠️ No data for Correlation"})
 
     # Pick numeric columns present
-    numeric_candidates = ['error_count', 'error_severity', 'GPU_UTILIZATION_PCT', 'WARP_EXECUTION_EFFICIENCY_PCT']
+    numeric_candidates = ['error_count', 'error_severity', 'gpu_utilization_pct', 'WARP_EXECUTION_EFFICIENCY_PCT']
     present = [c for c in numeric_candidates if c in df.columns]
     
     if len(present) < 2:
@@ -371,13 +419,13 @@ def correlation_cb(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_ti
     fig.update_layout(title=f"Correlation Matrix — GPU {gpu}", template='plotly_dark', height=500)
     return fig
 
-
 # ---------------------------
 # 6) Event Timeline — windowed
 # ---------------------------
 @callback(
     Output("edc-timeline-graph-inner", "figure"),
     Input("edc-timeline-load", "n_clicks"),
+    Input("edc-timeline-graph-inner", "relayoutData"),
     State("edc-timeline-gpu-dropdown", "value"),
     State("edc-timeline-time-bucket", "value"),
     State("edc-table-name", "data"),
@@ -387,12 +435,46 @@ def correlation_cb(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_ti
     State("end-time", "value"),
     prevent_initial_call=True
 )
-def timeline_cb(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
-    if not n or gpu is None:
-        raise PreventUpdate
+def timeline_cb(n, relayoutData, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
     
-    start_iso, end_iso = _make_range(s_date, s_time, e_date, e_time)
-    if not start_iso or not end_iso:
+    ctx = dash.callback_context
+    if not ctx.triggered:
+        raise PreventUpdate
+        
+    triggered_id = ctx.triggered[0]["prop_id"].split(".")[0]
+
+    start_iso, end_iso = None, None
+
+    # --- לוגיקת קביעת טווח הזמן ---
+    
+    # 1. 🔍 טיפול בזום/פן
+    if triggered_id == "edc-timeline-graph-inner":
+        if not relayoutData:
+            raise PreventUpdate
+        
+        # בודק ויוצר טווח ISO באמצעות format_plotly_time
+        if 'xaxis.range[0]' in relayoutData and 'xaxis.range[1]' in relayoutData:
+            start_iso = format_plotly_time(relayoutData['xaxis.range[0]'])
+            end_iso = format_plotly_time(relayoutData['xaxis.range[1]'])
+        else:
+            raise PreventUpdate
+
+    # 2. 🖱️ טיפול בלחיצה על כפתור LOAD
+    elif triggered_id == "edc-timeline-load":
+        
+        # בדיקה חזקה לקלטים חיוניים
+        if not n or gpu is None or s_date is None or e_date is None:
+             raise PreventUpdate 
+
+        # שימוש בפונקציית העזר הקיימת
+        start_iso, end_iso = _make_range(s_date, s_time, e_date, e_time)
+        
+    else:
+        raise PreventUpdate
+
+    # --- לוגיקת טעינת נתונים והצגה (מופעלת בכל זום/Load) ---
+    
+    if not start_iso or not end_iso or gpu is None:
         raise PreventUpdate
     
     selected = {"gpu_index": int(gpu), "time_bucket": time_bucket or "10s"}
@@ -445,7 +527,8 @@ def timeline_cb(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time)
         for i, row in df.iterrows():
             if row[error_col] > thr:
                 start = row[time_col]
-                end = df[time_col].iloc[i+1] if i+1 in df.index else row[time_col]
+                # לוגיקה זו לחישוב 'end' עובדת רק אם ה-DataFrame ממוין ואינו מקובץ מחדש
+                end = df[time_col].iloc[i+1] if i+1 < len(df) else row[time_col]
                 shapes.append({
                     'type':'rect',
                     'xref':'x',
@@ -470,4 +553,6 @@ def timeline_cb(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time)
         height=600, 
         hovermode='x unified'
     )
+    
+    # אין צורך ב-fig.update_xaxes(range=...) כאן, מכיוון שהנתונים נטענו מחדש
     return fig

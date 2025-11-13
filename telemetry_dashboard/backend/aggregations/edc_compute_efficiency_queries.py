@@ -56,127 +56,123 @@ class EdcComputeEfficiencyQueries:
                                     end_time: str,
                                     selected: dict,
                                     time_bucket=TIME_BUCKET):
-        """
-        Time series overlay: GPU utilization + error counts over time
-        Returns: timestamp_ns, GPU_UTILIZATION_PCT, error_count, error_severity
-        """
         edc_table = tables[0] if len(tables) > 0 else "gpu_edc_telemetry_v1"
         compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
 
         query = f"""
-        WITH edc_agg AS (
+        WITH combined AS (
+            -- EDC errors aggregation
             SELECT
-                date_bin_gapfill('{time_bucket}', {get_columns(edc_table, 'time')}) AS time_bucket,
-                {get_columns(edc_table, 'gpu_index')},
-                SUM({get_columns(edc_table, 'error_count')}) AS error_count,
+                date_bin('{time_bucket}', {get_columns(edc_table, 'time')}) AS time_bucket,
+                SUM(CAST({get_columns(edc_table, 'error_count')} AS FLOAT)) AS error_count,
                 MAX(CASE 
                     WHEN {get_columns(edc_table, 'error_severity')} = 'FATAL' THEN 4
                     WHEN {get_columns(edc_table, 'error_severity')} = 'UNCORRECTABLE' THEN 3
                     WHEN {get_columns(edc_table, 'error_severity')} = 'WARNING' THEN 2
-                    ELSE 1
-                END) AS error_severity
+                    WHEN {get_columns(edc_table, 'error_severity')} = 'CORRECTABLE' THEN 1
+                    ELSE 0
+                END) AS error_severity,
+                NULL AS GPU_UTILIZATION_PCT,
+                NULL AS WARP_EXECUTION_EFFICIENCY_PCT
             FROM {edc_table}
-            WHERE {get_columns(edc_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(edc_table, 'time')} >= '{start_time}'
-              AND {get_columns(edc_table, 'time')} <= '{end_time}'
-            GROUP BY time_bucket, {get_columns(edc_table, 'gpu_index')}
-        ),
-        compute_agg AS (
+            WHERE {get_columns(edc_table, 'time')} >= '{start_time}'
+            AND {get_columns(edc_table, 'time')} <= '{end_time}'
+            AND {get_columns(edc_table, 'gpu_index')} = {selected['gpu_index']}
+            GROUP BY time_bucket
+
+            UNION ALL
+
+            -- Compute metrics aggregation
             SELECT
-                date_bin_gapfill('{time_bucket}', {get_columns(compute_table, 'time')}) AS time_bucket,
-                {get_columns(compute_table, 'gpu_index')},
-                AVG(CASE WHEN {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
-                    THEN {get_columns(compute_table, 'value_float')} END) AS GPU_UTILIZATION_PCT,
-                AVG(CASE WHEN {get_columns(compute_table, 'metric_id')} = 'WARP_EXECUTION_EFFICIENCY_PCT'
-                    THEN {get_columns(compute_table, 'value_float')} END) AS WARP_EXECUTION_EFFICIENCY_PCT
+                date_bin('{time_bucket}', {get_columns(compute_table, 'time')}) AS time_bucket,
+                NULL AS error_count,
+                NULL AS error_severity,
+                AVG(CAST(CASE 
+                            WHEN {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT' 
+                            THEN {get_columns(compute_table, 'value_float')}
+                        END AS FLOAT)) AS GPU_UTILIZATION_PCT,
+                AVG(CAST(CASE 
+                            WHEN {get_columns(compute_table, 'metric_id')} = 'WARP_EXECUTION_EFFICIENCY_PCT' 
+                            THEN {get_columns(compute_table, 'value_float')}
+                        END AS FLOAT)) AS WARP_EXECUTION_EFFICIENCY_PCT
             FROM {compute_table}
-            WHERE {get_columns(compute_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(compute_table, 'time')} >= '{start_time}'
-              AND {get_columns(compute_table, 'time')} <= '{end_time}'
-            GROUP BY time_bucket, {get_columns(compute_table, 'gpu_index')}
+            WHERE {get_columns(compute_table, 'time')} >= '{start_time}'
+            AND {get_columns(compute_table, 'time')} <= '{end_time}'
+            AND {get_columns(compute_table, 'gpu_index')} = {selected['gpu_index']}
+            AND {get_columns(compute_table, 'metric_id')} IN ('GPU_UTILIZATION_PCT', 'WARP_EXECUTION_EFFICIENCY_PCT')
+            GROUP BY time_bucket
         )
         SELECT
-            compute_agg.time_bucket AS timestamp_ns,
-            compute_agg.GPU_UTILIZATION_PCT,
-            compute_agg.WARP_EXECUTION_EFFICIENCY_PCT,
-            COALESCE(edc_agg.error_count, 0) AS error_count,
-            edc_agg.error_severity
-        FROM compute_agg
-        LEFT JOIN edc_agg
-            ON compute_agg.time_bucket = edc_agg.time_bucket
+            time_bucket AS timestamp_ns,
+            MAX(GPU_UTILIZATION_PCT) AS GPU_UTILIZATION_PCT,
+            MAX(WARP_EXECUTION_EFFICIENCY_PCT) AS WARP_EXECUTION_EFFICIENCY_PCT,
+            COALESCE(MAX(error_count), 0) AS error_count,
+            MAX(error_severity) AS error_severity
+        FROM combined
+        GROUP BY time_bucket
         ORDER BY timestamp_ns ASC
         """
         
         return self._safe_query(query)
 
-    def compute_gpu_edc_scatter(self,
-                               tables: list[str],
-                               start_time: str,
-                               end_time: str,
-                               selected: dict,
-                               time_bucket=TIME_BUCKET):
-        """
-        Scatter plot: GPU utilization vs error count
-        Returns: GPU_UTILIZATION_PCT, error_count, error_severity, WARP_EXECUTION_EFFICIENCY_PCT
-        """
+    def compute_gpu_edc_scatter(self, tables: list[str], start_time: str, end_time: str, selected: dict, time_bucket=TIME_BUCKET):
         edc_table = tables[0] if len(tables) > 0 else "gpu_edc_telemetry_v1"
         compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
 
         query = f"""
-        WITH edc_agg AS (
+        WITH combined AS (
             SELECT
-                date_bin_gapfill('{time_bucket}', {get_columns(edc_table, 'time')}) AS time_bucket,
-                SUM({get_columns(edc_table, 'error_count')}) AS error_count,
+                date_bin('{time_bucket}', {get_columns(edc_table, 'time')}) AS time_bucket,
+                SUM(COALESCE(try_cast({get_columns(edc_table, 'error_count')} AS FLOAT), 0)) AS error_count,
                 MAX(CASE 
                     WHEN {get_columns(edc_table, 'error_severity')} = 'FATAL' THEN 4
                     WHEN {get_columns(edc_table, 'error_severity')} = 'UNCORRECTABLE' THEN 3
                     WHEN {get_columns(edc_table, 'error_severity')} = 'WARNING' THEN 2
-                    ELSE 1
-                END) AS error_severity
+                    WHEN {get_columns(edc_table, 'error_severity')} = 'CORRECTABLE' THEN 1
+                    ELSE 0
+                END) AS error_severity,
+                NULL AS GPU_UTILIZATION_PCT,
+                NULL AS WARP_EXECUTION_EFFICIENCY_PCT
             FROM {edc_table}
-            WHERE {get_columns(edc_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(edc_table, 'time')} >= '{start_time}'
-              AND {get_columns(edc_table, 'time')} <= '{end_time}'
+            WHERE {get_columns(edc_table, 'time')} >= '{start_time}'
+            AND {get_columns(edc_table, 'time')} <= '{end_time}'
+            AND {get_columns(edc_table, 'gpu_index')} = {selected['gpu_index']}
             GROUP BY time_bucket
-        ),
-        compute_agg AS (
+
+            UNION ALL
+
             SELECT
-                date_bin_gapfill('{time_bucket}', {get_columns(compute_table, 'time')}) AS time_bucket,
-                AVG(CASE WHEN {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
-                    THEN {get_columns(compute_table, 'value_float')} END) AS GPU_UTILIZATION_PCT,
-                AVG(CASE WHEN {get_columns(compute_table, 'metric_id')} = 'WARP_EXECUTION_EFFICIENCY_PCT'
-                    THEN {get_columns(compute_table, 'value_float')} END) AS WARP_EXECUTION_EFFICIENCY_PCT
+                date_bin('{time_bucket}', {get_columns(compute_table, 'time')}) AS time_bucket,
+                NULL AS error_count,
+                NULL AS error_severity,
+                AVG(COALESCE(try_cast(
+                    CASE WHEN {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
+                        THEN {get_columns(compute_table, 'value_float')} END AS FLOAT), 0)) AS GPU_UTILIZATION_PCT,
+                AVG(COALESCE(try_cast(
+                    CASE WHEN {get_columns(compute_table, 'metric_id')} = 'WARP_EXECUTION_EFFICIENCY_PCT'
+                        THEN {get_columns(compute_table, 'value_float')} END AS FLOAT), 0)) AS WARP_EXECUTION_EFFICIENCY_PCT
             FROM {compute_table}
-            WHERE {get_columns(compute_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(compute_table, 'time')} >= '{start_time}'
-              AND {get_columns(compute_table, 'time')} <= '{end_time}'
+            WHERE {get_columns(compute_table, 'time')} >= '{start_time}'
+            AND {get_columns(compute_table, 'time')} <= '{end_time}'
+            AND {get_columns(compute_table, 'gpu_index')} = {selected['gpu_index']}
+            AND {get_columns(compute_table, 'metric_id')} IN ('GPU_UTILIZATION_PCT', 'WARP_EXECUTION_EFFICIENCY_PCT')
             GROUP BY time_bucket
         )
         SELECT
-            compute_agg.time_bucket AS time,
-            compute_agg.GPU_UTILIZATION_PCT,
-            compute_agg.WARP_EXECUTION_EFFICIENCY_PCT,
-            COALESCE(edc_agg.error_count, 0) AS error_count,
-            edc_agg.error_severity
-        FROM compute_agg
-        LEFT JOIN edc_agg
-            ON compute_agg.time_bucket = edc_agg.time_bucket
-        WHERE compute_agg.GPU_UTILIZATION_PCT IS NOT NULL
+            time_bucket AS time,
+            MAX(GPU_UTILIZATION_PCT) AS GPU_UTILIZATION_PCT,
+            MAX(WARP_EXECUTION_EFFICIENCY_PCT) AS WARP_EXECUTION_EFFICIENCY_PCT,
+            COALESCE(MAX(error_count), 0) AS error_count,
+            MAX(error_severity) AS error_severity
+        FROM combined
+        GROUP BY time_bucket
+        HAVING MAX(GPU_UTILIZATION_PCT) IS NOT NULL
         ORDER BY time ASC
         """
-        
         return self._safe_query(query)
 
-    def compute_gpu_edc_box_violin(self,
-                                   tables: list[str],
-                                   start_time: str,
-                                   end_time: str,
-                                   selected: dict,
-                                   time_bucket=TIME_BUCKET):
-        """
-        Box/Violin plot: Error distribution by utilization ranges
-        Returns: util_bucket, error_count
-        """
+
+    def compute_gpu_edc_box_violin(self, tables: list[str], start_time: str, end_time: str, selected: dict, time_bucket=TIME_BUCKET):
         edc_table = tables[0] if len(tables) > 0 else "gpu_edc_telemetry_v1"
         compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
 
@@ -184,22 +180,23 @@ class EdcComputeEfficiencyQueries:
         WITH edc_agg AS (
             SELECT
                 date_bin_gapfill('{time_bucket}', {get_columns(edc_table, 'time')}) AS time_bucket,
-                SUM({get_columns(edc_table, 'error_count')}) AS error_count
+                SUM(COALESCE(try_cast({get_columns(edc_table, 'error_count')} AS FLOAT), 0)) AS error_count
             FROM {edc_table}
             WHERE {get_columns(edc_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(edc_table, 'time')} >= '{start_time}'
-              AND {get_columns(edc_table, 'time')} <= '{end_time}'
+            AND {get_columns(edc_table, 'time')} >= '{start_time}'
+            AND {get_columns(edc_table, 'time')} <= '{end_time}'
             GROUP BY time_bucket
         ),
         compute_agg AS (
             SELECT
                 date_bin_gapfill('{time_bucket}', {get_columns(compute_table, 'time')}) AS time_bucket,
-                AVG(CASE WHEN {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
-                    THEN {get_columns(compute_table, 'value_float')} END) AS GPU_UTILIZATION_PCT
+                AVG(COALESCE(try_cast(
+                    CASE WHEN {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
+                        THEN {get_columns(compute_table, 'value_float')} END AS FLOAT), 0)) AS GPU_UTILIZATION_PCT
             FROM {compute_table}
             WHERE {get_columns(compute_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(compute_table, 'time')} >= '{start_time}'
-              AND {get_columns(compute_table, 'time')} <= '{end_time}'
+            AND {get_columns(compute_table, 'time')} >= '{start_time}'
+            AND {get_columns(compute_table, 'time')} <= '{end_time}'
             GROUP BY time_bucket
         )
         SELECT
@@ -215,19 +212,10 @@ class EdcComputeEfficiencyQueries:
             ON compute_agg.time_bucket = edc_agg.time_bucket
         WHERE compute_agg.GPU_UTILIZATION_PCT IS NOT NULL
         """
-        
         return self._safe_query(query)
 
-    def compute_gpu_edc_heatmap(self,
-                               tables: list[str],
-                               start_time: str,
-                               end_time: str,
-                               selected: dict,
-                               time_bucket=TIME_BUCKET):
-        """
-        Heatmap: Utilization vs Warp Efficiency colored by error rate
-        Returns: util_bin, warp_bin, value (avg error count)
-        """
+
+    def compute_gpu_edc_heatmap(self, tables: list[str], start_time: str, end_time: str, selected: dict, time_bucket=TIME_BUCKET):
         edc_table = tables[0] if len(tables) > 0 else "gpu_edc_telemetry_v1"
         compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
 
@@ -235,24 +223,26 @@ class EdcComputeEfficiencyQueries:
         WITH edc_agg AS (
             SELECT
                 date_bin_gapfill('{time_bucket}', {get_columns(edc_table, 'time')}) AS time_bucket,
-                SUM({get_columns(edc_table, 'error_count')}) AS error_count
+                SUM(COALESCE(try_cast({get_columns(edc_table, 'error_count')} AS FLOAT), 0)) AS error_count
             FROM {edc_table}
             WHERE {get_columns(edc_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(edc_table, 'time')} >= '{start_time}'
-              AND {get_columns(edc_table, 'time')} <= '{end_time}'
+            AND {get_columns(edc_table, 'time')} >= '{start_time}'
+            AND {get_columns(edc_table, 'time')} <= '{end_time}'
             GROUP BY time_bucket
         ),
         compute_agg AS (
             SELECT
                 date_bin_gapfill('{time_bucket}', {get_columns(compute_table, 'time')}) AS time_bucket,
-                AVG(CASE WHEN {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
-                    THEN {get_columns(compute_table, 'value_float')} END) AS GPU_UTILIZATION_PCT,
-                AVG(CASE WHEN {get_columns(compute_table, 'metric_id')} = 'WARP_EXECUTION_EFFICIENCY_PCT'
-                    THEN {get_columns(compute_table, 'value_float')} END) AS WARP_EXECUTION_EFFICIENCY_PCT
+                AVG(COALESCE(try_cast(
+                    CASE WHEN {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
+                        THEN {get_columns(compute_table, 'value_float')} END AS FLOAT), 0)) AS GPU_UTILIZATION_PCT,
+                AVG(COALESCE(try_cast(
+                    CASE WHEN {get_columns(compute_table, 'metric_id')} = 'WARP_EXECUTION_EFFICIENCY_PCT'
+                        THEN {get_columns(compute_table, 'value_float')} END AS FLOAT), 0)) AS WARP_EXECUTION_EFFICIENCY_PCT
             FROM {compute_table}
             WHERE {get_columns(compute_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(compute_table, 'time')} >= '{start_time}'
-              AND {get_columns(compute_table, 'time')} <= '{end_time}'
+            AND {get_columns(compute_table, 'time')} >= '{start_time}'
+            AND {get_columns(compute_table, 'time')} <= '{end_time}'
             GROUP BY time_bucket
         )
         SELECT
@@ -263,22 +253,13 @@ class EdcComputeEfficiencyQueries:
         LEFT JOIN edc_agg
             ON compute_agg.time_bucket = edc_agg.time_bucket
         WHERE compute_agg.GPU_UTILIZATION_PCT IS NOT NULL
-          AND compute_agg.WARP_EXECUTION_EFFICIENCY_PCT IS NOT NULL
+        AND compute_agg.WARP_EXECUTION_EFFICIENCY_PCT IS NOT NULL
         GROUP BY util_bin, warp_bin
         """
-        
         return self._safe_query(query)
 
-    def compute_gpu_edc_correlation(self,
-                                   tables: list[str],
-                                   start_time: str,
-                                   end_time: str,
-                                   selected: dict,
-                                   time_bucket=TIME_BUCKET):
-        """
-        Correlation matrix data
-        Returns: error_count, error_severity, GPU_UTILIZATION_PCT, WARP_EXECUTION_EFFICIENCY_PCT
-        """
+
+    def compute_gpu_edc_correlation(self, tables: list[str], start_time: str, end_time: str, selected: dict, time_bucket=TIME_BUCKET):
         edc_table = tables[0] if len(tables) > 0 else "gpu_edc_telemetry_v1"
         compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
 
@@ -286,7 +267,7 @@ class EdcComputeEfficiencyQueries:
         WITH edc_agg AS (
             SELECT
                 date_bin_gapfill('{time_bucket}', {get_columns(edc_table, 'time')}) AS time_bucket,
-                SUM({get_columns(edc_table, 'error_count')}) AS error_count,
+                SUM(COALESCE(try_cast({get_columns(edc_table, 'error_count')} AS FLOAT), 0)) AS error_count,
                 MAX(CASE 
                     WHEN {get_columns(edc_table, 'error_severity')} = 'FATAL' THEN 4
                     WHEN {get_columns(edc_table, 'error_severity')} = 'UNCORRECTABLE' THEN 3
@@ -295,21 +276,23 @@ class EdcComputeEfficiencyQueries:
                 END) AS error_severity
             FROM {edc_table}
             WHERE {get_columns(edc_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(edc_table, 'time')} >= '{start_time}'
-              AND {get_columns(edc_table, 'time')} <= '{end_time}'
+            AND {get_columns(edc_table, 'time')} >= '{start_time}'
+            AND {get_columns(edc_table, 'time')} <= '{end_time}'
             GROUP BY time_bucket
         ),
         compute_agg AS (
             SELECT
                 date_bin_gapfill('{time_bucket}', {get_columns(compute_table, 'time')}) AS time_bucket,
-                AVG(CASE WHEN {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
-                    THEN {get_columns(compute_table, 'value_float')} END) AS GPU_UTILIZATION_PCT,
-                AVG(CASE WHEN {get_columns(compute_table, 'metric_id')} = 'WARP_EXECUTION_EFFICIENCY_PCT'
-                    THEN {get_columns(compute_table, 'value_float')} END) AS WARP_EXECUTION_EFFICIENCY_PCT
+                AVG(COALESCE(try_cast(
+                    CASE WHEN {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
+                        THEN {get_columns(compute_table, 'value_float')} END AS FLOAT), 0)) AS GPU_UTILIZATION_PCT,
+                AVG(COALESCE(try_cast(
+                    CASE WHEN {get_columns(compute_table, 'metric_id')} = 'WARP_EXECUTION_EFFICIENCY_PCT'
+                        THEN {get_columns(compute_table, 'value_float')} END AS FLOAT), 0)) AS WARP_EXECUTION_EFFICIENCY_PCT
             FROM {compute_table}
             WHERE {get_columns(compute_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(compute_table, 'time')} >= '{start_time}'
-              AND {get_columns(compute_table, 'time')} <= '{end_time}'
+            AND {get_columns(compute_table, 'time')} >= '{start_time}'
+            AND {get_columns(compute_table, 'time')} <= '{end_time}'
             GROUP BY time_bucket
         )
         SELECT
@@ -322,52 +305,44 @@ class EdcComputeEfficiencyQueries:
             ON compute_agg.time_bucket = edc_agg.time_bucket
         WHERE compute_agg.GPU_UTILIZATION_PCT IS NOT NULL
         """
-        
         return self._safe_query(query)
 
-    def compute_gpu_edc_timeline(self,
-                                tables: list[str],
-                                start_time: str,
-                                end_time: str,
-                                selected: dict,
-                                time_bucket=TIME_BUCKET):
-        """
-        Event timeline with windowed aggregation
-        Returns: time_window_start, error_count_sum, avg_gpu_util
-        """
+
+    def compute_gpu_edc_timeline(self, tables: list[str], start_time: str, end_time: str, selected: dict, time_bucket=TIME_BUCKET):
         edc_table = tables[0] if len(tables) > 0 else "gpu_edc_telemetry_v1"
         compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"
 
         query = f"""
-        WITH edc_agg AS (
+        WITH combined AS (
             SELECT
-                date_bin_gapfill('{time_bucket}', {get_columns(edc_table, 'time')}) AS time_bucket,
-                SUM({get_columns(edc_table, 'error_count')}) AS error_count_sum
+                date_bin('{time_bucket}', {get_columns(edc_table, 'time')}) AS time_bucket,
+                SUM(COALESCE(try_cast({get_columns(edc_table, 'error_count')} AS FLOAT), 0)) AS error_count_sum,
+                NULL AS avg_gpu_util
             FROM {edc_table}
-            WHERE {get_columns(edc_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(edc_table, 'time')} >= '{start_time}'
-              AND {get_columns(edc_table, 'time')} <= '{end_time}'
+            WHERE {get_columns(edc_table, 'time')} >= '{start_time}'
+            AND {get_columns(edc_table, 'time')} <= '{end_time}'
+            AND {get_columns(edc_table, 'gpu_index')} = {selected['gpu_index']}
             GROUP BY time_bucket
-        ),
-        compute_agg AS (
+            
+            UNION ALL
+            
             SELECT
-                date_bin_gapfill('{time_bucket}', {get_columns(compute_table, 'time')}) AS time_bucket,
-                AVG(CASE WHEN {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
-                    THEN {get_columns(compute_table, 'value_float')} END) AS avg_gpu_util
+                date_bin('{time_bucket}', {get_columns(compute_table, 'time')}) AS time_bucket,
+                NULL AS error_count_sum,
+                AVG(COALESCE(try_cast({get_columns(compute_table, 'value_float')} AS FLOAT), 0)) AS avg_gpu_util
             FROM {compute_table}
-            WHERE {get_columns(compute_table, 'gpu_index')} = {selected['gpu_index']}
-              AND {get_columns(compute_table, 'time')} >= '{start_time}'
-              AND {get_columns(compute_table, 'time')} <= '{end_time}'
+            WHERE {get_columns(compute_table, 'time')} >= '{start_time}'
+            AND {get_columns(compute_table, 'time')} <= '{end_time}'
+            AND {get_columns(compute_table, 'gpu_index')} = {selected['gpu_index']}
+            AND {get_columns(compute_table, 'metric_id')} = 'GPU_UTILIZATION_PCT'
             GROUP BY time_bucket
         )
         SELECT
-            compute_agg.time_bucket AS time_window_start,
-            COALESCE(edc_agg.error_count_sum, 0) AS error_count_sum,
-            compute_agg.avg_gpu_util
-        FROM compute_agg
-        LEFT JOIN edc_agg
-            ON compute_agg.time_bucket = edc_agg.time_bucket
+            time_bucket AS time_window_start,
+            COALESCE(MAX(error_count_sum), 0) AS error_count_sum,
+            MAX(avg_gpu_util) AS avg_gpu_util
+        FROM combined
+        GROUP BY time_bucket
         ORDER BY time_window_start ASC
         """
-        
         return self._safe_query(query)

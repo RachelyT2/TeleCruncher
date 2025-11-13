@@ -47,6 +47,10 @@ try:
 except ImportError as e:
     LOGGER.warning(f"Could not import gpu_compute_efficiency: {e}")
 
+try:
+    from telemetry_dashboard.frontend_dash.dashboards import edc_compute_efficiency
+except ImportError as e:
+    LOGGER.warning(f"Could not import gpu_edc_error_analysis: {e}")
 
 try:
     tables = get_available_tables()

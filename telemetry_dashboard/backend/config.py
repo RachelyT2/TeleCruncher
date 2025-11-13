@@ -150,5 +150,8 @@ OPTIONS_METHODS_MAP = {
     },
     "gpu_edc_telemetry": {
         "gpus": "get_available_gpus",
+    },
+    "edc_compute_efficiency": {
+        "gpus": "get_available_gpus"
     }
 }

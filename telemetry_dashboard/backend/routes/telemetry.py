@@ -144,7 +144,6 @@ def get_table_options(table_name: str):
                 result[key] = method()
             else:
                 result[key] = []
-        
         return result
         
     except Exception as e:
