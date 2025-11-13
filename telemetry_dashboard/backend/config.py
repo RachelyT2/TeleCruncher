@@ -83,8 +83,31 @@ COLUMN_MAP = {
         "metric_id": "metric_id",
         "value_float": "value_float_mean"
     },
+    "gpu_edc_telemetry_v1":{
+        "error_category":"error_category",
+        "error_severity":"error_severity",
+        "gpu_index":"gpu_index",
+        "error_count":"error_count",
+        "device_id_ascii":"device_id_ascii",
+        "memory_location":"memory_location",
+        "recovery_action":"recovery_action",
+        "affected_component":"affected_component",
+        "error_signature":"error_signature",
+        "time":"time"
+    },
+    "gpu_edc_telemetry_agg":{
+        "error_category":"error_category",
+        "error_severity":"error_severity",
+        "gpu_index":"gpu_index",
+        "error_count":"error_count_mean",
+        "device_id_ascii":"device_id_ascii",
+        "memory_location":"memory_location",
+        "recovery_action":"recovery_action",
+        "affected_component":"affected_component",
+        "error_signature":"error_signature",
+        "time":"time"
+    }
 }
-
 
 def get_columns(table_name: str, col_name: str) -> str:
     if table_name not in COLUMN_MAP:
@@ -113,6 +136,17 @@ OPTIONS_METHODS_MAP = {
     "mig_cache_efficiency": {
         "gpus": "get_available_gpus",
         # "profiles": "get_available_profiles"
+    "gpu_telemetry":{
+        "metrics": "get_available_metrics",
+        "gpus": "get_available_gpus",
+        "scopes": "get_available_scopes"
+
+    },"gpu_compute_efficiency":{
+        "metrics": "get_available_metrics",
+        "gpus": "get_available_gpus",
+
+    },"gpu_edc_telemetry":{
+        "gpus": "get_available_gpus",
     }
 }
 
