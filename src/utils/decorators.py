@@ -3,19 +3,11 @@ import asyncio
 from functools import wraps
 import logging
 import psutil
-# from tdigest import TDigest
 import os
-from src.io.sqlite_logging_handler import SQLiteLoggingHandler
-
-import numpy as np
-import time
-import psutil
-import os
-from functools import wraps
-from typing import Generator, Any, Tuple, Optional
-import logging
 import threading
 import queue
+
+from src.io.sqlite_logging_handler import SQLiteLoggingHandler
 
 logger = logging.getLogger(__name__)
 timings = []

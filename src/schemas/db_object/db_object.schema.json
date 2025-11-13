@@ -44,18 +44,6 @@
     "value_bits": {
       "type": "uint64",
       "desc": "Raw value payload; parse by value_type (LE)"
-    },
-    "unit_code": {
-      "type": "uint8",
-      "desc": "Unit (e.g., C,W,%,MHz) via catalog",
-      "min": 0,
-      "max": 255
-    },
-    "scale_1eN": {
-      "type": "int8",
-      "desc": "Decimal scale 10^N (e.g., -3=milli)",
-      "min": -9,
-      "max": 9
     }
   }
   

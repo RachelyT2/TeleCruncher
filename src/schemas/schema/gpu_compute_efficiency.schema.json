@@ -9,7 +9,6 @@
       "field": "crc32c"
     }
   },
-
   "schema_id": {
     "type": "uint8",
     "bits": 8,
@@ -17,14 +16,12 @@
     "const": 4,
     "desc": "Schema identifier"
   },
-
   "device_id_ascii": {
     "type": "bytes",
     "bits": 64,
     "pos": "8-71",
     "desc": "8 ASCII chars device id"
   },
-
   "gpu_index": {
     "type": "uint8",
     "bits": 8,
@@ -33,21 +30,18 @@
     "pos": "72-79",
     "desc": "GPU index in host"
   },
-
   "seq_no": {
     "type": "uint32",
     "bits": 32,
     "pos": "80-111",
     "desc": "Monotonic packet sequence"
   },
-
   "timestamp_ns": {
     "type": "uint64",
     "bits": 64,
     "pos": "112-175",
     "desc": "Unix time nanoseconds"
   },
-
   "metric_id": {
     "type": "enum",
     "bits": 8,
@@ -59,14 +53,12 @@
       "SM_CLOCK_MHZ"
     ]
   },
-
   "value_float": {
     "type": "float32",
     "bits": 32,
     "pos": "184-215",
     "desc": "Metric value"
   },
-
   "unit_code": {
     "type": "enum",
     "bits": 8,
@@ -76,14 +68,12 @@
       "MHz"
     ]
   },
-
   "crc32c": {
     "type": "uint32",
     "bits": 32,
     "pos": "224-255",
     "desc": "CRC-32C over bits 0..223"
   },
-
   "reserved": {
     "type": "uint32",
     "bits": 32,
