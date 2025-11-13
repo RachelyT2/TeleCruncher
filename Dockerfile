@@ -28,7 +28,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY requirements.txt ./
 
-# התקנה תוך התעלמות מחבילות שלא מתאימות ללינוקס
 RUN if [ -f requirements.txt ]; then \
       pip install --no-cache-dir \
         --trusted-host pypi.org \
@@ -38,5 +37,5 @@ RUN if [ -f requirements.txt ]; then \
 
 COPY . .
 
-EXPOSE 50053
+EXPOSE 50051
 CMD ["python", "-m", "services.ingest_services.server"]
