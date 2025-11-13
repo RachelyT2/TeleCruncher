@@ -1,8 +1,3 @@
-"""
-gpu_accelerator.py
-GPU-accelerated data generation class with fallback to numpy and pure Python
-"""
-
 import random
 from typing import List
 

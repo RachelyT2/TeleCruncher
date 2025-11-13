@@ -19,7 +19,6 @@ class BaseInfluxWriter:
             database=os.getenv("INFLUXDB_DATABASE", "")
         )
 
-        # טאג קבוע יחיד
         self.fixed_tags = {"device_id": "FIXED01"}
 
     @staticmethod

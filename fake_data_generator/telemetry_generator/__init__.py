@@ -36,25 +36,12 @@ from .binary_schema import BinarySchemaProcessor
 from src.telemetry.codec import TelemetryCodec as BinaryRecordPacker
 from src.telemetry import crc32c
 
-# # -------------------------
-# # CRC32C Implementation
-# # -------------------------
-# from .crc32c import (
-#     crc32c,
-#     verify_crc32c_installation,
-#     get_crc32c_implementation
-# )
 
-# -------------------------
 # GPU Acceleration
-# -------------------------
 from .gpu_accelerator import GPUAcceleratedGenerator
 from .gpu_batch_generator import GPUBatchGenerator
 
-# -------------------------
 # Data Generators
-# -------------------------
-
 from .data_generators import (
     FieldDataGenerator, 
     RecordDataPopulator,          
@@ -65,9 +52,8 @@ from .data_generators import (
     create_stress_populator
 )
 
-# -------------------------
+
 # Fault Injection
-# -------------------------
 from .fault_injector import (
     FaultInjector,
     FaultType,
@@ -78,30 +64,21 @@ from .fault_injector import (
     create_stress_fault_injector
 )
 
-# -------------------------
 # Formatters
-# -------------------------
 from .formatters import OutputFormatter
 
-# -------------------------
 # File Writers
-# -------------------------
 from .file_writer import TelemetryFileWriter
 from .rolling_writer import RollingFileWriter
 
-# -------------------------
 # Rate Control
-# -------------------------
 from .rate_control import RateLimiter, BurstController, VariableRateController
 
-# -------------------------
 # Load Profiles
-# -------------------------
 from .load_profiles import LOAD_PROFILES, LoadProfile, ProfileManager
 
-# -------------------------
+
 # LEB128 Encoding/Decoding
-# -------------------------
 from .formats.leb128 import (
     encode_leb128,
     decode_leb128,
@@ -111,24 +88,16 @@ from .formats.leb128 import (
     LEB128Decoder
 )
 
-# -------------------------
 # Utilities
-# -------------------------
 from .utilities import TelemetryUtilities, BenchmarkRunner, FactoryMethods
 
-# -------------------------
 # CLI
-# -------------------------
 from .cli import cli
 
-# -------------------------
 # Main Generator
-# -------------------------
 from .telemetry_generator import EnhancedTelemetryGeneratorPro
 
-# -------------------------
 # Package Metadata
-# -------------------------
 __version__ = "1.1.0"  
 __author__ = "Telemetry System Team"
 
@@ -150,8 +119,6 @@ __all__ = [
     
     # CRC32C
     'crc32c',
-    # 'verify_crc32c_installation',
-    # 'get_crc32c_implementation',
     
     # Data generators 
     'FieldDataGenerator',
@@ -203,9 +170,7 @@ __all__ = [
     'cli',
 ]
 
-# -------------------------
 # Convenience Functions 
-# -------------------------
 def create_generator(schema_file=None, schema_dict=None, enable_faults=False, fault_rate=0.05, **kwargs):
     """
     Create a generator easily with support for fault injection
@@ -297,45 +262,7 @@ def get_fault_types():
     return [ftype.value for ftype in FaultType]
 
 
-# -------------------------
-# CRC32C Utilities
-# -------------------------
-# def test_crc32c():
-#     """Test CRC32C functionality and return status"""
-#     try:
-#         # Test with known data
-#         test_data = b"123456789"
-#         expected = 0xE3069283  # Known CRC32C value
-#         result = crc32c(test_data)
-        
-#         return {
-#             "working": result == expected,
-#             "implementation": get_crc32c_implementation(),
-#             "test_result": f"0x{result:08X}",
-#             "expected": f"0x{expected:08X}"
-#         }
-#     except Exception as e:
-#         return {
-#             "working": False,
-#             "implementation": "error",
-#             "error": str(e)
-#         }
-
-
-# -------------------------
-# Migration helpers
-# -------------------------
-def migrate_from_v1(old_generator_instance):
-    """
-    Helper for migrating from version 1.0 to 1.1 with Fault Injection
-    """
-    # This is a placeholder for future migration needs
-    pass
-
-
-# -------------------------
 # Quick start examples
-# -------------------------
 def quick_example():
     """Quick example of using the system"""
     # Create a basic generator
@@ -365,20 +292,3 @@ def quick_fault_example():
     stats = generator.get_fault_statistics()
     
     return records, fault_details, stats
-
-
-def quick_crc_example():
-    """Quick example of CRC32C usage"""
-    # Test CRC32C functionality
-    status = test_crc32c()
-    print(f"CRC32C Status: {status}")
-    
-    # Calculate CRC for custom data
-    data = b"Hello, World!"
-    checksum = crc32c(data)
-    print(f"CRC32C of '{data.decode()}': 0x{checksum:08X}")
-    
-    return status, checksum
-
-
-

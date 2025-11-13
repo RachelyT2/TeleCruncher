@@ -11,8 +11,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from src.telemetry.schema_loader import SCHEMA_METADATA
 from src.utils.decorators import log_latency
 from influxdb_client_3 import InfluxDBClient3
-# from src.utils.logging_config import setup_logging
-from src.telemetry.Split_tags_and_fields import SplitTagsAndFields
+from src.telemetry.split_tags_and_fields import SplitTagsAndFields
 from src.telemetry.schema_loader import COMPOSITE_TAG_FIELDS 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -34,7 +33,7 @@ class InfluxWriterLP:
         self.database = os.getenv("INFLUXDB_DATABASE", "")
 
         if not all([self.host, self.token, self.database]):
-            raise EnvironmentError("❌ Missing InfluxDB connection environment variables")
+            raise EnvironmentError("Missing InfluxDB connection environment variables")
 
         self.batch_size = batch_size
         self.max_retries = max_retries
@@ -50,7 +49,7 @@ class InfluxWriterLP:
         self._thread = threading.Thread(target=self._flush_worker, daemon=True)
         self._thread.start()
 
-        logger.info(f"InfluxWriterLP initialized ✅ host={self.host}, db={self.database}")
+        logger.info(f"InfluxWriterLP initialized; host={self.host}, db={self.database}")
 
     def _init_db(self):
         return InfluxDBClient3(host=self.host, token=self.token, database=self.database)
@@ -78,7 +77,6 @@ class InfluxWriterLP:
             data, self.schema, schema_meta
         )
         timestamp = int(data.get("timestamp_ns") or data.get("telemetry_time_ns") or time_ns())
-        #timestamp = int(timestamp or time_ns())
 
         if schema_id in COMPOSITE_TAG_FIELDS:
             tag_fields = COMPOSITE_TAG_FIELDS[schema_id]
@@ -199,7 +197,7 @@ class InfluxWriterLP:
 
             results[measurement] = successful
             logger.info(
-                f"📊 Measurement '{measurement}': {successful} succeeded, {failed} failed."
+                f"Measurement '{measurement}': {successful} succeeded, {failed} failed."
             )
 
         if not total_lines:
@@ -211,7 +209,7 @@ class InfluxWriterLP:
                 self._flush_buffer()
 
         logger.info(
-            f"✅ Buffered {len(total_lines)} total records across {len(results)} measurements."
+            f"Buffered {len(total_lines)} total records across {len(results)} measurements."
         )
         return results
     
@@ -264,7 +262,7 @@ class InfluxWriterLP:
                 logger.warning(f"⚠️ Write attempt {attempt} failed: {e}")
                 sleep(0.2 * attempt)
 
-        logger.error(f"❌ Failed to write batch after {self.max_retries} retries.")
+        logger.error(f"Failed to write batch after {self.max_retries} retries.")
 
     def _flush_worker(self):
         """Periodic background flush worker."""

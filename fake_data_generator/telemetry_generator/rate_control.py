@@ -1,8 +1,3 @@
-"""
-Rate Control Module
-Manages generation rate to maintain specified records per second
-"""
-
 import time
 import threading
 from typing import Optional
@@ -91,9 +86,6 @@ class RateLimiter:
     def wait_if_needed(self, records_in_batch: Optional[int] = None):
         """
         Wait if necessary to maintain target rate
-        
-        Args:
-            records_in_batch: Number of records in this batch (default: batch_size)
         """
         if records_in_batch is None:
             records_in_batch = self.batch_size
@@ -154,7 +146,6 @@ class RateLimiter:
     ) -> float:
         """
         Adaptively adjust sleep time based on actual vs target rate
-        
         Uses a PI (Proportional-Integral) controller for smooth rate control
         """
         elapsed = current_time - self.start_time

@@ -1,8 +1,3 @@
-"""
-Rolling File Writer
-Handles automatic file rotation based on size limits
-"""
-
 import os
 import json
 import gzip
@@ -175,38 +170,6 @@ class RollingFileWriter:
         
         return byte_count
 
-    # def write_record(self, record: Any, generator: Any = None):
-    #     """
-    #     Write a telemetry record to file
-        
-    #     Args:
-    #         record: TelemetryRecord object to write
-    #         generator: Optional generator instance for format-specific serialization
-    #     """
-    #     # Serialize record based on format
-    #     serialized = self._serialize_record(record, generator)
-        
-    #     # Check if we need to rotate BEFORE writing
-    #     estimated_size = len(serialized) if isinstance(serialized, bytes) else len(serialized.encode('utf-8'))
-        
-    #     if self._should_rotate(estimated_size):
-    #         self._open_new_file()
-        
-    #     # Write the record
-    #     if self.format == 'json':
-    #         # Handle JSON array format
-    #         if not self.json_first_record:
-    #             self._write_raw(',\n  ')
-    #         else:
-    #             self._write_raw('  ')
-    #             self.json_first_record = False
-    #         self._write_raw(serialized)
-    #     else:
-    #         self._write_raw(serialized)
-        
-    #     # Update counters
-    #     self.records_in_current_file += 1
-    #     self.total_records_written += 1
     def write_record(self, record: Any, generator: Any = None):
         """Write a telemetry record to file with detailed logging"""
         
@@ -233,7 +196,7 @@ class RollingFileWriter:
         else:
             self._write_raw(serialized)
         
-        # CRITICAL: Force flush every few records
+        # Force flush every few records
         if self.total_records_written % 5 == 0:  # Flush every 5 records
             self.flush()
             self.logger.debug(f"Flushed at record {self.total_records_written + 1}")
@@ -300,6 +263,7 @@ class RollingFileWriter:
                 'data': record.data
             }
             return json.dumps(data) + '\n'
+        
     def _simple_binary_serialize(self, record: Any) -> bytes:
         """Simple binary serialization fallback"""
         # Header: record_type (1 byte) + timestamp (8 bytes) + seq_id (8 bytes)
@@ -406,18 +370,6 @@ class RollingFileWriter:
         if self.current_file:
             self.current_file.flush()
 
-    # def close(self):
-    #     """Close the writer and any open files"""
-    #     if self.current_file:
-    #         # Make sure to flush before closing
-    #         self.flush()
-    #         self._close_current_file()
-        
-    #     self.logger.info(
-    #         f"Writer closed: {self.file_count} files, "
-    #         f"{self.total_records_written:,} records, "
-    #         f"{self.total_bytes_written:,} bytes total"
-    #     )
     def close(self):
         """Close with verification"""
         if self.current_file:

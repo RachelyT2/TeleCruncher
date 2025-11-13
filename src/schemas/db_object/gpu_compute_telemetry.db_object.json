@@ -1,23 +1,19 @@
 {
     "schema_name": "gpu_compute_efficiency_v1",
-  
     "device_id_ascii": {
       "type": "bytes",
       "desc": "4 ASCII chars device id (e.g. A100)"
     },
-  
     "gpu_index": {
       "type": "uint8",
       "desc": "GPU index in host (0..N-1)",
       "min": 0,
       "max": 5
     },
-  
     "timestamp_ns": {
       "type": "uint64",
       "desc": "Unix time nanoseconds (mapped to DB time column)"
     },
-  
     "metric_id": {
       "type": "enum",
       "values": [
@@ -28,7 +24,6 @@
       ],
       "desc": "Metric kind"
     },
-  
     "value_float": {
       "type": "float32",
       "desc": "Decoded metric value"
