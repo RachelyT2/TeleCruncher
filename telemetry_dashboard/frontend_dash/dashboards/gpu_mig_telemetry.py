@@ -5,11 +5,12 @@ Place this file in: telemetry_dashboard/frontend_dash/dashboards/gpu_mig_telemet
 """
 
 import pandas as pd
-from dash import dcc, html, Input, Output, State, callback
+from dash import dcc, html, Input, Output, State, callback, ctx, no_update, callback_context
 import plotly.express as px
 import plotly.graph_objects as go
 import plotly.colors as pc
 from dash.exceptions import PreventUpdate
+from datetime import datetime
 from utils.data_loader import load_data, get_available_options
 
 
@@ -99,8 +100,17 @@ def render_tab(tab, metrics, gpus, profiles):
                 ),
                 html.Button("Load", id="mig-tab1-load", style={"marginLeft": "15px"})
             ], style={"display": "flex", "gap": "10px", "marginBottom": "15px", "alignItems": "center"}),
-            dcc.Loading(html.Div(id="mig-tab1-graph"))
+            dcc.Loading(
+                dcc.Graph(
+                    id="mig-tab1-timeseries-graph",
+                    figure=go.Figure(layout={
+                        "template": "plotly_dark",
+                        "title": "Please select options and click Load"
+                    })
+                )
+            )
         ])
+
     
     elif tab == "tab2":  # Performance per Watt
         return html.Div([
@@ -209,10 +219,21 @@ def render_tab(tab, metrics, gpus, profiles):
     return html.Div("Select a tab")
 
 
-# TAB 1: Time Series
+def format_plotly_time(time_str):
+    try:
+        dt = datetime.strptime(time_str.split('.')[0], '%Y-%m-%d %H:%M:%S')
+    except ValueError:
+        try:
+            dt = datetime.fromisoformat(time_str.replace('Z', '+00:00'))
+        except Exception:
+            return time_str
+    return dt.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
 @callback(
-    Output("mig-tab1-graph", "children"),
+    Output("mig-tab1-timeseries-graph", "figure"),
     Input("mig-tab1-load", "n_clicks"),
+    Input("mig-tab1-timeseries-graph", "relayoutData"),
     State("mig-metric-dropdown", "value"),
     State("mig-gpu-dropdown", "value"),
     State("mig-profile-dropdown", "value"),
@@ -223,44 +244,68 @@ def render_tab(tab, metrics, gpus, profiles):
     State("end-time", "value"),
     prevent_initial_call=True
 )
-def update_tab1(n, metric, gpu, profile, table_name, s_date, s_time, e_date, e_time):
-    if not n or metric is None or gpu is None:
+def update_tab1(load_clicks, relayout_data, metric, gpu, profile, table_name, s_date, s_time, e_date, e_time):
+    trigger = ctx.triggered_id
+    if not trigger:
         raise PreventUpdate
-    
+
+    start_iso, end_iso = None, None
+
+    # Zoom event from the graph
+    if trigger == "mig-tab1-timeseries-graph":
+        if not relayout_data:
+            raise PreventUpdate
+        if 'xaxis.range[0]' in relayout_data and 'xaxis.range[1]' in relayout_data:
+            start_iso = format_plotly_time(relayout_data['xaxis.range[0]'])
+            end_iso = format_plotly_time(relayout_data['xaxis.range[1]'])
+        else:
+            raise PreventUpdate
+
+    # Load button event
+    elif trigger == "mig-tab1-load":
+        if not load_clicks:
+            raise PreventUpdate
+        if metric is None or gpu is None or s_date is None or e_date is None:
+            raise PreventUpdate
+        start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
+        end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
+
+    else:
+        raise PreventUpdate
+
     selected = {"metric": metric, "gpu_index": int(gpu)}
     if profile:
         selected["profile"] = profile
-    
-    start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
-    end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
-    
-    df, _ = load_data("compute_tab1_agg", table_name, selected, start_iso, end_iso)
-    
-    print(f"📊 Tab1 received data: {len(df)} rows")
-    if not df.empty:
-        print(f"   Columns: {df.columns.tolist()}")
-    
+
+    df, table_used = load_data("compute_tab1_agg", table_name, selected, start_iso, end_iso)
+
     if df.empty:
-        return html.Div("⚠️ No data found for the selected combination.")
-    
-    # Convert column names to lowercase for consistency
-    # Convert column names to lowercase for consistency
+        # Return a simple figure with a message instead of a Div
+        fig = go.Figure()
+        fig.update_layout(
+            template='plotly_dark',
+            title=f"⚠️ No data found for the selected combination (GPU: {gpu}, Metric: {metric}).",
+            xaxis={"visible": False}, yaxis={"visible": False}
+        )
+        return fig
+
     df.columns = df.columns.str.lower()
-    
+
     fig = px.line(
         df, x='time', y='value_numeric', color='instance_key',
-        title=f"{metric} over Time — GPU {gpu}" + (f" | Profile: {profile}" if profile else ""),
+        title=f"{metric} over Time — GPU {gpu}" + (f" | Profile: {profile}" if profile else "") + f"<br><i>(Data source: {table_used})</i>",
         template='plotly_dark',
-        markers=True  # Add markers to see data points
+        markers=True
     )
     fig.update_layout(
-        hovermode='x unified', 
+        hovermode='x unified',
         height=600,
         xaxis_title="Time",
         yaxis_title=metric
     )
     fig.update_traces(line=dict(width=2), marker=dict(size=6))
-    return dcc.Graph(figure=fig)
+
+    return fig
 
 
 # TAB 2: Performance per Watt

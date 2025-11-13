@@ -9,6 +9,7 @@ TABLE_LEVELS = {
     "gpu_edc_telemetry": {"raw": ["gpu_edc_telemetry_v1"], "agg": ["gpu_edc_telemetry_agg"]},
     "gpu_mig_telemetry": {"raw": ["gpu_mig_telemetry_v1"], "agg": ["gpu_mig_telemetry_agg"]},
     "cache_efficiency": {"raw": ["gpu_cache_telemetry_v1", "gpu_compute_efficiency_v1"], "agg": ["gpu_cache_telemetry_agg", "gpu_compute_efficiency_agg"]},
+    "mig_cache_efficiency": {"raw": ["gpu_mig_telemetry_v1", "gpu_cache_telemetry_v1"], "agg": ["gpu_mig_telemetry_agg", "gpu_cache_telemetry_agg"]},
 }
 
 CLASSES_MAP = {
@@ -18,6 +19,7 @@ CLASSES_MAP = {
     "gpu_edc_telemetry": "EdcQueriesAggregation",
     "gpu_mig_telemetry": "MigQueriesAggregation",
     "cache_efficiency": "CacheEfficiencyQueries",
+    "mig_cache_efficiency": "MigCacheEfficiencyQueries",
 }
 
 @router.get("/")

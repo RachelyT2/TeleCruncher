@@ -3,6 +3,7 @@ from telemetry_dashboard.backend.aggregations.mig_queries_aggregation import Mig
 from telemetry_dashboard.backend.aggregations.cache_queries_aggregation import CacheQueriesAggregation
 from telemetry_dashboard.backend.aggregations.telemetry_queries_aggregation import TelemetryQueriesAggregation
 from telemetry_dashboard.backend.aggregations.cache_efficiency_queries import CacheEfficiencyQueries
+from telemetry_dashboard.backend.aggregations.mig_cache_efficiency_queries import MigCacheEfficiencyQueries
 from telemetry_dashboard.backend.aggregations.edc_queries_aggregation import EdcQueriesAggregation
 
 # Create singleton instances
@@ -10,6 +11,7 @@ _mig_aggregations = MigQueriesAggregation()
 _cache_aggregations = CacheQueriesAggregation()
 _telemetry_aggregations = TelemetryQueriesAggregation()
 _cache_efficiency = CacheEfficiencyQueries()
+_mig_cache_efficiency = MigCacheEfficiencyQueries()
 _edc_aggregations = EdcQueriesAggregation()
 _compute_aggregation = ComputeQueriesAggregation()
 
@@ -56,6 +58,15 @@ GRAPH_DISPATCHER = {
         "compute_cache_scatter": _cache_efficiency.compute_cache_scatter,
         "compute_anomalies": _cache_efficiency.compute_anomalies,
     },
+    "MigCacheEfficiencyQueries": {
+        "compute_mig_cache_efficiency": _mig_cache_efficiency.compute_mig_cache_efficiency,
+        "compute_hit_ratio_vs_utilization": _mig_cache_efficiency.compute_hit_ratio_vs_utilization,
+        "compute_profile_comparison_stats": _mig_cache_efficiency.compute_profile_comparison_stats,
+        "compute_l1_vs_l2_dependency": _mig_cache_efficiency.compute_l1_vs_l2_dependency,
+        "compute_correlation_matrix_data": _mig_cache_efficiency.compute_correlation_matrix_data,
+        "compute_temporal_stability": _mig_cache_efficiency.compute_temporal_stability,
+        "compute_efficiency_index": _mig_cache_efficiency.compute_efficiency_index,
+        "compute_misses_per_memory_utilization": _mig_cache_efficiency.compute_misses_per_memory_utilization
     "ComputeQueriesAggregation":{
         "compute_tab1_timeseries":_compute_aggregation.compute_tab1_timeseries,
         "compute_tab2_efficiency_overview":_compute_aggregation.compute_tab2_efficiency_overview,

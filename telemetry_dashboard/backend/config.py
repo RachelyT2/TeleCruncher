@@ -133,6 +133,9 @@ OPTIONS_METHODS_MAP = {
     "cache_efficiency": {
         "gpus": "get_available_gpus"
     },
+    "mig_cache_efficiency": {
+        "gpus": "get_available_gpus",
+        # "profiles": "get_available_profiles"
     "gpu_telemetry":{
         "metrics": "get_available_metrics",
         "gpus": "get_available_gpus",

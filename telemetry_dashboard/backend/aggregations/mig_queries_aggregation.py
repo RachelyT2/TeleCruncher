@@ -80,6 +80,8 @@ class MigQueriesAggregation(MigAggregations):
         FROM {table}
         WHERE {get_columns(table,'metric_id')} = '{selected['metric']}'
           AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}
+                AND {get_columns(table, 'time')} >= '{start_time}'
+                AND {get_columns(table, 'time')} <= '{end_time}'
           {profile_filter}
         GROUP BY time, {get_columns(table,'gpu_i_profile')}, {get_columns(table,'gpu_i_id')}
         ORDER BY time ASC
@@ -110,6 +112,8 @@ class MigQueriesAggregation(MigAggregations):
         FROM {table}
         WHERE {gpu_filter}
         AND {get_columns(table,'metric_id')} IN ('GPU_UTILIZATION', 'POWER_USAGE')
+        AND {get_columns(table, 'time')} >= '{start_time}'
+        AND {get_columns(table, 'time')} <= '{end_time}'
         GROUP BY {get_columns(table,'gpu_i_profile')}, {get_columns(table,'gpu_i_id')}
         HAVING AVG(CASE WHEN {get_columns(table,'metric_id')} = 'GPU_UTILIZATION' THEN CAST({vb} AS FLOAT) END) IS NOT NULL
         AND AVG(CASE WHEN {get_columns(table,'metric_id')} = 'POWER_USAGE' THEN CAST({vb} AS FLOAT) END) IS NOT NULL
@@ -145,6 +149,8 @@ class MigQueriesAggregation(MigAggregations):
             FROM {table}
             WHERE {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}
             AND {get_columns(table,'metric_id')} IN ('GPU_UTILIZATION', 'TEMPERATURE')
+            AND {get_columns(table, 'time')} >= '{start_time}'
+            AND {get_columns(table, 'time')} <= '{end_time}'
             GROUP BY time_bucket, gpu_i_profile, gpu_i_id
         ) AS sub
         WHERE GPU_UTILIZATION IS NOT NULL
@@ -182,6 +188,8 @@ class MigQueriesAggregation(MigAggregations):
             FROM {table}
             WHERE {get_columns(table, 'gpu_index')} = {int(selected['gpu_index'])}
             AND {get_columns(table, 'metric_id')} IN ('MEMORY_UTILIZATION', 'POWER_USAGE')
+            AND {get_columns(table, 'time')} >= '{start_time}'
+            AND {get_columns(table, 'time')} <= '{end_time}'
             GROUP BY time_bucket, gpu_i_profile, gpu_i_id
         ) AS sub
         WHERE MEMORY_UTILIZATION IS NOT NULL
@@ -209,6 +217,8 @@ class MigQueriesAggregation(MigAggregations):
             AVG(CAST( {get_columns(table, 'value_bits')} AS FLOAT)) AS value_numeric
         FROM {table}
         WHERE {get_columns(table, 'metric_id')} = '{selected['metric']}'
+        AND {get_columns(table, 'time')} >= '{start_time}'
+        AND {get_columns(table, 'time')} <= '{end_time}'
         GROUP BY gpu_index, gpu_i_profile
         ORDER BY gpu_index, gpu_i_profile
         """
@@ -235,6 +245,8 @@ class MigQueriesAggregation(MigAggregations):
             AVG(CASE WHEN {get_columns(table, 'metric_id')} = 'MEMORY_UTILIZATION' THEN CAST( {get_columns(table, 'value_bits')} AS FLOAT) ELSE 0 END) AS MEMORY_UTILIZATION
         FROM {table}
         WHERE {get_columns(table, 'gpu_index')} = {int(selected['selected_gpu'])}
+        AND {get_columns(table, 'time')} >= '{start_time}'
+        AND {get_columns(table, 'time')} <= '{end_time}'
         GROUP BY gpu_i_profile
         """
         df = self.reader.query(query)
@@ -265,6 +277,8 @@ class MigQueriesAggregation(MigAggregations):
         FROM {table}
         WHERE {get_columns(table, 'metric_id')} = '{selected['metric']}'
           AND {get_columns(table, 'gpu_index')} = {int(selected['gpu'])}
+        AND {get_columns(table, 'time')} >= '{start_time}'
+        AND {get_columns(table, 'time')} <= '{end_time}'
         ORDER BY time ASC
         """
         return self.reader.query(query)
