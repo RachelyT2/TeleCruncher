@@ -6,7 +6,6 @@ from telemetry_dashboard.backend.aggregations.cache_efficiency_queries import Ca
 from telemetry_dashboard.backend.aggregations.mig_cache_efficiency_queries import MigCacheEfficiencyQueries
 from telemetry_dashboard.backend.aggregations.edc_queries_aggregation import EdcQueriesAggregation
 
-# Create singleton instances
 _mig_aggregations = MigQueriesAggregation()
 _cache_aggregations = CacheQueriesAggregation()
 _telemetry_aggregations = TelemetryQueriesAggregation()
@@ -15,7 +14,7 @@ _mig_cache_efficiency = MigCacheEfficiencyQueries()
 _edc_aggregations = EdcQueriesAggregation()
 _compute_aggregation = ComputeQueriesAggregation()
 
-# Map of class names to instance methods
+
 GRAPH_DISPATCHER = {
     "MigQueriesAggregation": {
         "compute_tab1_agg": _mig_aggregations.compute_tab1_agg,

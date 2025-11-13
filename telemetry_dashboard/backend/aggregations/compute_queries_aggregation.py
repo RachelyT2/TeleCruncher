@@ -6,7 +6,6 @@ from telemetry_dashboard.backend.config import get_columns
 class ComputeQueriesAggregation:
     """
     Aggregations for GPU Compute Efficiency Telemetry.
-    All queries fetch directly from InfluxDB with SQL-based processing.
     """
 
     def __init__(self):
@@ -18,7 +17,6 @@ class ComputeQueriesAggregation:
                 "WARP_EXECUTION_EFFICIENCY_PCT", "SM_CLOCK_MHZ"]
 
     def get_available_gpus(self):
-        """Get list of available GPU indices"""
         query = f"""
         SELECT DISTINCT {get_columns('gpu_compute_efficiency_v1', 'gpu_index')} AS gpu_index
         FROM gpu_compute_efficiency_v1
@@ -29,7 +27,6 @@ class ComputeQueriesAggregation:
         return sorted(df['gpu_index'].dropna().astype(int).tolist()) if not df.empty else []
 
     def get_available_devices(self):
-        """Get list of available device IDs"""
         query = f"""
         SELECT DISTINCT {get_columns('gpu_compute_efficiency_v1', 'device_id_ascii')} AS device_id
         FROM gpu_compute_efficiency_v1
@@ -39,7 +36,6 @@ class ComputeQueriesAggregation:
         df = self.reader.query(query)
         return sorted(df['device_id'].dropna().astype(str).tolist()) if not df.empty else []
 
-    # --- TAB 1: Time Series ---
     def compute_tab1_timeseries(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         """Time series for a specific metric on a specific GPU"""
         table = table[0] if isinstance(table, list) else table
@@ -63,7 +59,6 @@ class ComputeQueriesAggregation:
         """
         return self.reader.query(query)
 
-    # --- TAB 2: Efficiency Overview ---
     def compute_tab2_efficiency_overview(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         """Average efficiency metrics grouped by GPU"""
         table = table[0] if isinstance(table, list) else table
@@ -93,7 +88,6 @@ class ComputeQueriesAggregation:
         """
         return self.reader.query(query)
 
-    # --- TAB 3: Heatmap ---
     def compute_tab3_heatmap(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         """Heatmap of metric values across devices and GPUs"""
         table = table[0] if isinstance(table, list) else table
@@ -113,7 +107,6 @@ class ComputeQueriesAggregation:
         """
         return self.reader.query(query)
 
-    # --- TAB 4: Multi-Metric Comparison ---
     def compute_tab4_multi_metric(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         """Time series of all metrics for a specific GPU"""
         table = table[0] if isinstance(table, list) else table
@@ -143,7 +136,6 @@ class ComputeQueriesAggregation:
         """
         return self.reader.query(query)
 
-    # --- TAB 5: Clock & Performance ---
     def compute_tab5_clock_performance(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         """Clock speed time series for a specific GPU"""
         table = table[0] if isinstance(table, list) else table
@@ -164,7 +156,6 @@ class ComputeQueriesAggregation:
         """
         return self.reader.query(query)
 
-    # --- TAB 6: Efficiency Radar ---
     def compute_tab6_radar(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         """Radar chart data showing all metrics per GPU"""
         table = table[0] if isinstance(table, list) else table
@@ -193,7 +184,6 @@ class ComputeQueriesAggregation:
             df = df.set_index('gpu_index')
         return df
 
-    # --- TAB 7: Distribution Analysis ---
     def compute_tab7_distribution(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         """Distribution of metric values across time for box/violin plots"""
         table = table[0] if isinstance(table, list) else table

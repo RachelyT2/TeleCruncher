@@ -1,9 +1,3 @@
-"""
-GPU MIG Telemetry Dashboard Module
-Renders visualizations using data from backend aggregations
-Place this file in: telemetry_dashboard/frontend_dash/dashboards/gpu_mig_telemetry.py
-"""
-
 import pandas as pd
 from dash import dcc, html, Input, Output, State, callback, ctx, no_update, callback_context
 import plotly.express as px
@@ -11,32 +5,24 @@ import plotly.graph_objects as go
 import plotly.colors as pc
 from dash.exceptions import PreventUpdate
 from datetime import datetime
+from telemetry_dashboard.frontend_dash.app import LOGGER
 from utils.data_loader import load_data, get_available_options
 
 
 def render(ctx):
     """
     Main render function called by app.py
-    ctx contains: {"table": table_name}
-    
-    Note: This module doesn't use pre-loaded data.
-    Each tab loads its own data via backend aggregations.
     """
     table_name = ctx.get("table")
     
-    # Fetch available options from backend
     try:
         options = get_available_options(table_name)
         available_metrics = options.get("metrics", [])
         available_gpus = options.get("gpus", [])
         available_profiles = options.get("profiles", [])
-        
-        print(f"📋 Dashboard loaded with:")
-        print(f"  - Metrics: {available_metrics}")
-        print(f"  - GPUs: {available_gpus}")
-        print(f"  - Profiles: {available_profiles}")
+
     except Exception as e:
-        print(f"⚠️ Failed to load options: {e}")
+        LOGGER.warning(f"Failed to load options: {e}")
         available_metrics = []
         available_gpus = []
         available_profiles = []
@@ -73,7 +59,7 @@ def render(ctx):
 def render_tab(tab, metrics, gpus, profiles):
     """Render appropriate controls for each tab"""
     
-    if tab == "tab1":  # Time Series
+    if tab == "tab1": 
         return html.Div([
             html.Div([
                 html.Label("Metric:", style={"marginRight": "5px"}),
@@ -112,7 +98,7 @@ def render_tab(tab, metrics, gpus, profiles):
         ])
 
     
-    elif tab == "tab2":  # Performance per Watt
+    elif tab == "tab2":  
         return html.Div([
             html.Div([
                 html.Label("GPU Index:", style={"marginRight": "5px"}),
@@ -128,7 +114,7 @@ def render_tab(tab, metrics, gpus, profiles):
             dcc.Loading(html.Div(id="mig-tab2-graph"))
         ])
     
-    elif tab == "tab3":  # Thermal Stress
+    elif tab == "tab3":  
         return html.Div([
             html.Div([
                 html.Label("GPU Index:", style={"marginRight": "5px"}),
@@ -144,7 +130,7 @@ def render_tab(tab, metrics, gpus, profiles):
             dcc.Loading(html.Div(id="mig-tab3-graph"))
         ])
     
-    elif tab == "tab4":  # Memory vs Power
+    elif tab == "tab4":  
         return html.Div([
             html.Div([
                 html.Label("GPU Index:", style={"marginRight": "5px"}),
@@ -160,7 +146,7 @@ def render_tab(tab, metrics, gpus, profiles):
             dcc.Loading(html.Div(id="mig-tab4-graph"))
         ])
     
-    elif tab == "tab5":  # Heatmap
+    elif tab == "tab5":  
         return html.Div([
             html.Div([
                 html.Label("Metric:", style={"marginRight": "5px"}),
@@ -176,7 +162,7 @@ def render_tab(tab, metrics, gpus, profiles):
             dcc.Loading(html.Div(id="mig-tab5-graph"))
         ])
     
-    elif tab == "tab6":  # Radar
+    elif tab == "tab6": 
         return html.Div([
             html.Div([
                 html.Label("GPU Index:", style={"marginRight": "5px"}),
@@ -192,7 +178,7 @@ def render_tab(tab, metrics, gpus, profiles):
             dcc.Loading(html.Div(id="mig-tab6-graph"))
         ])
     
-    elif tab == "tab7":  # Box plot
+    elif tab == "tab7":  
         return html.Div([
             html.Div([
                 html.Label("Metric:", style={"marginRight": "5px"}),
@@ -251,7 +237,6 @@ def update_tab1(load_clicks, relayout_data, metric, gpu, profile, table_name, s_
 
     start_iso, end_iso = None, None
 
-    # Zoom event from the graph
     if trigger == "mig-tab1-timeseries-graph":
         if not relayout_data:
             raise PreventUpdate
@@ -261,7 +246,6 @@ def update_tab1(load_clicks, relayout_data, metric, gpu, profile, table_name, s_
         else:
             raise PreventUpdate
 
-    # Load button event
     elif trigger == "mig-tab1-load":
         if not load_clicks:
             raise PreventUpdate
@@ -280,7 +264,6 @@ def update_tab1(load_clicks, relayout_data, metric, gpu, profile, table_name, s_
     df, table_used = load_data("compute_tab1_agg", table_name, selected, start_iso, end_iso)
 
     if df.empty:
-        # Return a simple figure with a message instead of a Div
         fig = go.Figure()
         fig.update_layout(
             template='plotly_dark',
@@ -308,7 +291,6 @@ def update_tab1(load_clicks, relayout_data, metric, gpu, profile, table_name, s_
     return fig
 
 
-# TAB 2: Performance per Watt
 @callback(
     Output("mig-tab2-graph", "children"),
     Input("mig-tab2-load", "n_clicks"),
@@ -329,10 +311,6 @@ def update_tab2(n, gpu, table_name, s_date, s_time, e_date, e_time):
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
 
     df, _ = load_data("compute_tab2_efficiency", table_name, selected, start_iso, end_iso)
-
-    print(f"📊 Tab2 received data: {len(df)} rows")
-    if not df.empty:
-        print(f"   Columns: {df.columns.tolist()}")
     
     if df.empty:
         return html.Div("⚠️ Missing indicators for efficiency calculation (GPU_UTILIZATION, POWER_USAGE).")
@@ -349,7 +327,6 @@ def update_tab2(n, gpu, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 3: Thermal Stress
 @callback(
     Output("mig-tab3-graph", "children"),
     Input("mig-tab3-load", "n_clicks"),
@@ -370,10 +347,6 @@ def update_tab3(n, gpu, table_name, s_date, s_time, e_date, e_time):
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
 
     df, _ = load_data("compute_tab3_wide", table_name, selected, start_iso, end_iso)
-
-    print(f"📊 Tab3 received data: {len(df)} rows")
-    if not df.empty:
-        print(f"   Columns: {df.columns.tolist()}")
     
     if df.empty:
         return html.Div("⚠️ Missing indicators (GPU_UTILIZATION, TEMPERATURE).")
@@ -389,7 +362,6 @@ def update_tab3(n, gpu, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 4: Memory vs Power
 @callback(
     Output("mig-tab4-graph", "children"),
     Input("mig-tab4-load", "n_clicks"),
@@ -410,10 +382,6 @@ def update_tab4(n, gpu, table_name, s_date, s_time, e_date, e_time):
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
 
     df, _ = load_data("compute_tab4_wide", table_name, selected, start_iso, end_iso)
-
-    print(f"📊 Tab4 received data: {len(df)} rows")
-    if not df.empty:
-        print(f"   Columns: {df.columns.tolist()}")
     
     if df.empty:
         return html.Div("⚠️ Missing indicators (MEMORY_UTILIZATION, POWER_USAGE).")
@@ -429,7 +397,6 @@ def update_tab4(n, gpu, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 5: Heatmap
 @callback(
     Output("mig-tab5-graph", "children"),
     Input("mig-tab5-load", "n_clicks"),
@@ -450,17 +417,12 @@ def update_tab5(n, metric, table_name, s_date, s_time, e_date, e_time):
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
 
     df, _ = load_data("compute_tab5_heatmap", table_name, selected, start_iso, end_iso)
-
-    print(f"📊 Tab5 received data: {len(df)} rows")
-    if not df.empty:
-        print(f"   Columns: {df.columns.tolist()}")
     
     if df.empty:
         return html.Div("⚠️ No data found.")
     
     df.columns = df.columns.str.lower()
     
-    # Pivot data for heatmap
     pivot_df = df.pivot_table(
         index='gpu_i_profile', 
         columns='gpu_index', 
@@ -489,7 +451,6 @@ def update_tab5(n, metric, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 6: Radar Chart
 @callback(
     Output("mig-tab6-graph", "children"),
     Input("mig-tab6-load", "n_clicks"),
@@ -510,21 +471,14 @@ def update_tab6(n, gpu, table_name, s_date, s_time, e_date, e_time):
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
 
     df, _ = load_data("compute_tab6_radar", table_name, selected, start_iso, end_iso)
-
-    print(f"📊 Tab6 received data: {len(df)} rows")
-    if not df.empty:
-        print(f"   Columns: {df.columns.tolist()}")
-        print(f"   Index: {df.index.tolist() if hasattr(df, 'index') else 'No index'}")
     
     if df.empty:
         return html.Div("⚠️ No data found.")
     
-    # df should already have index=gpu_i_profile from backend
-    # If not, set it
     if 'gpu_i_profile' in df.columns:
         df = df.set_index('gpu_i_profile')
     
-    df.columns = df.columns.str.upper()  # Metrics are uppercase
+    df.columns = df.columns.str.upper()  
     
     all_metrics = list(df.columns)
     profiles = df.index.tolist()
@@ -536,7 +490,7 @@ def update_tab6(n, gpu, table_name, s_date, s_time, e_date, e_time):
     fig = go.Figure()
     for i, profile in enumerate(profiles):
         values = df.loc[profile, all_metrics].tolist()
-        values += values[:1]  # Close shape
+        values += values[:1]
         thetas = all_metrics + [all_metrics[0]]
         
         fig.add_trace(go.Scatterpolar(
@@ -556,7 +510,6 @@ def update_tab6(n, gpu, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 7: Box Plot
 @callback(
     Output("mig-tab7-graph", "children"),
     Input("mig-tab7-load", "n_clicks"),
@@ -578,10 +531,6 @@ def update_tab7(n, metric, gpu, table_name, s_date, s_time, e_date, e_time):
     end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
 
     df, _ = load_data("compute_tab7_box", table_name, selected, start_iso, end_iso)
-
-    print(f"📊 Tab7 received data: {len(df)} rows")
-    if not df.empty:
-        print(f"   Columns: {df.columns.tolist()}")
     
     if df.empty:
         return html.Div("⚠️ No data found for the selected combination.")

@@ -4,6 +4,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import plotly.colors as pc
 from dash.exceptions import PreventUpdate
+from telemetry_dashboard.frontend_dash.app import LOGGER
 from utils.data_loader import load_data, get_available_options
 from datetime import datetime
 
@@ -11,23 +12,17 @@ from datetime import datetime
 def render(ctx):
     """
     Main render function called by app.py
-    ctx contains: {"table": table_name}
     """
     table_name = ctx.get("table")
     
-    # Fetch available options from backend
     try:
         options = get_available_options(table_name)
         available_metrics = options.get("metrics", [])
         available_gpus = options.get("gpus", [])
         available_devices = options.get("devices", [])
         
-        print(f"📊 Compute Efficiency Dashboard loaded with:")
-        print(f"  - Metrics: {available_metrics}")
-        print(f"  - GPUs: {available_gpus}")
-        print(f"  - Devices: {available_devices}")
     except Exception as e:
-        print(f"⚠️ Failed to load options: {e}")
+        LOGGER.warning(f"Failed to load options: {e}")
         available_metrics = ["GPU_UTILIZATION_PCT", "SM_OCCUPANCY_PCT", "WARP_EXECUTION_EFFICIENCY_PCT", "SM_CLOCK_MHZ"]
         available_gpus = []
         available_devices = []
@@ -65,7 +60,7 @@ def render(ctx):
 def render_tab(tab, metrics, gpus, devices):
     """Render appropriate controls for each tab"""
     
-    if tab == "tab1":  # Time Series
+    if tab == "tab1": 
         return html.Div([
             html.Div([
                 html.Label("GPU Index:", style={"marginRight": "5px"}),
@@ -103,7 +98,7 @@ def render_tab(tab, metrics, gpus, devices):
             )
         ])
     
-    elif tab == "tab2":  # Efficiency Overview
+    elif tab == "tab2": 
         return html.Div([
             html.Div([
                 html.Label("GPU Index (Optional):", style={"marginRight": "5px"}),
@@ -127,7 +122,7 @@ def render_tab(tab, metrics, gpus, devices):
             dcc.Loading(html.Div(id="compute-tab2-graph"))
         ])
     
-    elif tab == "tab3":  # Heatmap
+    elif tab == "tab3": 
         return html.Div([
             html.Div([
                 html.Label("Metric:", style={"marginRight": "5px"}),
@@ -143,7 +138,7 @@ def render_tab(tab, metrics, gpus, devices):
             dcc.Loading(html.Div(id="compute-tab3-graph"))
         ])
     
-    elif tab == "tab4":  # Multi-Metric Comparison
+    elif tab == "tab4": 
         return html.Div([
             html.Div([
                 html.Label("GPU Index:", style={"marginRight": "5px"}),
@@ -167,7 +162,7 @@ def render_tab(tab, metrics, gpus, devices):
             dcc.Loading(html.Div(id="compute-tab4-graph"))
         ])
     
-    elif tab == "tab5":  # Clock & Performance
+    elif tab == "tab5": 
         return html.Div([
             html.Div([
                 html.Label("GPU Index:", style={"marginRight": "5px"}),
@@ -199,7 +194,7 @@ def render_tab(tab, metrics, gpus, devices):
             )
         ])
     
-    elif tab == "tab6":  # Radar
+    elif tab == "tab6": 
         return html.Div([
             html.Div([
                 html.Label("Device (Optional):", style={"marginRight": "5px"}),
@@ -215,7 +210,7 @@ def render_tab(tab, metrics, gpus, devices):
             dcc.Loading(html.Div(id="compute-tab6-graph"))
         ])
     
-    elif tab == "tab7":  # Distribution
+    elif tab == "tab7":
         return html.Div([
             html.Div([
                 html.Label("Metric:", style={"marginRight": "5px"}),
@@ -253,7 +248,6 @@ def format_plotly_time(time_str):
     return dt.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
-# TAB 1: Time Series
 @callback(
     Output("compute-tab1-timeseries-graph", "figure"),
     Input("compute-tab1-load", "n_clicks"),
@@ -315,7 +309,6 @@ def update_tab1(load_clicks, relayout_data, gpu, metric, device, table_name,
     
     fig = go.Figure()
     
-    # Add trace with gradient fill
     fig.add_trace(go.Scatter(
         x=df['time'], 
         y=df['value_float'],
@@ -327,7 +320,6 @@ def update_tab1(load_clicks, relayout_data, gpu, metric, device, table_name,
         fillcolor='rgba(0, 212, 255, 0.2)'
     ))
 
-    # Add trend line
     from scipy import stats
     if len(df) > 2:
         x_numeric = pd.to_datetime(df['time']).astype(int) / 10**9
@@ -359,7 +351,6 @@ def update_tab1(load_clicks, relayout_data, gpu, metric, device, table_name,
     return fig
 
 
-# TAB 2: Efficiency Overview
 @callback(
     Output("compute-tab2-graph", "children"),
     Input("compute-tab2-load", "n_clicks"),
@@ -392,7 +383,6 @@ def update_tab2(n, gpu, device, table_name, s_date, s_time, e_date, e_time):
     
     df.columns = df.columns.str.lower()
     
-    # Create grouped bar chart
     metrics_to_plot = ['gpu_utilization_pct', 'sm_occupancy_pct', 'warp_execution_efficiency_pct']
     df_melted = df.melt(
         id_vars=['gpu_index'], 
@@ -424,7 +414,6 @@ def update_tab2(n, gpu, device, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 3: Utilization Heatmap
 @callback(
     Output("compute-tab3-graph", "children"),
     Input("compute-tab3-load", "n_clicks"),
@@ -451,7 +440,6 @@ def update_tab3(n, metric, table_name, s_date, s_time, e_date, e_time):
     
     df.columns = df.columns.str.lower()
     
-    # Pivot for heatmap
     pivot_df = df.pivot_table(
         index='device_id', 
         columns='gpu_index', 
@@ -480,7 +468,6 @@ def update_tab3(n, metric, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 4: Multi-Metric Comparison
 @callback(
     Output("compute-tab4-graph", "children"),
     Input("compute-tab4-load", "n_clicks"),
@@ -511,7 +498,6 @@ def update_tab4(n, gpu, device, table_name, s_date, s_time, e_date, e_time):
     
     df.columns = df.columns.str.lower()
     
-    # Create subplots with secondary y-axis
     from plotly.subplots import make_subplots
     
     fig = make_subplots(
@@ -521,7 +507,6 @@ def update_tab4(n, gpu, device, table_name, s_date, s_time, e_date, e_time):
         specs=[[{"secondary_y": False}], [{"secondary_y": False}]]
     )
     
-    # Top plot: efficiency metrics
     if 'gpu_utilization_pct' in df.columns:
         fig.add_trace(go.Scatter(
             x=df['time'], y=df['gpu_utilization_pct'],
@@ -543,7 +528,6 @@ def update_tab4(n, gpu, device, table_name, s_date, s_time, e_date, e_time):
             line=dict(color='#ff6b6b', width=2)
         ), row=1, col=1)
     
-    # Bottom plot: clock speed
     if 'sm_clock_mhz' in df.columns:
         fig.add_trace(go.Scatter(
             x=df['time'], y=df['sm_clock_mhz'],
@@ -565,8 +549,6 @@ def update_tab4(n, gpu, device, table_name, s_date, s_time, e_date, e_time):
     
     return dcc.Graph(figure=fig)
 
-
-# TAB 5: Clock & Performance
 @callback(
     Output("compute-tab5-timeseries-graph", "figure"),
     Input("compute-tab5-load", "n_clicks"),
@@ -628,7 +610,6 @@ def update_tab5(load_clicks, relayout_data, gpu, device, table_name,
 
     fig = go.Figure()
 
-    # Clock speed with area fill
     if 'sm_clock_mhz' in df.columns:
         fig.add_trace(go.Scatter(
             x=df['time'], y=df['sm_clock_mhz'],
@@ -652,7 +633,6 @@ def update_tab5(load_clicks, relayout_data, gpu, device, table_name,
     return fig
 
 
-# TAB 6: Efficiency Radar
 @callback(
     Output("compute-tab6-graph", "children"),
     Input("compute-tab6-load", "n_clicks"),
@@ -693,7 +673,7 @@ def update_tab6(n, device, table_name, s_date, s_time, e_date, e_time):
     fig = go.Figure()
     for i, gpu_idx in enumerate(gpu_indices):
         values = df.loc[gpu_idx, all_metrics].tolist()
-        values += values[:1]  # Close shape
+        values += values[:1]  
         thetas = all_metrics + [all_metrics[0]]
         
         fig.add_trace(go.Scatterpolar(
@@ -713,7 +693,6 @@ def update_tab6(n, device, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 7: Distribution Analysis
 @callback(
     Output("compute-tab7-graph", "children"),
     Input("compute-tab7-load", "n_clicks"),
@@ -744,7 +723,6 @@ def update_tab7(n, metric, gpu, table_name, s_date, s_time, e_date, e_time):
     
     df.columns = df.columns.str.lower()
     
-    # Create violin plot with box plot overlay
     fig = go.Figure()
     
     for gpu_idx in df['gpu_index'].unique():

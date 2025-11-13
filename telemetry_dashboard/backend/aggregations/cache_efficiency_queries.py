@@ -2,23 +2,17 @@ import os
 import sys
 import pandas as pd
 from datetime import datetime
-
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 sys.path.append(BASE_DIR)
 from telemetry_dashboard.backend.core.db_connector import InfluxDBConnector as InfluxReader
 from telemetry_dashboard.backend.aggregations.research.mig_aggregations import MigAggregations
 from telemetry_dashboard.backend.config import get_columns
 
-
-# Global default time bucket (can be adjusted)
 TIME_BUCKET = '1s'
 
 class CacheEfficiencyQueries(MigAggregations):
     """
     Aggregations fetched directly from InfluxDB for cache telemetry and compute efficiency.
-    load data from tabeles:
-      - gpu_cache_telemetry_v1  (l1_hits, l1_misses, l2_hits, l2_misses, bytes, ...)
-      - gpu_compute_efficiency_v1 (GPU_UTILIZATION_PCT, SM_OCCUPANCY_PCT, WARP_EXECUTION_EFFICIENCY_PCT, ...)
     """
     def __init__(self):
         super().__init__()
@@ -39,7 +33,6 @@ class CacheEfficiencyQueries(MigAggregations):
         """
         df = self._safe_query(query)
         if df.empty:
-            # try fallback to compute table
             query2 = """
             SELECT DISTINCT gpu_index
             FROM gpu_compute_efficiency_v1
@@ -120,7 +113,6 @@ class CacheEfficiencyQueries(MigAggregations):
                                 time_bucket=TIME_BUCKET):
         """
         Fetch scatter plot data directly from InfluxDB.
-        Returns DataFrame with columns: time_bucket, l1_hit_ratio, WARP_EXECUTION_EFFICIENCY_PCT
         """
         cache_table = tables[0] if len(tables) > 0 else "gpu_cache_telemetry_v1"
         compute_table = tables[1] if len(tables) > 1 else "gpu_compute_efficiency_v1"

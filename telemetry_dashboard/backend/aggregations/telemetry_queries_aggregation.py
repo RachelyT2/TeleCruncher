@@ -8,7 +8,6 @@ class TelemetryQueriesAggregation:
         self.reader = InfluxReader()
 
     def get_available_metrics(self):
-        """Get all available metric types"""
         query = f"""
         SELECT DISTINCT {get_columns('gpu_telemetry_v1', 'metric_id')} AS metric_id
         FROM gpu_telemetry_v1
@@ -19,7 +18,6 @@ class TelemetryQueriesAggregation:
         return sorted(df['metric_id'].dropna().astype(str).tolist()) if not df.empty else []
 
     def get_available_gpus(self):
-        """Get list of available GPU indices"""
         query = f"""
         SELECT DISTINCT {get_columns('gpu_telemetry_v1', 'gpu_index')} AS gpu_index
         FROM gpu_telemetry_v1
@@ -30,7 +28,6 @@ class TelemetryQueriesAggregation:
         return sorted(df['gpu_index'].dropna().astype(int).tolist()) if not df.empty else []
 
     def get_available_scopes(self):
-        """Get list of available scopes"""
         query = f"""
         SELECT DISTINCT {get_columns('gpu_telemetry_v1', 'scope')} AS scope
         FROM gpu_telemetry_v1
@@ -45,7 +42,7 @@ class TelemetryQueriesAggregation:
         return f"CAST({value_bits} AS FLOAT)"
 
     def compute_tab1_timeseries(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
-        """Time series of selected metric across GPUs or specific GPU"""
+
         table = table[0] if isinstance(table, list) else table
 
         metric_filter = f"AND {get_columns(table,'metric_id')} = '{selected['metric_id']}'" if 'metric_id' in selected else ""
@@ -69,7 +66,7 @@ class TelemetryQueriesAggregation:
         return self.reader.query(query)
 
     def compute_tab2_compare_gpus(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
-        """Compare selected metric across all GPUs"""
+
         table = table[0] if isinstance(table, list) else table
 
         metric_filter = f"AND {get_columns(table,'metric_id')} = '{selected['metric_id']}'" if 'metric_id' in selected else ""
@@ -91,7 +88,7 @@ class TelemetryQueriesAggregation:
         return self.reader.query(query)
 
     def compute_tab3_statistics(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
-        """Statistical summary by GPU and metric"""
+
         table = table[0] if isinstance(table, list) else table
 
         metric_filter = f"AND {get_columns(table,'metric_id')} = '{selected['metric_id']}'" if 'metric_id' in selected else ""
@@ -117,7 +114,7 @@ class TelemetryQueriesAggregation:
         return self.reader.query(query)
 
     def compute_tab4_heatmap(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
-        """Heatmap of metric values across GPUs and time"""
+
         table = table[0] if isinstance(table, list) else table
 
         metric_filter = f"AND {get_columns(table,'metric_id')} = '{selected['metric_id']}'" if 'metric_id' in selected else ""
@@ -138,7 +135,7 @@ class TelemetryQueriesAggregation:
         return self.reader.query(query)
 
     def compute_tab5_distribution(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
-        """Distribution analysis (box plot data) per GPU"""
+
         table = table[0] if isinstance(table, list) else table
 
         metric_filter = f"AND {get_columns(table,'metric_id')} = '{selected['metric_id']}'" if 'metric_id' in selected else ""
@@ -159,7 +156,7 @@ class TelemetryQueriesAggregation:
         return self.reader.query(query)
 
     def compute_tab6_multimetric(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
-        """Multiple metrics comparison for a single GPU"""
+
         table = table[0] if isinstance(table, list) else table
 
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
@@ -182,7 +179,7 @@ class TelemetryQueriesAggregation:
         return self.reader.query(query)
 
     def compute_tab7_scope_breakdown(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
-        """Breakdown by scope (DEVICE/BLOCK/THREAD) for selected metric and GPU"""
+
         table = table[0] if isinstance(table, list) else table
 
         metric_filter = f"AND {get_columns(table,'metric_id')} = '{selected['metric_id']}'" if 'metric_id' in selected else ""

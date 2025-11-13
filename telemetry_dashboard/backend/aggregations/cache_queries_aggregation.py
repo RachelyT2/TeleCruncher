@@ -2,23 +2,19 @@ import pandas as pd
 from telemetry_dashboard.backend.core.db_connector import InfluxDBConnector as InfluxReader
 from telemetry_dashboard.backend.config import get_columns
 
-
 class CacheQueriesAggregation:
     """
     Aggregations for GPU Cache Telemetry.
-    All queries fetch directly from InfluxDB with SQL-based processing.
     """
 
     def __init__(self):
         self.reader = InfluxReader()
 
     def get_available_metrics(self):
-        """Get all available cache metric types"""
         return ["l1_hits", "l1_misses", "l1_evictions", "l1_bytes",
                 "l2_hits", "l2_misses", "l2_evictions", "l2_bytes"]
 
     def get_available_gpus(self):
-        """Get list of available GPU indices"""
         query = f"""
         SELECT DISTINCT {get_columns('gpu_cache_telemetry_v1', 'gpu_index')} AS gpu_index
         FROM gpu_cache_telemetry_v1
@@ -29,7 +25,6 @@ class CacheQueriesAggregation:
         return sorted(df['gpu_index'].dropna().astype(int).tolist()) if not df.empty else []
 
     def get_available_scopes(self):
-        """Get list of available scopes"""
         query = f"""
         SELECT DISTINCT {get_columns('gpu_cache_telemetry_v1', 'scope')} AS scope
         FROM gpu_cache_telemetry_v1
@@ -39,7 +34,6 @@ class CacheQueriesAggregation:
         df = self.reader.query(query)
         return sorted(df['scope'].dropna().astype(str).tolist()) if not df.empty else []
 
-    # --- TAB 1: Time Series ---
     def compute_tab1_timeseries(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         table = table[0] if isinstance(table, list) else table
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
@@ -60,7 +54,6 @@ class CacheQueriesAggregation:
         """
         return self.reader.query(query)
 
-    # --- TAB 2: Hit Rates ---
     def compute_tab2_hit_rates(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         table = table[0] if isinstance(table, list) else table
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
@@ -84,7 +77,6 @@ class CacheQueriesAggregation:
         """
         return self.reader.query(query)
 
-    # --- TAB 3: Bytes ---
     def compute_tab3_bytes(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         table = table[0] if isinstance(table, list) else table
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
@@ -103,7 +95,6 @@ class CacheQueriesAggregation:
         """
         return self.reader.query(query)
 
-    # --- TAB 4: Heatmap ---
     def compute_tab4_heatmap(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         table = table[0] if isinstance(table, list) else table
         metric = selected.get('metric','l1_hit_rate')
@@ -126,7 +117,6 @@ class CacheQueriesAggregation:
         """
         return self.reader.query(query)
 
-    # --- TAB 5: Evictions ---
     def compute_tab5_evictions(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         table = table[0] if isinstance(table, list) else table
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
@@ -146,7 +136,6 @@ class CacheQueriesAggregation:
         """
         return self.reader.query(query)
 
-    # --- TAB 6: Radar ---
     def compute_tab6_radar(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         table = table[0] if isinstance(table, list) else table
         gpu_filter = f"AND {get_columns(table,'gpu_index')} = {int(selected['gpu_index'])}" if 'gpu_index' in selected else ""
@@ -167,7 +156,6 @@ class CacheQueriesAggregation:
             df = df.set_index('scope')
         return df
 
-    # --- TAB 7: Box Plot Distribution ---
     def compute_tab7_distribution(self, table, start_time, end_time, selected: dict, time_bucket='1s'):
         table = table[0] if isinstance(table, list) else table
         metric = selected.get('metric','l1_hits')

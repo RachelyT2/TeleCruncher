@@ -4,6 +4,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import plotly.colors as pc
 from dash.exceptions import PreventUpdate
+from telemetry_dashboard.frontend_dash.app import LOGGER
 from utils.data_loader import load_data, get_available_options
 from datetime import datetime
 
@@ -11,25 +12,18 @@ from datetime import datetime
 def render(ctx):
     """
     Main render function called by app.py
-    ctx contains: {"table": table_name}
     """
     table_name = ctx.get("table")
     
-    # Fetch available options from backend
     try:
         options = get_available_options(table_name)
         available_categories = options.get("error_categories", [])
         available_severities = options.get("severities", [])
         available_gpus = options.get("gpus", [])
         available_memory_locations = options.get("memory_locations", [])
-        
-        print(f"📋 EDC Dashboard loaded with:")
-        print(f"  - Error Categories: {available_categories}")
-        print(f"  - Severities: {available_severities}")
-        print(f"  - GPUs: {available_gpus}")
-        print(f"  - Memory Locations: {available_memory_locations}")
+
     except Exception as e:
-        print(f"⚠️ Failed to load options: {e}")
+        LOGGER.warning(f"Failed to load options: {e}")
         available_categories = []
         available_severities = []
         available_gpus = []
@@ -70,7 +64,7 @@ def render(ctx):
 def render_tab(tab, categories, severities, gpus, memory_locations):
     """Render appropriate controls for each tab"""
     
-    if tab == "tab1":  # Time Series
+    if tab == "tab1":  
         return html.Div([
             html.Div([
                 html.Label("GPU Index:", style={"marginRight": "5px"}),
@@ -109,7 +103,7 @@ def render_tab(tab, categories, severities, gpus, memory_locations):
             )
         ])
     
-    elif tab == "tab2":  # By Category
+    elif tab == "tab2": 
         return html.Div([
             html.Div([
                 html.Label("GPU Index (Optional):", style={"marginRight": "5px"}),
@@ -125,7 +119,7 @@ def render_tab(tab, categories, severities, gpus, memory_locations):
             dcc.Loading(html.Div(id="edc-tab2-graph"))
         ])
     
-    elif tab == "tab3":  # By Severity
+    elif tab == "tab3": 
         return html.Div([
             html.Div([
                 html.Label("GPU Index (Optional):", style={"marginRight": "5px"}),
@@ -141,7 +135,7 @@ def render_tab(tab, categories, severities, gpus, memory_locations):
             dcc.Loading(html.Div(id="edc-tab3-graph"))
         ])
     
-    elif tab == "tab4":  # Heatmap
+    elif tab == "tab4":  
         return html.Div([
             html.Div([
                 html.Button("Load", id="edc-tab4-load", style={"marginLeft": "15px"})
@@ -149,7 +143,7 @@ def render_tab(tab, categories, severities, gpus, memory_locations):
             dcc.Loading(html.Div(id="edc-tab4-graph"))
         ])
     
-    elif tab == "tab5":  # Memory Location
+    elif tab == "tab5":
         return html.Div([
             html.Div([
                 html.Label("GPU Index (Optional):", style={"marginRight": "5px"}),
@@ -165,7 +159,7 @@ def render_tab(tab, categories, severities, gpus, memory_locations):
             dcc.Loading(html.Div(id="edc-tab5-graph"))
         ])
     
-    elif tab == "tab6":  # Radar
+    elif tab == "tab6": 
         return html.Div([
             html.Div([
                 html.Label("GPU Index:", style={"marginRight": "5px"}),
@@ -181,7 +175,7 @@ def render_tab(tab, categories, severities, gpus, memory_locations):
             dcc.Loading(html.Div(id="edc-tab6-graph"))
         ])
     
-    elif tab == "tab7":  # Box plot
+    elif tab == "tab7":
         return html.Div([
             html.Div([
                 html.Label("GPU Index:", style={"marginRight": "5px"}),
@@ -199,8 +193,6 @@ def render_tab(tab, categories, severities, gpus, memory_locations):
     
     return html.Div("Select a tab")
 
-
-# Helper function for time formatting
 def format_plotly_time(time_str):
     try:
         dt = datetime.strptime(time_str.split('.')[0], '%Y-%m-%d %H:%M:%S')
@@ -211,8 +203,6 @@ def format_plotly_time(time_str):
             return time_str
     return dt.strftime('%Y-%m-%dT%H:%M:%SZ')
 
-
-# TAB 1: Time Series
 @callback(
     Output("edc-tab1-timeseries-graph", "figure"),
     Input("edc-tab1-load", "n_clicks"),
@@ -302,7 +292,6 @@ def update_tab1(load_clicks, relayout_data, gpu, category, severity, table_name,
     return fig
 
 
-# TAB 2: By Category
 @callback(
     Output("edc-tab2-graph", "children"),
     Input("edc-tab2-load", "n_clicks"),
@@ -345,7 +334,6 @@ def update_tab2(n, gpu, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 3: By Severity
 @callback(
     Output("edc-tab3-graph", "children"),
     Input("edc-tab3-load", "n_clicks"),
@@ -388,7 +376,6 @@ def update_tab3(n, gpu, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 4: Heatmap
 @callback(
     Output("edc-tab4-graph", "children"),
     Input("edc-tab4-load", "n_clicks"),
@@ -414,7 +401,6 @@ def update_tab4(n, table_name, s_date, s_time, e_date, e_time):
     
     df.columns = df.columns.str.lower()
     
-    # Pivot for heatmap
     pivot_df = df.pivot_table(
         index='error_category', 
         columns='gpu_index', 
@@ -443,7 +429,6 @@ def update_tab4(n, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 5: Memory Location
 @callback(
     Output("edc-tab5-graph", "children"),
     Input("edc-tab5-load", "n_clicks"),
@@ -486,7 +471,6 @@ def update_tab5(n, gpu, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 6: Radar Chart
 @callback(
     Output("edc-tab6-graph", "children"),
     Input("edc-tab6-load", "n_clicks"),
@@ -511,13 +495,12 @@ def update_tab6(n, gpu, table_name, s_date, s_time, e_date, e_time):
     if df.empty:
         return html.Div("⚠️ No data found.")
     
-    # df should have error_category as index
     if 'error_category' in df.columns:
         df = df.set_index('error_category')
     
     categories = df.index.tolist()
     values = df['total_errors'].tolist()
-    values += values[:1]  # Close shape
+    values += values[:1]  
     thetas = categories + [categories[0]]
     
     fig = go.Figure()

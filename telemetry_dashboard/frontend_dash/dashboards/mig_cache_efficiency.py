@@ -1,8 +1,3 @@
-"""
-MIG Cache Efficiency Dashboard Module
-Analyzes relationship between MIG profiles and GPU cache efficiency
-Place this file in: telemetry_dashboard/frontend_dash/dashboards/mig_cache_efficiency.py
-"""
 
 import pandas as pd
 import numpy as np
@@ -13,25 +8,22 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from dash.exceptions import PreventUpdate
 from datetime import datetime
+from telemetry_dashboard.frontend_dash.app import LOGGER
 from utils.data_loader import load_data, get_available_options
 
 
 def render(ctx):
     """
     Main render function called by app.py
-    ctx contains: {"table": table_name, "table_name": display_name}
     """
     table_name = ctx.get("table")
-    
-    # Fetch available options from backend
+
     try:
         options = get_available_options(table_name)
         available_gpus = options.get("gpus", [])
-        
-        print(f"📋 MIG Cache Efficiency Dashboard loaded with:")
-        print(f"  - GPUs: {available_gpus}")
+
     except Exception as e:
-        print(f"⚠️ Failed to load options: {e}")
+        LOGGER.warning(f"Failed to load options: {e}")
         available_gpus = []
     
     return html.Div([
@@ -60,8 +52,6 @@ def render(ctx):
 )
 def render_tab(tab, gpus):
     """Render appropriate controls for each tab"""
-    
-    print(f"🔧 render_tab called with tab={tab}, gpus={gpus}")
     
     common_controls = lambda tab_id: html.Div([
         html.Div([
@@ -108,7 +98,6 @@ def render_tab(tab, gpus):
     return common_controls(tab_map.get(tab, "hit-util"))
 
 
-# 🧩 TAB 1: Hit Ratio vs Utilization Scatter
 @callback(
     Output("mig-hit-util-graph", "children"),
     Input("mig-hit-util-load", "n_clicks"),
@@ -122,7 +111,6 @@ def render_tab(tab, gpus):
     prevent_initial_call=True
 )
 def update_hit_util(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
-    print(f"🔧 update_hit_util called: n={n}, gpu={gpu}")
     
     if not n or gpu is None:
         raise PreventUpdate
@@ -155,7 +143,6 @@ def update_hit_util(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_t
         profile_data = df[df['gpu_i_profile'] == profile]
         color = colors[idx % len(colors)]
         
-        # L1 scatter
         fig.add_trace(
             go.Scatter(
                 x=profile_data['mig_utilization_pct'],
@@ -169,7 +156,6 @@ def update_hit_util(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_t
             row=1, col=1
         )
         
-        # L2 scatter
         fig.add_trace(
             go.Scatter(
                 x=profile_data['mig_utilization_pct'],
@@ -198,7 +184,6 @@ def update_hit_util(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_t
     return dcc.Graph(figure=fig)
 
 
-# 📊 TAB 2: Profile Comparison Boxplot
 @callback(
     Output("mig-profile-comp-graph", "children"),
     Input("mig-profile-comp-load", "n_clicks"),
@@ -212,7 +197,6 @@ def update_hit_util(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_t
     prevent_initial_call=True
 )
 def update_profile_comp(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
-    print(f"🔧 update_profile_comp called: n={n}, gpu={gpu}")
     
     if not n or gpu is None:
         raise PreventUpdate
@@ -243,7 +227,6 @@ def update_profile_comp(n, gpu, time_bucket, table_name, s_date, s_time, e_date,
     for profile in profiles:
         profile_data = df[df['gpu_i_profile'] == profile]
         
-        # L1 boxplot
         fig.add_trace(
             go.Box(
                 y=profile_data['l1_hit_ratio'],
@@ -255,7 +238,6 @@ def update_profile_comp(n, gpu, time_bucket, table_name, s_date, s_time, e_date,
             row=1, col=1
         )
         
-        # L2 boxplot
         fig.add_trace(
             go.Box(
                 y=profile_data['l2_hit_ratio'],
@@ -281,7 +263,6 @@ def update_profile_comp(n, gpu, time_bucket, table_name, s_date, s_time, e_date,
     return dcc.Graph(figure=fig)
 
 
-# 🔄 TAB 3: L1 vs L2 Dependency
 @callback(
     Output("mig-l1-l2-graph", "children"),
     Input("mig-l1-l2-load", "n_clicks"),
@@ -295,7 +276,6 @@ def update_profile_comp(n, gpu, time_bucket, table_name, s_date, s_time, e_date,
     prevent_initial_call=True
 )
 def update_l1_l2(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
-    print(f"🔧 update_l1_l2 called: n={n}, gpu={gpu}")
     
     if not n or gpu is None:
         raise PreventUpdate
@@ -316,7 +296,6 @@ def update_l1_l2(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time
     
     df.columns = df.columns.str.lower()
     
-    # Create scatter plot with L2 dependency ratio as size
     fig = px.scatter(
         df,
         x='l1_hit_ratio',
@@ -334,7 +313,6 @@ def update_l1_l2(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time
         template='plotly_dark'
     )
     
-    # Add diagonal reference line
     fig.add_trace(
         go.Scatter(
             x=[0, 1],
@@ -352,7 +330,6 @@ def update_l1_l2(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time
     return dcc.Graph(figure=fig)
 
 
-# 🔥 TAB 4: Correlation Heatmap
 @callback(
     Output("mig-correlation-graph", "children"),
     Input("mig-correlation-load", "n_clicks"),
@@ -366,7 +343,6 @@ def update_l1_l2(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time
     prevent_initial_call=True
 )
 def update_correlation(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
-    print(f"🔧 update_correlation called: n={n}, gpu={gpu}")
     
     if not n or gpu is None:
         raise PreventUpdate
@@ -387,14 +363,12 @@ def update_correlation(n, gpu, time_bucket, table_name, s_date, s_time, e_date, 
     
     df.columns = df.columns.str.lower()
     
-    # Select numeric columns for correlation
     numeric_cols = [
         'mig_utilization_pct', 'mig_memory_util_pct', 'power_usage_w',
         'temperature_c', 'l1_hit_ratio', 'l2_hit_ratio',
         'total_cache_misses', 'total_cache_accesses', 'overall_hit_ratio'
     ]
     
-    # Filter existing columns
     available_cols = [col for col in numeric_cols if col in df.columns]
     corr_df = df[available_cols].corr()
     
@@ -413,8 +387,6 @@ def update_correlation(n, gpu, time_bucket, table_name, s_date, s_time, e_date, 
     fig.update_layout(
         title=f"Correlation Matrix: MIG Performance Metrics — GPU {gpu}",
         template='plotly_dark',
-        # height=700,
-        # width=800,
         xaxis={'side': 'bottom'},
         yaxis={'autorange': 'reversed'}
     )
@@ -432,7 +404,6 @@ def format_plotly_time(time_str):
             return time_str
     return dt.strftime('%Y-%m-%dT%H:%M:%SZ')
 
-# ⏱️ TAB 5: Temporal Stability
 @callback(
     Output("mig-temporal-graph", "children"),
     Input("mig-temporal-load", "n_clicks"),
@@ -456,7 +427,6 @@ def update_temporal(load_clicks, relayoutData, gpu, time_bucket, table_name, s_d
 
     start_iso, end_iso = None, None
     
-    # 1. zoom event handling
     if triggered_id == "mig-temporal-graph-inner":
         if not relayoutData:
             raise PreventUpdate
@@ -467,10 +437,8 @@ def update_temporal(load_clicks, relayoutData, gpu, time_bucket, table_name, s_d
         else:
             raise PreventUpdate
 
-    # 2. fire load button event
     elif triggered_id == "mig-temporal-load":
         
-        # important parameters check
         if not load_clicks:
              raise PreventUpdate
         
@@ -484,14 +452,12 @@ def update_temporal(load_clicks, relayoutData, gpu, time_bucket, table_name, s_d
                  style={'color': '#ff4444', 'padding': '20px'}
              )
 
-        # create regular time range
         start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
         end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
 
     else:
         raise PreventUpdate
 
-    # --- Data loading and rendering logic (triggered on any zoom/load) ---
 
     if start_iso is None or end_iso is None or gpu is None:
         raise PreventUpdate 
@@ -523,7 +489,6 @@ def update_temporal(load_clicks, relayoutData, gpu, time_bucket, table_name, s_d
         profile_data = df[df['gpu_i_profile'] == profile].sort_values('time_bucket')
         color = colors[idx % len(colors)]
         
-        # L1 rolling mean & band
         fig.add_trace(
             go.Scatter(x=profile_data['time_bucket'], y=profile_data['rolling_l1_mean'], name=f"{profile}",
                        mode='lines', line=dict(color=color, width=2), legendgroup=profile, showlegend=True),
@@ -537,7 +502,6 @@ def update_temporal(load_clicks, relayoutData, gpu, time_bucket, table_name, s_d
                                  showlegend=False, legendgroup=profile),
                       row=1, col=1)
         
-        # L2 rolling mean & band
         fig.add_trace(
             go.Scatter(x=profile_data['time_bucket'], y=profile_data['rolling_l2_mean'], name=f"{profile}",
                        mode='lines', line=dict(color=color, width=2), legendgroup=profile, showlegend=False),
@@ -562,12 +526,10 @@ def update_temporal(load_clicks, relayoutData, gpu, time_bucket, table_name, s_d
         hovermode='x unified'
     )
 
-    # --- returning the graph ---
     return dcc.Graph(id="mig-temporal-graph-inner", figure=fig, config={"scrollZoom": True})
 
 
 
-# ⚙️ TAB 6: Efficiency Index
 @callback(
     Output("mig-efficiency-idx-graph", "children"),
     Input("mig-efficiency-idx-load", "n_clicks"),
@@ -581,7 +543,6 @@ def update_temporal(load_clicks, relayoutData, gpu, time_bucket, table_name, s_d
     prevent_initial_call=True
 )
 def update_efficiency_idx(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
-    print(f"🔧 update_efficiency_idx called: n={n}, gpu={gpu}")
     
     if not n or gpu is None:
         raise PreventUpdate
@@ -605,7 +566,6 @@ def update_efficiency_idx(n, gpu, time_bucket, table_name, s_date, s_time, e_dat
     
     fig = go.Figure()
     
-    # Main efficiency bar
     fig.add_trace(go.Bar(
         x=df['gpu_i_profile'],
         y=df['avg_efficiency_index'],
@@ -621,7 +581,6 @@ def update_efficiency_idx(n, gpu, time_bucket, table_name, s_date, s_time, e_dat
         textposition='outside'
     ))
     
-    # Add hit ratio trace on secondary y-axis
     fig.add_trace(go.Scatter(
         x=df['gpu_i_profile'],
         y=df['avg_hit_ratio'],
@@ -646,7 +605,6 @@ def update_efficiency_idx(n, gpu, time_bucket, table_name, s_date, s_time, e_dat
     return dcc.Graph(figure=fig)
 
 
-# 🧠 TAB 7: Misses per Memory Utilization
 @callback(
     Output("mig-misses-memory-graph", "children"),
     Input("mig-misses-memory-load", "n_clicks"),
@@ -660,7 +618,6 @@ def update_efficiency_idx(n, gpu, time_bucket, table_name, s_date, s_time, e_dat
     prevent_initial_call=True
 )
 def update_misses_memory(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
-    print(f"🔧 update_misses_memory called: n={n}, gpu={gpu}")
     
     if not n or gpu is None:
         raise PreventUpdate
@@ -691,7 +648,6 @@ def update_misses_memory(n, gpu, time_bucket, table_name, s_date, s_time, e_date
         
         fig = go.Figure()
 
-        # Total misses scatter
         fig.add_trace(
             go.Scatter(
                 x=profile_data['mig_memory_util_pct'],

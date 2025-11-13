@@ -10,7 +10,6 @@ from datetime import datetime
 def render(ctx):
     """
     Main render function called by app.py
-    ctx contains: {"table": table_name}
     """
     table_name = ctx.get("table")
 
@@ -59,7 +58,6 @@ def render_tab(tab, metrics, gpus, scopes):
     """Render appropriate controls for each tab"""
 
     if tab == "tab1":
-        # Tab 1: metric_filter + gpu_filter + scope_filter
         return html.Div([
             html.Div([
                 html.Label("Metric:", style={"marginRight": "5px"}),
@@ -101,7 +99,6 @@ def render_tab(tab, metrics, gpus, scopes):
         ])
 
     elif tab == "tab2":
-        # Tab 2: metric_filter + scope_filter
         return html.Div([
             html.Div([
                 html.Label("Metric:", style={"marginRight": "5px"}),
@@ -126,7 +123,6 @@ def render_tab(tab, metrics, gpus, scopes):
         ])
 
     elif tab == "tab3":
-        # Tab 3: metric_filter + gpu_filter
         return html.Div([
             html.Div([
                 html.Label("Metric:", style={"marginRight": "5px"}),
@@ -151,7 +147,6 @@ def render_tab(tab, metrics, gpus, scopes):
         ])
 
     elif tab == "tab4":
-        # Tab 4: metric_filter only
         return html.Div([
             html.Div([
                 html.Label("Metric:", style={"marginRight": "5px"}),
@@ -168,7 +163,6 @@ def render_tab(tab, metrics, gpus, scopes):
         ])
 
     elif tab == "tab5":
-        # Tab 5: metric_filter + gpu_filter
         return html.Div([
             html.Div([
                 html.Label("Metric:", style={"marginRight": "5px"}),
@@ -193,7 +187,6 @@ def render_tab(tab, metrics, gpus, scopes):
         ])
 
     elif tab == "tab6":
-        # Tab 6: metric_filter + gpu_filter
         return html.Div([
             html.Div([
                 html.Label("Scope:", style={"marginRight": "5px"}),
@@ -218,7 +211,6 @@ def render_tab(tab, metrics, gpus, scopes):
         ])
 
     elif tab == "tab7":
-        # Tab 7: metric_filter + gpu_filter
         return html.Div([
             html.Div([
                 html.Label("Metric:", style={"marginRight": "5px"}),
@@ -245,7 +237,6 @@ def render_tab(tab, metrics, gpus, scopes):
     return html.Div("Select a tab")
 
 def format_plotly_time(time_str):
-    """Convert various time formats to ISO format"""
     try:
         dt = datetime.strptime(time_str.split('.')[0], '%Y-%m-%d %H:%M:%S')
     except ValueError:
