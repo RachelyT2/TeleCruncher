@@ -257,7 +257,6 @@ class InfluxWriterLP:
         for attempt in range(1, self.max_retries + 1):
             try:
                 self._only_write_buffer_to_db(sanitized)
-
                 return
             except Exception as e:
                 logger.warning(f"⚠️ Write attempt {attempt} failed: {e}")
