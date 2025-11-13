@@ -1,9 +1,3 @@
-"""
-GPU Cache Efficiency Dashboard Module
-Renders cache telemetry and compute efficiency visualizations
-Place this file in: telemetry_dashboard/frontend_dash/dashboards/gpu_cache_efficiency.py
-"""
-
 import pandas as pd
 import dash
 from dash import dcc, html, Input, Output, State, callback
@@ -12,25 +6,21 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from dash.exceptions import PreventUpdate
 from datetime import datetime
+from telemetry_dashboard.frontend_dash.app import LOGGER
 from utils.data_loader import load_data, get_available_options
-
 
 def render(ctx):
     """
     Main render function called by app.py
-    ctx contains: {"table": table_name, "table_name": display_name}
     """
     table_name = ctx.get("table")
     
-    # Fetch available options from backend
     try:
         options = get_available_options(table_name)
         available_gpus = options.get("gpus", [])
         
-        print(f"📋 Cache Efficiency Dashboard loaded with:")
-        print(f"  - GPUs: {available_gpus}")
     except Exception as e:
-        print(f"⚠️ Failed to load options: {e}")
+        LOGGER.warning(f"Failed to load options: {e}")
         available_gpus = []
     
     return html.Div([
@@ -54,10 +44,7 @@ def render(ctx):
     State("efficiency-available-gpus", "data")
 )
 def render_tab(tab, gpus):
-    """Render appropriate controls for each tab - THIS MUST RUN ON INITIAL LOAD"""
-    
-    print(f"🔧 render_tab called with tab={tab}, gpus={gpus}")
-    
+        
     if tab == "dual":
         return html.Div([
             html.Div([
@@ -160,8 +147,6 @@ def format_plotly_time(time_str):
 
     return dt.strftime('%Y-%m-%dT%H:%M:%SZ')
 
-
-# TAB 1: Dual Axis + Zoom support
 @callback(
     Output("efficiency-dual-graph", "children"),
     Input("efficiency-dual-load", "n_clicks"),
@@ -184,19 +169,16 @@ def update_dual(load_clicks, relayoutData, gpu, time_bucket, table_name, s_date,
 
     start_iso, end_iso = None, None
     
-    # 1. zoom /pan handling
     if triggered_id == "efficiency-dual-graph-inner":
         if not relayoutData:
             raise PreventUpdate
         
-        # check for xaxis range
         if 'xaxis.range[0]' in relayoutData and 'xaxis.range[1]' in relayoutData:
             start_iso = format_plotly_time(relayoutData['xaxis.range[0]'])
             end_iso = format_plotly_time(relayoutData['xaxis.range[1]'])
         else:
             raise PreventUpdate 
 
-    # 2.fire on LOAD button
     elif triggered_id == "efficiency-dual-load":
         if not load_clicks:
              raise PreventUpdate
@@ -211,15 +193,11 @@ def update_dual(load_clicks, relayoutData, gpu, time_bucket, table_name, s_date,
                  style={'color': '#ff4444', 'padding': '20px'}
              )
             
-        # create normal time range
         start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
         end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
 
     else:
-        # If triggered by another Input (not defined as Input here), or if something is missing
         raise PreventUpdate
-
-    # --- Data loading and display logic (triggered on any zoom/Load) ---
 
     if start_iso is None or end_iso is None or gpu is None:
         raise PreventUpdate 
@@ -248,11 +226,8 @@ def update_dual(load_clicks, relayoutData, gpu, time_bucket, table_name, s_date,
     fig.update_layout(title_text=f"L1 Hit Ratio ↔ GPU Utilization — GPU {gpu}<br><i>(Data source: {table_used})</i>",
                       hovermode="x unified", template="plotly_dark", height=600)
 
-    # Return the graph with ID allowing future zoom/pan capture
     return dcc.Graph(id="efficiency-dual-graph-inner", figure=fig, config={"scrollZoom": True})
 
-
-# TAB 2: Scatter
 @callback(
     Output("efficiency-scatter-graph", "children"),
     Input("efficiency-scatter-load", "n_clicks"),
@@ -266,7 +241,6 @@ def update_dual(load_clicks, relayoutData, gpu, time_bucket, table_name, s_date,
     prevent_initial_call=True
 )
 def update_scatter(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_time):
-    print(f"🔧 update_scatter called: n={n}, gpu={gpu}, time_bucket={time_bucket}")
     
     if not n or gpu is None:
         raise PreventUpdate
@@ -310,7 +284,6 @@ def update_scatter(n, gpu, time_bucket, table_name, s_date, s_time, e_date, e_ti
     return dcc.Graph(figure=fig)
 
 
-# TAB 3: Anomalies + Zoom support
 @callback(
     Output("efficiency-anomalies-graph", "children"),
     Input("efficiency-anomalies-load", "n_clicks"),
@@ -333,19 +306,16 @@ def update_anomalies(load_clicks, relayoutData, gpu, time_bucket, table_name, s_
 
     start_iso, end_iso = None, None
     
-    # 1. zoom /pan handling
     if triggered_id == "efficiency-anomalies-graph-inner":
         if not relayoutData:
             raise PreventUpdate
         
         if 'xaxis.range[0]' in relayoutData and 'xaxis.range[1]' in relayoutData:
-            # Use format_plotly_time to create new ISO range
             start_iso = format_plotly_time(relayoutData['xaxis.range[0]'])
             end_iso = format_plotly_time(relayoutData['xaxis.range[1]'])
         else:
             raise PreventUpdate
 
-    # 2.fire on LOAD button
     elif triggered_id == "efficiency-anomalies-load":
         if not load_clicks:
              raise PreventUpdate
@@ -360,15 +330,11 @@ def update_anomalies(load_clicks, relayoutData, gpu, time_bucket, table_name, s_
                  style={'color': '#ff4444', 'padding': '20px'}
              )
             
-        # create normal time range
         start_iso = f"{s_date}T{s_time or '00:00'}:00Z"
         end_iso = f"{e_date}T{e_time or '23:59'}:00Z"
 
     else:
-        # If an irrelevant input was triggered
         raise PreventUpdate
-
-    # --- Data Loading Logic (Triggered on every zoom/load) ---
 
     if start_iso is None or end_iso is None or gpu is None:
         raise PreventUpdate 
@@ -376,7 +342,6 @@ def update_anomalies(load_clicks, relayoutData, gpu, time_bucket, table_name, s_
     selected = {"gpu_index": int(gpu), "time_bucket": time_bucket or "1s"}
     base_table = table_name.replace("_v1", "").replace("_agg", "")
 
-    # Load data for the exact time range
     df, _ = load_data("compute_anomalies", base_table, selected, start_iso, end_iso)
     
     if df.empty:
@@ -385,7 +350,6 @@ def update_anomalies(load_clicks, relayoutData, gpu, time_bucket, table_name, s_
     df.columns = df.columns.str.lower()
     df["time_bucket"] = pd.to_datetime(df["time_bucket"], errors="coerce")
 
-    # --- Create the graph ---
 
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_trace(go.Scatter(x=df["time_bucket"], y=df["l1_miss_ratio"],
@@ -413,5 +377,4 @@ def update_anomalies(load_clicks, relayoutData, gpu, time_bucket, table_name, s_
     fig.update_yaxes(title_text="L1 Miss Ratio", secondary_y=False)
     fig.update_yaxes(title_text="GPU Utilization (%)", secondary_y=True)
 
-    # Return the graph with an ID that allows future zooming
     return dcc.Graph(id="efficiency-anomalies-graph-inner", figure=fig, config={"scrollZoom": True})

@@ -1,3 +1,5 @@
+AGG_THRESHOLD_SECONDS = 600
+
 COLUMN_MAP = {
     "gpu_cache_telemetry_v1": {
         "composite_tag": "composite_tag",
@@ -135,7 +137,6 @@ OPTIONS_METHODS_MAP = {
     },
     "mig_cache_efficiency": {
         "gpus": "get_available_gpus",
-        # "profiles": "get_available_profiles"
     },
     "gpu_telemetry":{
         "metrics": "get_available_metrics",

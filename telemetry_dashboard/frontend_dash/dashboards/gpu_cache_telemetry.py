@@ -4,6 +4,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import plotly.colors as pc
 from dash.exceptions import PreventUpdate
+from telemetry_dashboard.frontend_dash.app import LOGGER
 from utils.data_loader import load_data, get_available_options
 from datetime import datetime
 
@@ -11,23 +12,17 @@ from datetime import datetime
 def render(ctx):
     """
     Main render function called by app.py
-    ctx contains: {"table": table_name}
     """
     table_name = ctx.get("table")
     
-    # Fetch available options from backend
     try:
         options = get_available_options(table_name)
         available_metrics = options.get("metrics", [])
         available_gpus = options.get("gpus", [])
         available_scopes = options.get("scopes", [])
-        
-        print(f"📋 Cache Dashboard loaded with:")
-        print(f"  - Metrics: {available_metrics}")
-        print(f"  - GPUs: {available_gpus}")
-        print(f"  - Scopes: {available_scopes}")
+
     except Exception as e:
-        print(f"⚠️ Failed to load options: {e}")
+        LOGGER.warning(f"Failed to load options: {e}")
         available_metrics = ["l1_hits", "l1_misses", "l2_hits", "l2_misses"]
         available_gpus = []
         available_scopes = []
@@ -65,7 +60,7 @@ def render(ctx):
 def render_tab(tab, metrics, gpus, scopes):
     """Render appropriate controls for each tab"""
     
-    if tab == "tab1":  # Time Series
+    if tab == "tab1": 
         return html.Div([
             html.Div([
                 html.Label("GPU Index:", style={"marginRight": "5px"}),
@@ -96,7 +91,7 @@ def render_tab(tab, metrics, gpus, scopes):
             )
         ])
     
-    elif tab == "tab2":  # Hit Rates
+    elif tab == "tab2": 
         return html.Div([
             html.Div([
                 html.Label("GPU Index (Optional):", style={"marginRight": "5px"}),
@@ -112,7 +107,7 @@ def render_tab(tab, metrics, gpus, scopes):
             dcc.Loading(html.Div(id="cache-tab2-graph"))
         ])
     
-    elif tab == "tab3":  # Bytes
+    elif tab == "tab3":
         return html.Div([
             html.Div([
                 html.Label("GPU Index (Optional):", style={"marginRight": "5px"}),
@@ -222,7 +217,6 @@ def render_tab(tab, metrics, gpus, scopes):
     return html.Div("Select a tab")
 
 
-# TAB 1: Time Series
 def format_plotly_time(time_str):
     try:
         dt = datetime.strptime(time_str.split('.')[0], '%Y-%m-%d %H:%M:%S')
@@ -235,7 +229,7 @@ def format_plotly_time(time_str):
     return dt.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
-# TAB 1: Time Series
+
 @callback(
     Output("cache-tab1-timeseries-graph", "figure"),
     Input("cache-tab1-load", "n_clicks"),
@@ -318,7 +312,8 @@ def update_tab1(load_clicks, relayout_data, gpu, scope, table_name, s_date, s_ti
         yaxis_title="Count"
     )
     return fig
-# TAB 2: Hit Rates
+
+
 @callback(
     Output("cache-tab2-graph", "children"),
     Input("cache-tab2-load", "n_clicks"),
@@ -348,7 +343,6 @@ def update_tab2(n, gpu, table_name, s_date, s_time, e_date, e_time):
     
     df.columns = df.columns.str.lower()
     
-    # Melt data for grouped bar chart
     df_melted = df.melt(
         id_vars=['scope'], 
         value_vars=['l1_hit_rate', 'l2_hit_rate'],
@@ -367,7 +361,6 @@ def update_tab2(n, gpu, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 3: Cache Bytes
 @callback(
     Output("cache-tab3-graph", "children"),
     Input("cache-tab3-load", "n_clicks"),
@@ -397,7 +390,6 @@ def update_tab3(n, gpu, table_name, s_date, s_time, e_date, e_time):
     
     df.columns = df.columns.str.lower()
     
-    # Stacked bar chart
     fig = go.Figure()
     fig.add_trace(go.Bar(name='L1 Bytes', x=df['scope'], y=df['l1_bytes_avg'], marker_color='#8b5cf6'))
     fig.add_trace(go.Bar(name='L2 Bytes', x=df['scope'], y=df['l2_bytes_avg'], marker_color='#ec4899'))
@@ -413,7 +405,6 @@ def update_tab3(n, gpu, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 4: Heatmap
 @callback(
     Output("cache-tab4-graph", "children"),
     Input("cache-tab4-load", "n_clicks"),
@@ -440,7 +431,6 @@ def update_tab4(n, metric, table_name, s_date, s_time, e_date, e_time):
     
     df.columns = df.columns.str.lower()
     
-    # Pivot for heatmap
     pivot_df = df.pivot_table(
         index='scope', 
         columns='gpu_index', 
@@ -469,7 +459,6 @@ def update_tab4(n, metric, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 5: Evictions
 @callback(
     Output("cache-tab5-timeseries-graph", "figure"),
     Input("cache-tab5-load", "n_clicks"),
@@ -564,7 +553,6 @@ def update_tab5(load_clicks, relayout_data, gpu, scope, table_name,
     return fig
 
 
-# TAB 6: Radar Chart
 @callback(
     Output("cache-tab6-graph", "children"),
     Input("cache-tab6-load", "n_clicks"),
@@ -589,7 +577,6 @@ def update_tab6(n, gpu, table_name, s_date, s_time, e_date, e_time):
     if df.empty:
         return html.Div("⚠️ No data found.")
     
-    # df should have scope as index
     if 'scope' in df.columns:
         df = df.set_index('scope')
     
@@ -603,7 +590,7 @@ def update_tab6(n, gpu, table_name, s_date, s_time, e_date, e_time):
     fig = go.Figure()
     for i, scope in enumerate(scopes):
         values = df.loc[scope, all_metrics].tolist()
-        values += values[:1]  # Close shape
+        values += values[:1]  
         thetas = all_metrics + [all_metrics[0]]
         
         fig.add_trace(go.Scatterpolar(
@@ -622,7 +609,6 @@ def update_tab6(n, gpu, table_name, s_date, s_time, e_date, e_time):
     return dcc.Graph(figure=fig)
 
 
-# TAB 7: Box Plot
 @callback(
     Output("cache-tab7-graph", "children"),
     Input("cache-tab7-load", "n_clicks"),
