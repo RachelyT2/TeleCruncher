@@ -162,10 +162,8 @@ def get_table_options(table_name: str):
         # Build the response dynamically
         result = {}
         methods_config = OPTIONS_METHODS_MAP[table_name]
-        print("!!!!!!!!!!!!!!!!!",methods_config)
         
         for key, method_name in methods_config.items():
-            print(f"❤️{agg_instance}, {method_name}")
             if hasattr(agg_instance, method_name):
                 method = getattr(agg_instance, method_name)
                 result[key] = method()
