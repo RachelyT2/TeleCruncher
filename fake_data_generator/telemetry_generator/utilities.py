@@ -1,8 +1,3 @@
-"""
-utilities.py
-Utility tools, performance estimations and benchmarks
-"""
-
 import math
 import time
 from typing import Dict, Union

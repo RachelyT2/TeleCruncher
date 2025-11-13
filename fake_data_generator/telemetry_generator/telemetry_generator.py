@@ -1,18 +1,13 @@
 import json
-import math
 import os
 import random
 import time
-import logging
+import logging, threading
 from typing import Dict, Any, List, Union, Optional, Tuple
-from concurrent.futures import ThreadPoolExecutor, as_completed
-import asyncio
-
-import click
-
 from .types_and_enums import RecordType, OutputFormat, TelemetryRecord
 from .binary_schema import BinarySchemaProcessor
 from .binary_packer import BinaryRecordPacker
+from src.telemetry.codec import TelemetryCodec
 from .gpu_accelerator import GPUAcceleratedGenerator
 from .data_generators import FaultAwareRecordDataPopulator, RecordDataPopulator
 from .formatters import OutputFormatter
@@ -242,7 +237,7 @@ class EnhancedTelemetryGeneratorPro:
         """
         record_type = record_type or self.default_record_type
         
-        # CRITICAL FIX: Use monotonic timestamp generation
+        # Use monotonic timestamp generation
         timestamp = self._get_next_timestamp()
         
         if seq_id is None:

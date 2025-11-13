@@ -1,7 +1,3 @@
-"""
-formatters.py
-Output formatters for different formats (JSON, InfluxDB, NDJSON)
-"""
 import json
 from typing import Dict, Any
 from .types_and_enums import TelemetryRecord

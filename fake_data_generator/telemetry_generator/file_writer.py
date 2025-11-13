@@ -1,8 +1,3 @@
-"""
-file_writer.py
-Telemetry file writing and parallel file creation
-"""
-
 import json
 import os
 import random

@@ -44,9 +44,8 @@ class TestTelemetryUtilities(unittest.TestCase):
         self.assertEqual(result["compressed_bytes"], int(expected_bytes * 0.5))
 
     def test_estimate_storage_influxdb(self):
-        # השתמש ב-output_format שמוגדר ב-enum שלך, לדוגמה: JSON או INFLUXDB אם קיים
         result = self.util.estimate_storage_requirements(2, output_format=OutputFormat.INFLUXDB, compression_ratio=0.25)
-        expected_bytes = 2 * math.ceil(64/8) * 3  # חישוב BASE_SIZE כמו בקוד
+        expected_bytes = 2 * math.ceil(64/8) * 3  # Calculate BASE_SIZE as in the code
         self.assertEqual(result["compressed_bytes"], int(expected_bytes * 0.25))
 
     def test_get_schema_info_invalid(self):

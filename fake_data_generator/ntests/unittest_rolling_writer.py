@@ -132,28 +132,10 @@ class TestRollingFileWriter(unittest.TestCase):
             self.assertEqual(writer.file_extension, expected_ext)
             writer.close()
 
-    # def test_generate_filename(self):
-    #     """Test filename generation"""
-    #     with patch('datetime.datetime') as mock_datetime:
-    #         mock_datetime.now.return_value.strftime.return_value = '20250902_123045'
-            
-    #         writer = RollingFileWriter(
-    #             base_path=os.path.join(self.temp_dir, "myfile"),
-    #             max_size_bytes=self.max_size,
-    #             format='json'
-    #         )
-            
-    #         filename = writer._generate_filename()
-    #         expected_name = "myfile_20250902_123045_0000.json"  # file_count starts at 0
-            
-    #         self.assertIn(expected_name, filename)
-    #         self.assertTrue(filename.startswith(self.temp_dir))
-            
-    #         writer.close()
     def test_generate_filename(self):
         """Test filename generation"""
         with patch('telemetry_generator.rolling_writer.datetime') as mock_datetime:
-            # צור אובייקט datetime מדומה
+            # Create a mock datetime object
             mock_now = MagicMock()
             mock_now.strftime.return_value = '20250902_123045'
             mock_datetime.now.return_value = mock_now

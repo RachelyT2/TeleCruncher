@@ -1,8 +1,3 @@
-"""
-gpu_batch_generator.py
-GPU-accelerated batch generation for telemetry records
-"""
-
 import time
 from typing import List
 

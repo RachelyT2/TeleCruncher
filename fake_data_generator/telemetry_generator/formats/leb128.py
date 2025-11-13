@@ -1,22 +1,12 @@
-"""
-LEB128 Encoding/Decoding
-Variable-length encoding for efficient integer storage
-"""
-
 from typing import List, Tuple, Optional
 
 def encode_leb128(value: int) -> bytes:
     """
     Encode unsigned integer using LEB128 (Little Endian Base 128)
-    
     Args:
         value: Unsigned integer to encode
-        
     Returns:
-        Encoded bytes
-        
-    Raises:
-        ValueError: If value is negative
+        Encoded bytes        
     """
     if value < 0:
         raise ValueError(f"Cannot encode negative value {value} as unsigned LEB128")
@@ -42,10 +32,8 @@ def encode_leb128(value: int) -> bytes:
 def encode_signed_leb128(value: int) -> bytes:
     """
     Encode signed integer using signed LEB128
-    
     Args:
         value: Signed integer to encode
-        
     Returns:
         Encoded bytes
     """
@@ -75,11 +63,9 @@ def encode_signed_leb128(value: int) -> bytes:
 def decode_leb128(data: bytes, offset: int = 0) -> Tuple[int, int]:
     """
     Decode unsigned LEB128 integer
-    
     Args:
         data: Bytes to decode
         offset: Starting offset in data
-        
     Returns:
         Tuple of (decoded value, bytes consumed)
     """
@@ -108,11 +94,9 @@ def decode_leb128(data: bytes, offset: int = 0) -> Tuple[int, int]:
 def decode_signed_leb128(data: bytes, offset: int = 0) -> Tuple[int, int]:
     """
     Decode signed LEB128 integer
-    
     Args:
         data: Bytes to decode
         offset: Starting offset in data
-        
     Returns:
         Tuple of (decoded value, bytes consumed)
     """

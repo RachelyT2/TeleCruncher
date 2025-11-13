@@ -1,8 +1,3 @@
-"""
-Load Profiles
-Predefined load profiles for common testing scenarios
-"""
-
 from dataclasses import dataclass
 from typing import Optional, Dict, Any
 
