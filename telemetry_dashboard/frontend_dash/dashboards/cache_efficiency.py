@@ -6,8 +6,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from dash.exceptions import PreventUpdate
 from datetime import datetime
-from telemetry_dashboard.frontend_dash.app import LOGGER
 from utils.data_loader import load_data, get_available_options
+import logging
 
 def render(ctx):
     """
@@ -20,7 +20,7 @@ def render(ctx):
         available_gpus = options.get("gpus", [])
         
     except Exception as e:
-        LOGGER.warning(f"Failed to load options: {e}")
+        logging.warning(f"Failed to load options: {e}")
         available_gpus = []
     
     return html.Div([

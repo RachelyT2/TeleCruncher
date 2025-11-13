@@ -1,7 +1,7 @@
 import requests
 import pandas as pd
 
-from telemetry_dashboard.frontend_dash.app import LOGGER
+import logging
 API_BASE = "http://127.0.0.1:8000/api"
 
 def get_available_tables():
@@ -11,7 +11,7 @@ def get_available_tables():
         r.raise_for_status()
         return r.json()
     except Exception as e:
-        LOGGER.warning(f"[GET_TABLES] Failed to fetch tables: {e}")
+        logging.warning(f"[GET_TABLES] Failed to fetch tables: {e}")
         return []
 
 
@@ -26,7 +26,7 @@ def get_available_options(table_name: str):
         return data
         
     except Exception as e:
-        LOGGER.warning(f"[GET_OPTIONS] Failed: {e}")
+        logging.warning(f"[GET_OPTIONS] Failed: {e}")
         return {"metrics": [], "gpus": [], "scopes": [], "profiles": []}
 
 
@@ -45,17 +45,17 @@ def load_data(func_name: str, table_name: str, selected: dict, start_iso: str, e
         r.raise_for_status()
         res = r.json()
     except requests.exceptions.Timeout:
-        LOGGER.warning(f"[LOAD_DATA] Request timeout for {func_name}")
+        logging.warning(f"[LOAD_DATA] Request timeout for {func_name}")
         return pd.DataFrame(), table_name
     except requests.exceptions.RequestException as e:
-        LOGGER.warning(f"[LOAD_DATA] Request failed: {e}")
+        logging.warning(f"[LOAD_DATA] Request failed: {e}")
         return pd.DataFrame(), table_name
     except Exception as e:
-        LOGGER.warning(f"[LOAD_DATA] Unexpected error: {e}")
+        logging.warning(f"[LOAD_DATA] Unexpected error: {e}")
         return pd.DataFrame(), table_name
     
     if not res.get("data"):
-        LOGGER.warning(f"[LOAD_DATA] No data returned for {func_name} on {table_name}")
+        logging.warning(f"[LOAD_DATA] No data returned for {func_name} on {table_name}")
         return pd.DataFrame(), res.get("table_used", table_name)
     
     df = pd.DataFrame(res["data"])
