@@ -516,7 +516,7 @@ def update_tab6(n, gpu, table_name, s_date, s_time, e_date, e_time):
         df = df.set_index('error_category')
     
     categories = df.index.tolist()
-    values = df['TOTAL_ERRORS'].tolist()
+    values = df['total_errors'].tolist()
     values += values[:1]  # Close shape
     thetas = categories + [categories[0]]
     

@@ -92,7 +92,8 @@ COLUMN_MAP = {
         "memory_location":"memory_location",
         "recovery_action":"recovery_action",
         "affected_component":"affected_component",
-        "error_signature":"error_signature"
+        "error_signature":"error_signature",
+        "time":"time"
     },
     "gpu_edc_telemetry_agg":{
         "error_category":"error_category",
@@ -103,10 +104,10 @@ COLUMN_MAP = {
         "memory_location":"memory_location",
         "recovery_action":"recovery_action",
         "affected_component":"affected_component",
-        "error_signature":"error_signature"
+        "error_signature":"error_signature",
+        "time":"time"
     }
 }
-
 
 def get_columns(table_name: str, col_name: str) -> str:
     if table_name not in COLUMN_MAP:
@@ -132,15 +133,17 @@ OPTIONS_METHODS_MAP = {
     "cache_efficiency": {
         "gpus": "get_available_gpus"
     },
-    "gpu_telemetry": {
+    "gpu_telemetry":{
         "metrics": "get_available_metrics",
         "gpus": "get_available_gpus",
         "scopes": "get_available_scopes"
-    },
-    "gpu_edc_telemetry": {
-        "error_categories": "get_available_error_categories",
-        "severities": "get_available_severities",
+
+    },"gpu_compute_efficiency":{
+        "metrics": "get_available_metrics",
         "gpus": "get_available_gpus",
-        "memory_locations": "get_available_memory_locations"
+
+    },"gpu_edc_telemetry":{
+        "gpus": "get_available_gpus",
     }
 }
+
