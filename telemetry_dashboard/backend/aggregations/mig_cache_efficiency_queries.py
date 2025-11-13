@@ -2,24 +2,17 @@ import os
 import sys
 import pandas as pd
 from datetime import datetime
-
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 sys.path.append(BASE_DIR)
-
 from telemetry_dashboard.backend.core.db_connector import InfluxDBConnector as InfluxReader
 from telemetry_dashboard.backend.aggregations.research.mig_aggregations import MigAggregations
 from telemetry_dashboard.backend.config import get_columns
 
-
 TIME_BUCKET = '1s'
-
 
 class MigCacheEfficiencyQueries(MigAggregations):
     """
     Analyze relationship between MIG profiles and GPU cache efficiency.
-    Combines:
-      - gpu_mig_telemetry_v1 (gpu_i_profile, gpu_i_id, metric_id, value_bits)
-      - gpu_cache_telemetry_v1 (l1_hits, l1_misses, l2_hits, l2_misses, gpu_index)
     """
 
     def __init__(self):
@@ -33,15 +26,12 @@ class MigCacheEfficiencyQueries(MigAggregations):
         return df
 
     def get_available_profiles(self):
-        """Return distinct MIG profiles available."""
         query = """
         SELECT DISTINCT gpu_i_profile
         FROM gpu_mig_telemetry_v1
         WHERE gpu_i_profile IS NOT NULL
         ORDER BY gpu_i_profile ASC
         """
-
-
         df = self._safe_query(query)
         return sorted(df['gpu_i_profile'].dropna().astype(str).tolist()) if not df.empty else []
     
@@ -54,7 +44,6 @@ class MigCacheEfficiencyQueries(MigAggregations):
         """
         df = self._safe_query(query)
         if df.empty:
-            # try fallback to compute table
             query2 = """
             SELECT DISTINCT gpu_index
             FROM gpu_mig_telemetry_v1
@@ -73,18 +62,7 @@ class MigCacheEfficiencyQueries(MigAggregations):
                                      end_time: str,
                                      selected: dict,
                                      time_bucket=TIME_BUCKET):
-        """
-        Correlate MIG profiles with cache hit ratios.
 
-        Returns:
-          DataFrame with columns:
-          - time_bucket
-          - gpu_i_profile
-          - l1_hit_ratio
-          - l2_hit_ratio
-          - MIG_UTILIZATION_PCT
-          - MIG_MEMORY_UTIL_PCT
-        """
 
         mig_table = tables[0] if len(tables) > 0 else "gpu_mig_telemetry_v1"
         cache_table = tables[1] if len(tables) > 1 else "gpu_cache_telemetry_v1"
@@ -147,7 +125,6 @@ class MigCacheEfficiencyQueries(MigAggregations):
         GROUP BY gpu_i_profile
         ORDER BY avg_efficiency_index DESC
         """
-        
         df = self._safe_query(query)
         return df
 
@@ -157,16 +134,10 @@ class MigCacheEfficiencyQueries(MigAggregations):
                                         end_time: str,
                                         selected: dict,
                                         time_bucket=TIME_BUCKET):
-        """
-        ✅ Optimized InfluxDB3-compatible version.
-        Uses date_bin_gapfill only on MIG table,
-        and joins cache data by small time window (no LATERAL).
-        """
 
         mig_table = tables[0] if len(tables) > 0 else "gpu_mig_telemetry_v1"
         cache_table = tables[1] if len(tables) > 1 else "gpu_cache_telemetry_v1"
 
-        # ± טולרנס של זמן בין הדגימות
         join_tolerance = "500 milliseconds"
 
         query = f"""
@@ -223,19 +194,6 @@ class MigCacheEfficiencyQueries(MigAggregations):
                                         end_time: str,
                                         selected: dict,
                                          time_bucket=TIME_BUCKET):
-        """
-        📊 2. Statistical comparison of MIG profiles for boxplot/violin visualization.
-        
-        Returns aggregated statistics per profile to identify if smaller profiles
-        have consistently lower cache hit ratios.
-        
-        Returns:
-          DataFrame with columns:
-          - gpu_i_profile
-          - l1_hit_ratio (individual samples for boxplot)
-          - l2_hit_ratio
-          - time_bucket
-        """
 
         mig_table = tables[0] if len(tables) > 0 else "gpu_mig_telemetry_v1"
         cache_table = tables[1] if len(tables) > 1 else "gpu_cache_telemetry_v1"
@@ -290,20 +248,6 @@ class MigCacheEfficiencyQueries(MigAggregations):
                                      end_time: str,
                                      selected: dict,
                                     time_bucket=TIME_BUCKET):
-        """
-        🔄 3. Analyze L1 vs L2 cache dependency patterns.
-        
-        Shows if smaller profiles rely more heavily on L2 cache (L1 low, L2 high),
-        indicating upper-level bottlenecks.
-        
-        Returns:
-          DataFrame with columns:
-          - gpu_i_profile
-          - l1_hit_ratio
-          - l2_hit_ratio
-          - time_bucket
-          - l1_miss_count (for size indication)
-        """
 
         mig_table = tables[0] if len(tables) > 0 else "gpu_mig_telemetry_v1"
         cache_table = tables[1] if len(tables) > 1 else "gpu_cache_telemetry_v1"
@@ -363,23 +307,6 @@ class MigCacheEfficiencyQueries(MigAggregations):
                                      end_time: str,
                                      selected: dict,
                                         time_bucket=TIME_BUCKET):
-        """
-        🔥 4. Compute metrics for correlation heatmap analysis.
-        
-        Returns all relevant metrics to calculate Pearson/Spearman correlations
-        between utilization, hit ratios, and other performance indicators.
-        
-        Returns:
-          DataFrame with columns:
-          - time_bucket
-          - gpu_i_profile
-          - l1_hit_ratio
-          - l2_hit_ratio
-          - MIG_UTILIZATION_PCT
-          - MIG_MEMORY_UTIL_PCT
-          - total_cache_misses
-          - total_cache_accesses
-        """
 
         mig_table = tables[0] if len(tables) > 0 else "gpu_mig_telemetry_v1"
         cache_table = tables[1] if len(tables) > 1 else "gpu_cache_telemetry_v1"
@@ -447,25 +374,6 @@ class MigCacheEfficiencyQueries(MigAggregations):
                                      selected: dict,
                                      time_bucket=TIME_BUCKET,
                                     rolling_window: int = 10):
-        """
-        ⏱️ 5. Compute rolling statistics for temporal stability analysis.
-        
-        Returns data with rolling mean and standard deviation to identify
-        if smaller profiles show higher variance in cache performance.
-        
-        Note: Rolling calculations done in SQL for efficiency.
-        
-        Returns:
-          DataFrame with columns:
-          - time_bucket
-          - gpu_i_profile
-          - l1_hit_ratio
-          - l2_hit_ratio
-          - rolling_l1_mean (moving average)
-          - rolling_l1_stddev
-          - rolling_l2_mean
-          - rolling_l2_stddev
-        """
 
         mig_table = tables[0] if len(tables) > 0 else "gpu_mig_telemetry_v1"
         cache_table = tables[1] if len(tables) > 1 else "gpu_cache_telemetry_v1"
@@ -545,23 +453,7 @@ class MigCacheEfficiencyQueries(MigAggregations):
                                      end_time: str,
                                      selected: dict,
                                  time_bucket=TIME_BUCKET):
-        """
-        ⚙️ 6. Compute combined efficiency index.
         
-        Efficiency Index = Overall Hit Ratio × GPU Utilization
-        
-        Shows which profiles maintain high efficiency under load.
-        
-        Returns:
-          DataFrame with columns:
-          - gpu_i_profile
-          - avg_efficiency_index
-          - avg_hit_ratio
-          - avg_utilization
-          - min_efficiency
-          - max_efficiency
-        """
-
         mig_table = tables[0] if len(tables) > 0 else "gpu_mig_telemetry_v1"
         cache_table = tables[1] if len(tables) > 1 else "gpu_cache_telemetry_v1"
 
@@ -635,22 +527,6 @@ class MigCacheEfficiencyQueries(MigAggregations):
             selected: dict,
             time_bucket=TIME_BUCKET
         ):
-        """
-        🧠 7. Analyze cache misses relative to memory utilization.
-
-        Shows if higher memory usage correlates with proportionally higher
-        cache misses, indicating memory pressure on smaller profiles.
-
-        Returns:
-        DataFrame with columns:
-        - gpu_i_profile
-        - MIG_MEMORY_UTIL_PCT
-        - total_cache_misses (L1 + L2)
-        - l1_misses
-        - l2_misses
-        - misses_per_util_pct
-        - time_bucket
-        """
 
         mig_table = tables[0] if len(tables) > 0 else "gpu_mig_telemetry_v1"
         cache_table = tables[1] if len(tables) > 1 else "gpu_cache_telemetry_v1"

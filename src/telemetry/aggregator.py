@@ -6,7 +6,7 @@ from src.telemetry.schema_loader import SCHEMA_AGG
 
 
 class TelemetryAggregator:
-    def __init__(self, db_writer, flush_interval: int = 360, bucket_seconds: int = 360):
+    def __init__(self, db_writer, flush_interval: int = 120, bucket_seconds: int = 120):
         self.db_writer = db_writer
         self.flush_interval = flush_interval
         self.bucket_seconds = bucket_seconds
@@ -60,7 +60,6 @@ class TelemetryAggregator:
             name = schema_meta.get("name", f"schema_{schema_id}_agg")
             group_by = schema_meta.get("group_by", [])
             agg_fields = schema_meta.get("agg_fields", [])
-            print(f"AGG>> Processing group by: {group_by}, agg: {agg_fields}")
             for f in agg_fields:
                 if f in df.columns:
                     df[f] = pd.to_numeric(df[f], errors="coerce")
