@@ -7,6 +7,7 @@ from dash import Dash, dcc, html, Input, Output, State
 from utils.data_loader import get_available_tables
 from dash.exceptions import PreventUpdate
 from dashboards import cache_efficiency
+from dashboards import mig_cache_efficiency
 from telemetry_dashboard.frontend_dash.dashboards import gpu_edc_telemetry
 
 app = Dash(__name__, suppress_callback_exceptions=True)

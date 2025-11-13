@@ -133,17 +133,21 @@ OPTIONS_METHODS_MAP = {
     "cache_efficiency": {
         "gpus": "get_available_gpus"
     },
+    "mig_cache_efficiency": {
+        "gpus": "get_available_gpus",
+        # "profiles": "get_available_profiles"
+    },
     "gpu_telemetry":{
         "metrics": "get_available_metrics",
         "gpus": "get_available_gpus",
         "scopes": "get_available_scopes"
-
-    },"gpu_compute_efficiency":{
+    },
+    "gpu_compute_efficiency": {
         "metrics": "get_available_metrics",
         "gpus": "get_available_gpus",
 
-    },"gpu_edc_telemetry":{
+    },
+    "gpu_edc_telemetry": {
         "gpus": "get_available_gpus",
     }
 }
-
