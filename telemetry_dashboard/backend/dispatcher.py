@@ -67,6 +67,7 @@ GRAPH_DISPATCHER = {
         "compute_temporal_stability": _mig_cache_efficiency.compute_temporal_stability,
         "compute_efficiency_index": _mig_cache_efficiency.compute_efficiency_index,
         "compute_misses_per_memory_utilization": _mig_cache_efficiency.compute_misses_per_memory_utilization
+    },
     "ComputeQueriesAggregation":{
         "compute_tab1_timeseries":_compute_aggregation.compute_tab1_timeseries,
         "compute_tab2_efficiency_overview":_compute_aggregation.compute_tab2_efficiency_overview,

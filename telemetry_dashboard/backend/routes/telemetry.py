@@ -117,17 +117,22 @@ def unwrap_streaming_result(result):
 
 @router.get("/options/{table_name}")
 def get_table_options(table_name: str):
-
-    print(f"😱😱{table_name}")
+    """
+    Get available filter options for a specific table.
+    
+    Args:
+        table_name: Base table name (e.g., "gpu_mig_telemetry")
+    
+    Returns:
+        dict: Available options for filtering (dynamically based on table config)
+    """
     if table_name not in TABLE_LEVELS:
         raise HTTPException(status_code=400, detail=f"Invalid table name: {table_name}")
     
-   
     class_name = CLASSES_MAP.get(table_name)
     if not class_name:
         raise HTTPException(status_code=400, detail=f"No class mapped for table: {table_name}")
     
-    print(f"😱😱{class_name}")
     # check if table_name has options configured
     if table_name not in OPTIONS_METHODS_MAP:
         return {}  # or return empty dict with default keys
@@ -157,8 +162,10 @@ def get_table_options(table_name: str):
         # Build the response dynamically
         result = {}
         methods_config = OPTIONS_METHODS_MAP[table_name]
+        print("!!!!!!!!!!!!!!!!!",methods_config)
         
         for key, method_name in methods_config.items():
+            print(f"❤️{agg_instance}, {method_name}")
             if hasattr(agg_instance, method_name):
                 method = getattr(agg_instance, method_name)
                 result[key] = method()
