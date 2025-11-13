@@ -6,9 +6,6 @@ from typing import Dict, Any
 class RedisTagStats:
     """
     A helper class that updates tag-value frequency counters in Redis.
-
-    Example Redis structure:
-      schema:5:tag:device_id_ascii  →  {"AB": 17, "CN": 4}
     """
 
     @staticmethod

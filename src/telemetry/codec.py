@@ -1,15 +1,3 @@
-"""
-Telemetry Codec Module - Optimized Version
-============================================
-High-performance codec for encoding/decoding telemetry packets.
-
-Key Optimizations:
-- Schema caching for fast repeated access
-- Multiprocessing support for large batches
-- Smart decode strategy (single-thread vs multiprocessing)
-- Pre-computed field mappings
-"""
-
 from dataclasses import dataclass
 from typing import Dict, Any, Optional, List, Tuple, Callable
 import threading
@@ -37,7 +25,6 @@ INTERPRETERS: Dict[str, Callable[[Any], Any]] = {
     "str": str,
 }
 
-
 @dataclass
 class DecodeResult:
     """Result of a decode operation."""
@@ -54,11 +41,9 @@ _SCHEMA_CACHE_LOCK = threading.Lock()
 def get_cached_schema(schema_path: str, required_keys: tuple = ()) -> Dict[str, Any]:
     """
     Get schema from cache or load it (thread-safe).
-    
     Args:
         schema_path: Path to schema file
         required_keys: Required keys to validate in schema
-    
     Returns:
         Loaded schema dictionary
     """
@@ -109,7 +94,6 @@ def _decode_single_packet(buf: bytes) -> DecodeResult:
 class TelemetryCodec:
     """
     Codec for encoding and decoding telemetry messages based on a schema.
-    
     Optimized for high-performance batch processing with caching.
     """
 
@@ -120,7 +104,6 @@ class TelemetryCodec:
     def __init__(self, schema_path: Optional[str] = None):
         """
         Initialize codec with schema.
-        
         Args:
             schema_path: Path to schema file
         """
@@ -202,12 +185,10 @@ class TelemetryCodec:
     ) -> Tuple[Dict[str, Any], Optional[str]]:
         """
         Convert data from one schema format to another using cached schemas.
-        
         Args:
             source_schema_path: Path to source schema
             target_schema_path: Path to target schema
             data: Data to convert
-        
         Returns:
             Tuple of (converted_data, table_name)
         """
@@ -250,10 +231,8 @@ class TelemetryCodec:
     def decode_packet(self, buf: bytes) -> DecodeResult:
         """
         Decode buffer according to schema.
-        
         Args:
             buf: Raw packet bytes
-        
         Returns:
             DecodeResult with decoded data or error
         """
@@ -297,10 +276,8 @@ class TelemetryCodec:
         """
         Decode buffer with schema_id in first byte.
         Uses cached codecs for maximum performance.
-        
         Args:
             buf: Raw packet bytes with schema_id in first byte
-        
         Returns:
             DecodeResult with decoded data or error
         """
@@ -328,10 +305,8 @@ class TelemetryCodec:
     def decode_packets_batch(self, buffers: List[bytes]) -> List[DecodeResult]:
         """
         Decode multiple packets in batch (single-threaded).
-        
         Args:
             buffers: List of raw packet bytes
-        
         Returns:
             List of DecodeResult objects
         """
@@ -348,12 +323,10 @@ class TelemetryCodec:
     ) -> List[DecodeResult]:
         """
         Decode multiple packets in parallel using multiprocessing.
-        
         Args:
             buffers: List of raw packet bytes
             num_workers: Number of worker processes (default: min(cpu_count(), 4))
             chunk_size: Chunk size for processing (default: auto)
-        
         Returns:
             List of DecodeResult objects
         """
@@ -377,11 +350,9 @@ class TelemetryCodec:
     def smart_decode(buffers: List[bytes], threshold: int = 100) -> List[DecodeResult]:
         """
         Automatically choose between single-threaded and multiprocessing.
-        
         Args:
             buffers: List of raw packet bytes
             threshold: Packet count threshold for using multiprocessing
-        
         Returns:
             List of DecodeResult objects
         """
@@ -406,10 +377,8 @@ class TelemetryCodec:
     def encode_packet(self, fields: Dict[str, Any]) -> bytes:
         """
         Encode fields to bytearray according to schema.
-        
         Args:
             fields: Dictionary of field values
-        
         Returns:
             Encoded packet bytes
         """
