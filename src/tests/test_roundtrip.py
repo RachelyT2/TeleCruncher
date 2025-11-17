@@ -3,7 +3,7 @@ from src.telemetry import encode_packet, decode_packet
 
 def test_roundtrip_float_and_ascii():
     fields = {
-        "schema_version": 1,
+        "schema_id": 5,
         "device_id_ascii": "GPUDEV01",
         "gpu_index": 0,
         "seq_no": 12345,
@@ -30,5 +30,8 @@ def test_roundtrip_float_and_ascii():
     assert d["scope"] == "THREAD"
     assert d["block_id"] == 17
     assert d["thread_id"] == 5
-    assert d["metric_id"] == 0
-    assert abs(d["value_bits"] - 73.5) < 1e-6
+    assert d["metric_id"] == "TEMPERATURE"
+    assert abs(float(d["value_bits"]) - 73.5) < 1e-6
+
+
+

@@ -4,11 +4,11 @@ from src.telemetry import convert
 import os
 
 HERE = os.path.dirname(__file__)  # the location of the test file
-TELEMETRY_SCHEMA = os.path.join(HERE, "../schemas/telemetry.schema.json")
-DB_OBJECT_SCHEMA = os.path.join(HERE, "../schemas/db_object.schema.json")
+# point to actual repo schema locations (tests live in src/tests)
+TELEMETRY_SCHEMA = os.path.normpath(os.path.join(HERE, "../schemas/schema/telemetry.schema.json"))
+DB_OBJECT_SCHEMA = os.path.normpath(os.path.join(HERE, "../schemas/db_object/db_object.schema.json"))
 
 SAMPLE_DATA = {
-    "schema_version": 1,
     "device_id_ascii": "GPUDEV01",
     "gpu_index": 0,
     "timestamp_ns": 1725086400000000000,
@@ -24,6 +24,7 @@ SAMPLE_DATA = {
 def test_convert_full_fields():
     """check conversion with all fields present"""
     converted, _ = convert(source_schema_path=TELEMETRY_SCHEMA, target_schema_path=DB_OBJECT_SCHEMA, data=SAMPLE_DATA)
+    assert isinstance(converted, dict)
     assert len(converted) > 0
     for key in converted:
         assert key in SAMPLE_DATA
@@ -37,5 +38,5 @@ def test_convert_extra_fields():
     """check that fields not present in both schemas are discarded"""
     data = SAMPLE_DATA.copy()
     data["extra_field"] = 999
-    converted = convert(source_schema_path=TELEMETRY_SCHEMA, target_schema_path=DB_OBJECT_SCHEMA, data=data)
+    converted, _ = convert(source_schema_path=TELEMETRY_SCHEMA, target_schema_path=DB_OBJECT_SCHEMA, data=data)
     assert "extra_field" not in converted

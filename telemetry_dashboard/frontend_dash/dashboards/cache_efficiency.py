@@ -6,8 +6,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from dash.exceptions import PreventUpdate
 from datetime import datetime
-from telemetry_dashboard.frontend_dash.app import LOGGER
 from utils.data_loader import load_data, get_available_options
+import logging
 
 def render(ctx):
     """
@@ -20,7 +20,7 @@ def render(ctx):
         available_gpus = options.get("gpus", [])
         
     except Exception as e:
-        LOGGER.warning(f"Failed to load options: {e}")
+        logging.warning(f"Failed to load options: {e}")
         available_gpus = []
     
     return html.Div([
@@ -66,15 +66,14 @@ def render_tab(tab, gpus):
                 html.Button("Load", id="efficiency-dual-load", style={"marginLeft": "15px"})
             ], style={"display": "flex", "gap": "10px", "marginBottom": "15px", "alignItems": "center"}),
             dcc.Loading(
-                html.Div([
-                    dcc.Graph(
+                dcc.Graph(
                     id="efficiency-dual-graph-inner",
                     figure=go.Figure(layout={
                         "template": "plotly_dark",
                         "title": "Please select options and click Load"
-                    })
-                )   
-                ], id="efficiency-dual-graph")         
+                    }),
+                    config={"scrollZoom": True}
+                )
             )
         ])
     
@@ -148,7 +147,7 @@ def format_plotly_time(time_str):
     return dt.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 @callback(
-    Output("efficiency-dual-graph", "children"),
+    Output("efficiency-dual-graph-inner", "figure"),
     Input("efficiency-dual-load", "n_clicks"),
     Input("efficiency-dual-graph-inner", "relayoutData"),
     State("efficiency-dual-gpu-dropdown", "value"),
@@ -226,7 +225,7 @@ def update_dual(load_clicks, relayoutData, gpu, time_bucket, table_name, s_date,
     fig.update_layout(title_text=f"L1 Hit Ratio ↔ GPU Utilization — GPU {gpu}<br><i>(Data source: {table_used})</i>",
                       hovermode="x unified", template="plotly_dark", height=600)
 
-    return dcc.Graph(id="efficiency-dual-graph-inner", figure=fig, config={"scrollZoom": True})
+    return fig
 
 @callback(
     Output("efficiency-scatter-graph", "children"),
